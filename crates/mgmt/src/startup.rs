@@ -212,14 +212,20 @@ pub union IrqVector {
     handler: unsafe extern "C" fn(),
 }
 
+// Nothing in the Rust code reads Reset_Vector or Exceptions; only the CPU
+// does, at reset and on each interrupt. #[used] stops the compiler from
+// throwing them away as unused, and KEEP() in the linker script stops the
+// linker from doing the same.
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.reset_vector"]
 #[no_mangle]
+#[used]
 pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.exceptions"]
 #[no_mangle]
+#[used]
 pub static Exceptions: [IrqVector; 5 + 81] = [
     IrqVector {
         handler: Default_HandlerA,
