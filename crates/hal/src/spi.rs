@@ -16,12 +16,6 @@ pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
-    scl_pin.output_push_pull();
-    sda_pin.output_push_pull();
-
-    sda_pin.pullup();
-    scl_pin.pulldown();
-
     // enable clock for SPI1
     cpu::write!(RCC.apb2enr[SPI1EN;1], 0b1);
 
