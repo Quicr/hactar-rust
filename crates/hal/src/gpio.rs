@@ -116,7 +116,7 @@ impl Pin {
         debug_assert!(pin_num < 16);
         debug_assert!(af_mode < 16);
 
-        // set mode to output
+        // set mode to alternate function (a peripheral such as SPI or UART drives the pin)
         cpu::write!( gpio.moder[pin_num*2;2], 0b10);
 
         // set output as low
@@ -154,7 +154,8 @@ impl Pin {
         // Set output type to open-drain
         cpu::write!(gpio.otyper[pin_num * 1; 1], 0b1);
 
-        // set output as high
+        // set output as low: in open-drain mode this turns the transistor on
+        // and pulls the line to 0 V (e.g. asserts reset on an NRST line)
         cpu::write!( gpio.odr[pin_num*1;1], 0b0);
 
         // set  pull up
