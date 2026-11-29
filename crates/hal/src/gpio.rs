@@ -92,8 +92,8 @@ impl Pin {
 
         debug_assert!(pin_num < 16);
 
-        // set mode to output
-        cpu::write!( gpio.moder[pin_num*2;2], 0b01);
+        // Configure everything first and switch MODER to output last, so the
+        // pin never drives the line while half configured.
 
         // set output as low
         cpu::write!( gpio.odr[pin_num*1;1], 0b0);
@@ -106,6 +106,9 @@ impl Pin {
 
         // set speed to slow
         cpu::write!( gpio.ospeedr[pin_num*2;2], 0b00);
+
+        // set mode to output
+        cpu::write!( gpio.moder[pin_num*2;2], 0b01);
     }
 
     #[inline(never)]
@@ -148,8 +151,8 @@ impl Pin {
         let gpio = self.0;
         let pin_num = self.1;
 
-        // set mode to output
-        cpu::write!( gpio.moder[pin_num*2;2], 0b01);
+        // Configure everything first and switch MODER to output last, so the
+        // pin is never a push-pull output, even for a few cycles.
 
         // Set output type to open-drain
         cpu::write!(gpio.otyper[pin_num * 1; 1], 0b1);
@@ -163,6 +166,9 @@ impl Pin {
 
         // set speed to slow
         cpu::write!( gpio.ospeedr[pin_num*2;2], 0b00);
+
+        // set mode to output
+        cpu::write!( gpio.moder[pin_num*2;2], 0b01);
     }
 
     #[inline(never)]
