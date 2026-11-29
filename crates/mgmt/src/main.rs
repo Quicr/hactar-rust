@@ -61,28 +61,41 @@ fn my_main() {
 
     hal::clock::configure_mco(MCLK, MCLK_FREQ);
 
-    // make sure that boot pins are low before any reset asserted
+    // Restart the UI and NET chips so they boot with a known BOOT0 level
+    // and with MCLK (the UI chip's HSE clock) already running.
+    //
+    // The chips read their BOOT0 pin only once, just after reset is
+    // released, so set BOOT0 before touching reset. Low = run the firmware
+    // from flash on the STM32 UI chip.
     UI_BOOT0.output_push_pull();
     NET_BOOT0.output_push_pull();
     UI_BOOT0.low();
     NET_BOOT0.low();
 
+    // NRST lines are open-drain because the target chips also pull their own
+    // NRST low when they reset themselves (watchdog, software reset), and a
+    // push-pull output would fight that. output_open_drain() also enables
+    // the pull-up and starts low, so reset is asserted from here on.
     UI_NRST.output_open_drain();
-    UI_NRST.pullup();
     NET_NRST.output_open_drain();
-    NET_NRST.pullup();
 
-    // put chips into reset
+    // put chips into reset (already low; kept to make the sequence explicit)
     UI_NRST.low();
     NET_NRST.low();
 
+    // The length of the reset pulse is however long this message takes to
+    // print: 16 bytes at 115200 baud is about 1.4 ms, far longer than either
+    // chip needs (well under 0.1 ms). If you shorten the message or make
+    // the UART non-blocking, add an explicit delay here instead.
     {
         let str = "MGMT: Starting\r\n";
         for c in str.bytes() {
             hal::uart::write1(c);
         }
     }
-    // take chips out of reset
+
+    // take chips out of reset: the pins let go and the pull-ups bring NRST
+    // back up to 3.3 V
     UI_NRST.high();
     NET_NRST.high();
 
