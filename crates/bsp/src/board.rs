@@ -43,7 +43,7 @@
     feature = "board-sim"
 )))]
 compile_error!(
-    "Must specify a board as compile feature. Try --features=hal/board-sim,bsp/std,app/std"
+    "Must specify a board as compile feature. Try --features=bsp/board-sim,hal/stm32f405,hal/std,bsp/std,ui/std (see make run-sim)"
 );
 
 #[cfg(all(feature = "board-hactar12", feature = "board-sim"))]
