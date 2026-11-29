@@ -34,7 +34,7 @@ impl Debug {
 
     #[inline(never)]
     pub fn init(&self) {
-        board::info::DEBUG1_PIN.output();
+        board::info::DEBUG1_PIN.output_push_pull();
         board::info::DEBUG1_PIN.low();
     }
 }

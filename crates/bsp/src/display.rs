@@ -43,16 +43,16 @@ impl Display {
         if !board::info::HAS_DISP {
             return;
         }
-        board::info::DISP_CS.output();
+        board::info::DISP_CS.output_push_pull();
         board::info::DISP_CS.low(); // chip select
 
-        board::info::DISP_DC.output();
+        board::info::DISP_DC.output_push_pull();
         board::info::DISP_DC.high(); // high for data
 
-        board::info::DISP_BL.output();
+        board::info::DISP_BL.output_push_pull();
         board::info::DISP_BL.high(); // backlight on
 
-        board::info::DISP_NRST.output();
+        board::info::DISP_NRST.output_push_pull();
         board::info::DISP_NRST.low(); // put into reset
         let now = hal::timer::current_time();
         while hal::timer::current_time().sub(now).as_u64() < 50_000 {} // TODO needed ?

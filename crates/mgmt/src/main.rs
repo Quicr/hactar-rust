@@ -51,9 +51,9 @@ fn my_main() {
     const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
     const LED_BLUE_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
 
-    LED_GREEN_PIN.output();
-    LED_RED_PIN.output();
-    LED_BLUE_PIN.output();
+    LED_GREEN_PIN.output_push_pull();
+    LED_RED_PIN.output_push_pull();
+    LED_BLUE_PIN.output_push_pull();
 
     LED_GREEN_PIN.high();
     LED_RED_PIN.high();
@@ -62,14 +62,14 @@ fn my_main() {
     hal::clock::configure_mco(MCLK, MCLK_FREQ);
 
     // make sure that boot pins are low before any reset asserted
-    UI_BOOT0.output();
-    NET_BOOT0.output();
+    UI_BOOT0.output_push_pull();
+    NET_BOOT0.output_push_pull();
     UI_BOOT0.low();
     NET_BOOT0.low();
 
-    UI_NRST.open_drain();
+    UI_NRST.output_open_drain();
     UI_NRST.pullup();
-    NET_NRST.open_drain();
+    NET_NRST.output_open_drain();
     NET_NRST.pullup();
 
     // put chips into reset
