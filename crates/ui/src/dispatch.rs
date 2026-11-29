@@ -28,7 +28,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
         match msg {
             msg::Msg::PttButton(pressed) => {
                 let _ = pressed;
-                b"  PTT button dispatche\r\n".print_console();
+                b"  PTT button dispatched\r\n".print_console();
             }
             msg::Msg::Keyboard { key } => {
                 b"  Keyboard key press: ".print_console();
