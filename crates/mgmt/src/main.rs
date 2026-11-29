@@ -10,7 +10,6 @@ use hal::{cpu, gpio, watch_dog};
 mod stack;
 mod startup;
 
-#[no_mangle]
 #[export_name = "main"]
 #[inline(never)]
 /// Entry point for the application when the `std` feature is not enabled.
