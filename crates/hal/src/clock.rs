@@ -49,9 +49,13 @@ pub fn init(hse_clk_freq: u32) {
     while cpu::read!(RCC.cr[HSERDY;1]) == 0 {}
 
     // Configure PLL
-    cpu::write!(RCC.cfgr[PLLSRC;2], 1); // HSE as PLL source
+    // NOTE: PLLSRC = 0b01 selects HSI/PREDIV (the internal 8 MHz RC
+    // oscillator), not HSE, even though HSE was enabled above. So the
+    // system clock is 8 MHz x 6 = 48 MHz. With HSE (0b10) the same
+    // multiplier would give 16 MHz x 6 = 96 MHz, above the 48 MHz limit.
+    cpu::write!(RCC.cfgr[PLLSRC;2], 1); // HSI/PREDIV as PLL source
     cpu::write!(RCC.cfgr[PLLMUL;4], pll_m); // PLL multiplier
-    cpu::write!(RCC.cfgr[PPRE;3], 0b000); // No AHB prescaler
+    cpu::write!(RCC.cfgr[PPRE;3], 0b000); // No APB prescaler
 
     // Enable PLL
     cpu::write!(RCC.cr[PLLON;1], 1);
