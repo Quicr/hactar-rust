@@ -52,7 +52,7 @@ fn panic(_panic: &PanicInfo) -> ! {
     led::set(Color::Red);
     loop {
         #[cfg(feature = "exit")]
-        hal::semihost::exit(0);
+        crate::semihost::exit(0);
     }
 }
 
@@ -103,7 +103,7 @@ pub extern "C" fn Default_Handler() {
     #[allow(unreachable_code)]
     loop {
         #[cfg(feature = "exit")]
-        hal::semihost::exit(0);
+        crate::semihost::exit(0);
     }
 }
 

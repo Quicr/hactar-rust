@@ -188,7 +188,7 @@ fn my_main() {
         {
             b"Stopping\r\n".print_console();
             #[cfg(not(feature = "std"))]
-            hal::semihost::exit(0);
+            crate::semihost::exit(0);
             #[cfg(feature = "std")]
             break;
         }
