@@ -171,7 +171,7 @@ pub fn init(_hse_clk_freq: u32) {
         assert!(pll_m <= 63);
 
         cpu::write!(RCC.pllcfgr[PLLQ0;4], pll_q );
-        cpu::write!(RCC.pllcfgr[PLLM0;5], pll_m );
+        cpu::write!(RCC.pllcfgr[PLLM0;6], pll_m );
         cpu::write!(RCC.pllcfgr[PLLN0;9], pll_n );
 
         // set main division factor to 2
