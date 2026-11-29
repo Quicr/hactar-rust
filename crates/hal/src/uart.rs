@@ -280,7 +280,7 @@ pub fn write1_dma_save(data: &[u8]) {
     cpu::write!(DMA2.s7m0ar, src);
 
     //  Configure DMA channel: memory-to-peripheral, increment memory, enable transfer complete interrupt
-    cpu::write!( DMA2.s7cr[CHSEL;2], 0b100); // Using Channel #4
+    cpu::write!( DMA2.s7cr[CHSEL;3], 0b100); // Using Channel #4 (CHSEL is 3 bits)
 
     cpu::write!( DMA2.s7cr[DBM;1], 0b0 ); // Disable double buffer mode
 
