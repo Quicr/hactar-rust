@@ -82,8 +82,10 @@ pub extern "C" fn Reset_Handler() -> ! {
         ptr::copy_nonoverlapping(&_sidata as *const u8, &mut _sdata as *mut u8, count);
     }
     unsafe {
-        // initialize the heap and stack to 0xC1
-        // leave 100 bytes free for this function
+        // Paint the heap and stack area with STACK_PAINT_BYTE (0xC5) so that
+        // stack::usage() can later find the deepest point the stack reached.
+        // The top 100 bytes are skipped because this function's own stack
+        // frame lives there.
         let count = &_estack as *const u8 as usize - &_heap_start as *const u8 as usize - 100;
         ptr::write_bytes(&mut _heap_start as *mut u8, STACK_PAINT_BYTE, count);
     }
