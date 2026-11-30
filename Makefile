@@ -1,5 +1,5 @@
 
-.PHONY: run-sim build flash build-mgmt run-mgmt test doc clean cov all
+.PHONY: run-sim build build-A flash flash-A build-mgmt flash-mgmt run-mgmt test doc clean cov all
 
 all: build build-mgmt test doc 
 

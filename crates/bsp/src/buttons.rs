@@ -29,7 +29,7 @@ impl Buttons {
     #[inline(never)]
     pub fn init(&mut self) {
         if board::info::HAS_PTT_BUTTON {
-            board::info::PTT_BUTTON.input();
+            board::info::PTT_BUTTON.input_pulldown();
 
             if board::info::PTT_BUTTON_PULL_UP {
                 board::info::PTT_BUTTON.pullup();
@@ -39,7 +39,7 @@ impl Buttons {
         }
 
         if board::info::HAS_AI_BUTTON {
-            board::info::AI_BUTTON.input();
+            board::info::AI_BUTTON.input_pulldown();
 
             if board::info::AI_BUTTON_PULL_UP {
                 board::info::AI_BUTTON.pullup();

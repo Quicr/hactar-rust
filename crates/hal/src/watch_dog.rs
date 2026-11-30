@@ -3,6 +3,7 @@ use core::ptr;
 use super::cpu;
 pub use super::cpu::*;
 
+/// Does nothing: the watchdog is configured and enabled by `start()`.
 pub fn init() {}
 
 pub fn is_enabled() -> bool {
@@ -23,8 +24,10 @@ pub fn start() {
     cpu::write!( WWDG.cr[T;7]  , 0x7F ); // set counter
     cpu::write!( WWDG.cr[WDGA;1] , 0b1 ); // enable
 
-    // with 48 MHz pcb clock, 1/8 prescaler,  0x7F counter
-    // 48_000_000 / 4096 / 8 / ( 0x7F +1 ) = 11.4 Hz = 87.7 ms
+    // The WWDG resets the chip when the counter drops from 0x40 to 0x3F,
+    // so starting at 0x7F gives 64 ticks. With a 48 MHz APB clock and the
+    // 1/8 prescaler, one tick is 4096 * 8 / 48_000_000 = 683 us, so
+    // alive() must be called at least every 64 * 683 us = 43.7 ms.
 }
 
 #[cfg(feature = "stm32f405")]

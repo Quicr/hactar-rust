@@ -44,9 +44,9 @@ fn panic(_panic: &PanicInfo) -> ! {
     const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
     const LED_BLUE_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
 
-    LED_RED_PIN.output();
-    LED_GREEN_PIN.output();
-    LED_BLUE_PIN.output();
+    LED_RED_PIN.output_push_pull();
+    LED_GREEN_PIN.output_push_pull();
+    LED_BLUE_PIN.output_push_pull();
 
     LED_RED_PIN.low();
     LED_GREEN_PIN.high();
@@ -80,8 +80,10 @@ pub extern "C" fn Reset_Handler() -> ! {
         ptr::copy_nonoverlapping(&_sidata as *const u8, &mut _sdata as *mut u8, count);
     }
     unsafe {
-        // initialize the heap and stack to 0xC1
-        // leave 100 bytes free for this function
+        // Paint the heap and stack area with STACK_PAINT_BYTE (0xC5) so that
+        // stack::usage() can later find the deepest point the stack reached.
+        // The top 100 bytes are skipped because this function's own stack
+        // frame lives there.
         let count = &_estack as *const u8 as usize - &_heap_start as *const u8 as usize - 100;
         ptr::write_bytes(&mut _heap_start as *mut u8, STACK_PAINT_BYTE, count);
     }
@@ -97,9 +99,9 @@ pub extern "C" fn Default_Handler() {
     const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
     const LED_BLUE_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
 
-    LED_GREEN_PIN.output();
-    LED_RED_PIN.output();
-    LED_BLUE_PIN.output();
+    LED_GREEN_PIN.output_push_pull();
+    LED_RED_PIN.output_push_pull();
+    LED_BLUE_PIN.output_push_pull();
 
     LED_GREEN_PIN.high();
     LED_RED_PIN.low();
@@ -210,14 +212,20 @@ pub union IrqVector {
     handler: unsafe extern "C" fn(),
 }
 
+// Nothing in the Rust code reads Reset_Vector or Exceptions; only the CPU
+// does, at reset and on each interrupt. #[used] stops the compiler from
+// throwing them away as unused, and KEEP() in the linker script stops the
+// linker from doing the same.
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.reset_vector"]
 #[no_mangle]
+#[used]
 pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.exceptions"]
 #[no_mangle]
+#[used]
 pub static Exceptions: [IrqVector; 5 + 81] = [
     IrqVector {
         handler: Default_HandlerA,

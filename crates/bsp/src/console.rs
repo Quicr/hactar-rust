@@ -134,6 +134,16 @@ mod tests {
     }
 
     #[test]
+    fn test_num_digits() {
+        assert_eq!(num_digits(0), 1);
+        assert_eq!(num_digits(9), 1);
+        assert_eq!(num_digits(10), 2);
+        assert_eq!(num_digits(99), 2);
+        assert_eq!(num_digits(100), 3);
+        assert_eq!(num_digits(u32::MAX), 10);
+    }
+
+    #[test]
     fn test_print_console_u32() {
         let number: u32 = 123;
         number.print_console();
@@ -147,14 +157,7 @@ mod tests {
 /// * `v` - The value to be printed.
 /// * `pad` - The total width to pad the value to.
 pub fn print_pad(v: u32, pad: u32) {
-    let mut digits = 1;
-    let mut threshold = 10;
-
-    // Calculate the number of digits in the value
-    while v > threshold {
-        digits += 1;
-        threshold *= 10;
-    }
+    let digits = num_digits(v);
 
     // Calculate the number of spaces needed for padding
     if pad > digits {
@@ -166,4 +169,15 @@ pub fn print_pad(v: u32, pad: u32) {
             b" ".print_console();
         }
     }
+}
+
+/// Returns how many decimal digits `v` takes to print (0 prints as "0", one digit).
+fn num_digits(v: u32) -> u32 {
+    let mut digits = 1;
+    let mut rest = v / 10;
+    while rest > 0 {
+        digits += 1;
+        rest /= 10;
+    }
+    digits
 }

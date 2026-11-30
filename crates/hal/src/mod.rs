@@ -44,7 +44,7 @@
 //!  hal::init(clock_freq);
 //!
 //!  let pin = gpio::Pin(cpu::GPIOA, 6);
-//!  pin.output(); // set pin as output
+//!  pin.output_push_pull(); // set pin as output
 //!  pin.high(); // set pin to logic level high
 //!
 //! ```

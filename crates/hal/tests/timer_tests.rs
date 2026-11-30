@@ -23,6 +23,6 @@ mod tests {
         let time1 = MicroSeconds::new(5000);
         let time2 = MicroSeconds::new(max - 5000);
         let result = time1.sub(time2);
-        assert_eq!(result, MicroSeconds::new(10001));
+        assert_eq!(result, MicroSeconds::new(10000));
     }
 }

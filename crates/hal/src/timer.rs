@@ -119,9 +119,10 @@ impl MicroSeconds {
 
     pub fn sub(self, other: Self) -> MicroSeconds {
         if other.0 > self.0 {
-            // wrap-around occurred (every 1 hour)
+            // wrap-around occurred (every 1 hour): TIM2 counts
+            // 0 ..= TIME_WRAP_AROUND-1, so one full lap is TIME_WRAP_AROUND
             let max: u64 = TIME_WRAP_AROUND as u64;
-            return MicroSeconds(max - other.0 + self.0 + 1);
+            return MicroSeconds(max - other.0 + self.0);
         }
         MicroSeconds(self.0 - other.0)
     }

@@ -56,9 +56,10 @@ pub fn recv(
 
     match msg {
         Msg::PrintMsg { text } => {
-            assert!(TEXT_ROWS > 3);
-            // scroll the text up
-            for r in 0..TEXT_ROWS - 3 {
+            assert!(TEXT_ROWS > 2);
+            // Scroll the message area (rows 0 ..= TEXT_ROWS-2) up by one row.
+            // The last row, TEXT_ROWS-1, is the input line and is left alone.
+            for r in 0..TEXT_ROWS - 2 {
                 for c in 0..TEXT_COLS {
                     data.text[r][c] = data.text[r + 1][c];
                 }

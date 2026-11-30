@@ -1,4 +1,4 @@
-/* Info for STM32F072C8T6 */
+/* Info for STM32F072CBT6 (128 KB flash, 16 KB RAM) */
 
 _Heap_Size = 0x0;
 _Stack_Size = 0x100;

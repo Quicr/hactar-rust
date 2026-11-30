@@ -52,7 +52,7 @@ fn panic(_panic: &PanicInfo) -> ! {
     led::set(Color::Red);
     loop {
         #[cfg(feature = "exit")]
-        hal::semihost::exit(0);
+        crate::semihost::exit(0);
     }
 }
 
@@ -82,8 +82,10 @@ pub extern "C" fn Reset_Handler() -> ! {
         ptr::copy_nonoverlapping(&_sidata as *const u8, &mut _sdata as *mut u8, count);
     }
     unsafe {
-        // initialize the heap and stack to 0xC1
-        // leave 100 bytes free for this function
+        // Paint the heap and stack area with STACK_PAINT_BYTE (0xC5) so that
+        // stack::usage() can later find the deepest point the stack reached.
+        // The top 100 bytes are skipped because this function's own stack
+        // frame lives there.
         let count = &_estack as *const u8 as usize - &_heap_start as *const u8 as usize - 100;
         ptr::write_bytes(&mut _heap_start as *mut u8, STACK_PAINT_BYTE, count);
     }
@@ -101,7 +103,7 @@ pub extern "C" fn Default_Handler() {
     #[allow(unreachable_code)]
     loop {
         #[cfg(feature = "exit")]
-        hal::semihost::exit(0);
+        crate::semihost::exit(0);
     }
 }
 
@@ -216,14 +218,20 @@ pub union IrqVector {
     handler: unsafe extern "C" fn(),
 }
 
+// Nothing in the Rust code reads Reset_Vector or Exceptions; only the CPU
+// does, at reset and on each interrupt. #[used] stops the compiler from
+// throwing them away as unused, and KEEP() in the linker script stops the
+// linker from doing the same.
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.reset_vector"]
 #[no_mangle]
+#[used]
 pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 
 #[cfg(target_arch = "arm")]
 #[link_section = ".vector_table.exceptions"]
 #[no_mangle]
+#[used]
 pub static Exceptions: [IrqVector; 14 + 82] = [
     IrqVector {
         handler: Default_HandlerA,

@@ -31,7 +31,6 @@ pub use msg::Msg;
 //use crate::tasks::text_edit_task;
 
 #[cfg(not(feature = "std"))]
-#[no_mangle]
 #[export_name = "main"]
 #[inline(never)]
 /// Entry point for the application when the `std` feature is not enabled.
@@ -189,7 +188,7 @@ fn my_main() {
         {
             b"Stopping\r\n".print_console();
             #[cfg(not(feature = "std"))]
-            hal::semihost::exit(0);
+            crate::semihost::exit(0);
             #[cfg(feature = "std")]
             break;
         }

@@ -41,9 +41,9 @@ impl Led {
 
     #[inline(never)]
     pub fn init(&self) {
-        board::info::LED_RED_PIN.output();
-        board::info::LED_GREEN_PIN.output();
-        board::info::LED_BLUE_PIN.output();
+        board::info::LED_RED_PIN.output_push_pull();
+        board::info::LED_GREEN_PIN.output_push_pull();
+        board::info::LED_BLUE_PIN.output_push_pull();
 
         set(Color::Black);
     }

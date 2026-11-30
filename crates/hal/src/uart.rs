@@ -122,7 +122,7 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     let mantissa: u64 = div_fixed3 / 1000;
     let frac: u64 = (div_fixed3 % 1000) * 16 / 1000;
 
-    cpu::write!( USART1.brr[DIV_Mantissa;11], mantissa as u32);
+    cpu::write!( USART1.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
     cpu::write!( USART1.brr[DIV_Fraction;4], frac as u32);
 
     cpu::write!( USART1.cr1[M;1], 0); // 8 data bits
@@ -280,7 +280,7 @@ pub fn write1_dma_save(data: &[u8]) {
     cpu::write!(DMA2.s7m0ar, src);
 
     //  Configure DMA channel: memory-to-peripheral, increment memory, enable transfer complete interrupt
-    cpu::write!( DMA2.s7cr[CHSEL;2], 0b100); // Using Channel #4
+    cpu::write!( DMA2.s7cr[CHSEL;3], 0b100); // Using Channel #4 (CHSEL is 3 bits)
 
     cpu::write!( DMA2.s7cr[DBM;1], 0b0 ); // Disable double buffer mode
 
