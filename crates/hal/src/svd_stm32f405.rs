@@ -956,7 +956,7 @@ pub mod GPIO {
     }
 }
 
-pub mod SPI {
+pub mod SPI1 {
     pub mod cr1 {
         pub const BIDIMODE: u8 = 15;
         pub const BIDIOE: u8 = 14;
@@ -1432,7 +1432,7 @@ pub mod TIM_GEN {
     }
 }
 
-pub mod TIM_GEN {
+pub mod TIM3 {
     pub mod cr1 {
         pub const CKD: u8 = 8;
         pub const ARPE: u8 = 7;
@@ -1745,7 +1745,7 @@ pub struct GpioReg {
 }
 
 #[repr(C)]
-pub struct SpiReg {
+pub struct Spi1Reg {
     pub cr1: u32,
     pub cr2: u32,
     pub sr: u32,
@@ -1825,7 +1825,7 @@ pub struct TimGenReg {
 }
 
 #[repr(C)]
-pub struct TimGenReg {
+pub struct Tim3Reg {
     pub cr1: u32,
     pub cr2: u32,
     pub smcr: u32,
@@ -1873,7 +1873,7 @@ pub const RCC: *mut RccReg = 0x40023800 as *mut RccReg;
 // Skipped peripheral: GPIOF
 // Skipped peripheral: GPIOE
 
-pub const GPIOD: *mut GpioReg = 0X40020C00 as *mut GpioReg;
+pub const GPIOD: *mut GpiodReg = 0X40020C00 as *mut GpiodReg;
 
 pub const GPIOC: *mut GpioReg = 0x40020800 as *mut GpioReg;
 // Skipped peripheral: GPIOJ
@@ -1884,7 +1884,7 @@ pub const GPIOB: *mut GpioReg = 0x40020400 as *mut GpioReg;
 pub const GPIOA: *mut GpioReg = 0x40020000 as *mut GpioReg;
 // Skipped peripheral: SYSCFG
 
-pub const SPI1: *mut SpiReg = 0x40013000 as *mut SpiReg;
+pub const SPI1: *mut Spi1Reg = 0x40013000 as *mut Spi1Reg;
 // Skipped peripheral: SPI2
 // Skipped peripheral: SPI3
 // Skipped peripheral: I2S2EXT
@@ -1917,7 +1917,7 @@ pub const TIM1: *mut TimAdvReg = 0x40010000 as *mut TimAdvReg;
 
 pub const TIM2: *mut TimGenReg = 0x40000000 as *mut TimGenReg;
 
-pub const TIM3: *mut TimGenReg = 0x40000400 as *mut TimGenReg;
+pub const TIM3: *mut Tim3Reg = 0x40000400 as *mut Tim3Reg;
 // Skipped peripheral: TIM4
 // Skipped peripheral: TIM5
 // Skipped peripheral: TIM9
