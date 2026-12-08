@@ -956,7 +956,7 @@ pub mod GPIO {
     }
 }
 
-pub mod SPI1 {
+pub mod SPI {
     pub mod cr1 {
         pub const BIDIMODE: u8 = 15;
         pub const BIDIOE: u8 = 14;
@@ -1432,6 +1432,155 @@ pub mod TIM_GEN {
     }
 }
 
+pub mod TIM_GEN {
+    pub mod cr1 {
+        pub const CKD: u8 = 8;
+        pub const ARPE: u8 = 7;
+        pub const CMS: u8 = 5;
+        pub const DIR: u8 = 4;
+        pub const OPM: u8 = 3;
+        pub const URS: u8 = 2;
+        pub const UDIS: u8 = 1;
+        pub const CEN: u8 = 0;
+    }
+    pub mod cr2 {
+        pub const TI1S: u8 = 7;
+        pub const MMS: u8 = 4;
+        pub const CCDS: u8 = 3;
+    }
+    pub mod smcr {
+        pub const ETP: u8 = 15;
+        pub const ECE: u8 = 14;
+        pub const ETPS: u8 = 12;
+        pub const ETF: u8 = 8;
+        pub const MSM: u8 = 7;
+        pub const TS: u8 = 4;
+        pub const SMS: u8 = 0;
+    }
+    pub mod dier {
+        pub const TDE: u8 = 14;
+        pub const CC4DE: u8 = 12;
+        pub const CC3DE: u8 = 11;
+        pub const CC2DE: u8 = 10;
+        pub const CC1DE: u8 = 9;
+        pub const UDE: u8 = 8;
+        pub const TIE: u8 = 6;
+        pub const CC4IE: u8 = 4;
+        pub const CC3IE: u8 = 3;
+        pub const CC2IE: u8 = 2;
+        pub const CC1IE: u8 = 1;
+        pub const UIE: u8 = 0;
+    }
+    pub mod sr {
+        pub const CC4OF: u8 = 12;
+        pub const CC3OF: u8 = 11;
+        pub const CC2OF: u8 = 10;
+        pub const CC1OF: u8 = 9;
+        pub const TIF: u8 = 6;
+        pub const CC4IF: u8 = 4;
+        pub const CC3IF: u8 = 3;
+        pub const CC2IF: u8 = 2;
+        pub const CC1IF: u8 = 1;
+        pub const UIF: u8 = 0;
+    }
+    pub mod egr {
+        pub const TG: u8 = 6;
+        pub const CC4G: u8 = 4;
+        pub const CC3G: u8 = 3;
+        pub const CC2G: u8 = 2;
+        pub const CC1G: u8 = 1;
+        pub const UG: u8 = 0;
+    }
+    pub mod ccmr1_output {
+        pub const OC2CE: u8 = 15;
+        pub const OC2M: u8 = 12;
+        pub const OC2PE: u8 = 11;
+        pub const OC2FE: u8 = 10;
+        pub const CC2S: u8 = 8;
+        pub const OC1CE: u8 = 7;
+        pub const OC1M: u8 = 4;
+        pub const OC1PE: u8 = 3;
+        pub const OC1FE: u8 = 2;
+        pub const CC1S: u8 = 0;
+    }
+    pub mod ccmr1_input {
+        pub const IC2F: u8 = 12;
+        pub const IC2PCS: u8 = 10;
+        pub const CC2S: u8 = 8;
+        pub const IC1F: u8 = 4;
+        pub const ICPCS: u8 = 2;
+        pub const CC1S: u8 = 0;
+    }
+    pub mod ccmr2_output {
+        pub const OC4CE: u8 = 15;
+        pub const OC4M: u8 = 12;
+        pub const OC4PE: u8 = 11;
+        pub const OC4FE: u8 = 10;
+        pub const CC4S: u8 = 8;
+        pub const OC3CE: u8 = 7;
+        pub const OC3M: u8 = 4;
+        pub const OC3PE: u8 = 3;
+        pub const OC3FE: u8 = 2;
+        pub const CC3S: u8 = 0;
+    }
+    pub mod ccmr2_input {
+        pub const IC4F: u8 = 12;
+        pub const IC4PSC: u8 = 10;
+        pub const CC4S: u8 = 8;
+        pub const IC3F: u8 = 4;
+        pub const IC3PSC: u8 = 2;
+        pub const CC3S: u8 = 0;
+    }
+    pub mod ccer {
+        pub const CC4NP: u8 = 15;
+        pub const CC4P: u8 = 13;
+        pub const CC4E: u8 = 12;
+        pub const CC3NP: u8 = 11;
+        pub const CC3P: u8 = 9;
+        pub const CC3E: u8 = 8;
+        pub const CC2NP: u8 = 7;
+        pub const CC2P: u8 = 5;
+        pub const CC2E: u8 = 4;
+        pub const CC1NP: u8 = 3;
+        pub const CC1P: u8 = 1;
+        pub const CC1E: u8 = 0;
+    }
+    pub mod cnt {
+        pub const CNT_H: u8 = 16;
+        pub const CNT_L: u8 = 0;
+    }
+    pub mod psc {
+        pub const PSC: u8 = 0;
+    }
+    pub mod arr {
+        pub const ARR_H: u8 = 16;
+        pub const ARR_L: u8 = 0;
+    }
+    pub mod ccr1 {
+        pub const CCR1_H: u8 = 16;
+        pub const CCR1_L: u8 = 0;
+    }
+    pub mod ccr2 {
+        pub const CCR2_H: u8 = 16;
+        pub const CCR2_L: u8 = 0;
+    }
+    pub mod ccr3 {
+        pub const CCR3_H: u8 = 16;
+        pub const CCR3_L: u8 = 0;
+    }
+    pub mod ccr4 {
+        pub const CCR4_H: u8 = 16;
+        pub const CCR4_L: u8 = 0;
+    }
+    pub mod dcr {
+        pub const DBL: u8 = 8;
+        pub const DBA: u8 = 0;
+    }
+    pub mod dmar {
+        pub const DMAB: u8 = 0;
+    }
+}
+
 pub mod FLASH {
     pub mod acr {
         pub const LATENCY: u8 = 0;
@@ -1596,7 +1745,7 @@ pub struct GpioReg {
 }
 
 #[repr(C)]
-pub struct Spi1Reg {
+pub struct SpiReg {
     pub cr1: u32,
     pub cr2: u32,
     pub sr: u32,
@@ -1676,6 +1825,30 @@ pub struct TimGenReg {
 }
 
 #[repr(C)]
+pub struct TimGenReg {
+    pub cr1: u32,
+    pub cr2: u32,
+    pub smcr: u32,
+    pub dier: u32,
+    pub sr: u32,
+    pub egr: u32,
+    pub ccmr1: u32,
+    pub ccmr2: u32,
+    pub ccer: u32,
+    pub cnt: u32,
+    pub psc: u32,
+    pub arr: u32,
+    reserved1: u32,
+    pub ccr1: u32,
+    pub ccr2: u32,
+    pub ccr3: u32,
+    pub ccr4: u32,
+    reserved2: u32,
+    pub dcr: u32,
+    pub dmar: u32,
+}
+
+#[repr(C)]
 pub struct FlashReg {
     pub acr: u32,
     pub keyr: u32,
@@ -1699,7 +1872,8 @@ pub const RCC: *mut RccReg = 0x40023800 as *mut RccReg;
 // Skipped peripheral: GPIOG
 // Skipped peripheral: GPIOF
 // Skipped peripheral: GPIOE
-// Skipped peripheral: GPIOD
+
+pub const GPIOD: *mut GpioReg = 0X40020C00 as *mut GpioReg;
 
 pub const GPIOC: *mut GpioReg = 0x40020800 as *mut GpioReg;
 // Skipped peripheral: GPIOJ
@@ -1710,7 +1884,7 @@ pub const GPIOB: *mut GpioReg = 0x40020400 as *mut GpioReg;
 pub const GPIOA: *mut GpioReg = 0x40020000 as *mut GpioReg;
 // Skipped peripheral: SYSCFG
 
-pub const SPI1: *mut Spi1Reg = 0x40013000 as *mut Spi1Reg;
+pub const SPI1: *mut SpiReg = 0x40013000 as *mut SpiReg;
 // Skipped peripheral: SPI2
 // Skipped peripheral: SPI3
 // Skipped peripheral: I2S2EXT
@@ -1722,7 +1896,8 @@ pub const SPI1: *mut Spi1Reg = 0x40013000 as *mut Spi1Reg;
 // Skipped peripheral: USART6
 
 pub const USART1: *mut UsartReg = 0x40011000 as *mut UsartReg;
-// Skipped peripheral: USART2
+
+pub const USART2: *mut UsartReg = 0x40004400 as *mut UsartReg;
 // Skipped peripheral: USART3
 // Skipped peripheral: DAC
 // Skipped peripheral: PWR
@@ -1741,7 +1916,8 @@ pub const TIM1: *mut TimAdvReg = 0x40010000 as *mut TimAdvReg;
 // Skipped peripheral: TIM8
 
 pub const TIM2: *mut TimGenReg = 0x40000000 as *mut TimGenReg;
-// Skipped peripheral: TIM3
+
+pub const TIM3: *mut TimGenReg = 0x40000400 as *mut TimGenReg;
 // Skipped peripheral: TIM4
 // Skipped peripheral: TIM5
 // Skipped peripheral: TIM9
