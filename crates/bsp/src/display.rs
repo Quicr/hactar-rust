@@ -61,9 +61,9 @@ impl Display {
         while hal::timer::current_time().sub(now).as_u64() < 120_000 {} // TODO needed ?
 
         hal::spi::init1(
-            board::info::DISP_SPI_FREQ,
-            board::info::DISP_SCL,
-            board::info::DISP_SDA,
+            board::info::SPI1_FREQ,
+            board::info::SPI1_SCK,
+            board::info::SPI1_MOSI,
         );
 
         ili9341::setup();

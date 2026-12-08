@@ -1873,7 +1873,7 @@ pub const RCC: *mut RccReg = 0x40023800 as *mut RccReg;
 // Skipped peripheral: GPIOF
 // Skipped peripheral: GPIOE
 
-pub const GPIOD: *mut GpiodReg = 0X40020C00 as *mut GpiodReg;
+pub const GPIOD: *mut GpioReg = 0x40020C00 as *mut GpioReg;
 
 pub const GPIOC: *mut GpioReg = 0x40020800 as *mut GpioReg;
 // Skipped peripheral: GPIOJ

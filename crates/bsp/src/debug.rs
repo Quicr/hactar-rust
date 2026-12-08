@@ -34,8 +34,10 @@ impl Debug {
 
     #[inline(never)]
     pub fn init(&self) {
-        board::info::DEBUG1_PIN.output_push_pull();
-        board::info::DEBUG1_PIN.low();
+        if board::info::NUM_DEBUG_PINS >= 1 {
+            board::info::DEBUG1_PIN.output_push_pull();
+            board::info::DEBUG1_PIN.low();
+        }
     }
 }
 
