@@ -6,6 +6,10 @@ use super::cpu;
 pub use super::cpu::*;
 use super::gpio;
 
+#[cfg(feature = "stm32f405")]
+#[allow(unused_imports)]
+use super::cpu::SPI as SPI1;
+
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
 pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
