@@ -6,7 +6,7 @@
 //!
 //! ## Supported Boards
 //!
-//! - `board-hactar12`: Configuration for the Hactar V12 board.
+//! - `board-hactar19`: Configuration for the Hactar V19 UI board.
 //! - `board-blinkA`: Configuration for the Blink Rev A board.
 //! - `board-qemu`: Configuration for the QEMU emulator.
 //! - `board-sim`: Configuration for the simulation of the board.
@@ -15,7 +15,7 @@
 //!
 //! To compile this module, you need to specify one of the supported boards as a feature. For example:
 //! ```sh
-//! cargo build --features=board-hactar12 -target=thumbv7em-none-eabihf
+//! cargo build --features=board-hactar19 -target=thumbv7em-none-eabihf
 //! ```
 //!
 //! ## Board Information
@@ -37,16 +37,17 @@
 //!
 
 #[cfg(not(any(
-    feature = "board-hactar12",
+    feature = "board-hactar19",
     feature = "board-blinkA",
     feature = "board-qemu",
     feature = "board-sim"
 )))]
+
 compile_error!(
     "Must specify a board as compile feature. Try --features=bsp/board-sim,hal/stm32f405,hal/std,bsp/std,ui/std (see make run-sim)"
 );
 
-#[cfg(all(feature = "board-hactar12", feature = "board-sim"))]
+#[cfg(all(feature = "board-hactar19", feature = "board-sim"))]
 compile_error!(
     "Must specify only a single board as a feature. Try --no-default-features --features=board-sim"
 );
@@ -61,20 +62,22 @@ compile_error!(
     "Must specify only a single board as a feature. Try --no-default-features --features=board-sim"
 );
 
-#[cfg(feature = "board-hactar12")]
+/// Hactar V19 UI pin assignments from `ui-peripherals-agents.md`.
+#[cfg(feature = "board-hactar19")]
 pub mod info {
     use hal::cpu;
     use hal::gpio;
 
-    pub const CLOCK_HSE_FREQ: u32 = 24_000_000; // set to 0 for simulation
+    pub const CLOCK_HSE_FREQ: u32 = 12_000_000; // External HSE clock on PH0
 
-    pub const NUM_DEBUG_PINS: usize = 1;
-    pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 11);
+    pub const NUM_DEBUG_PINS: usize = 0;
+    pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOD, 2); // Unused placeholder
 
+    // The BSP drives the active-low RGB LEDs as GPIO outputs.
     pub const LEDS_INVERTED: bool = true;
-    pub const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
-    pub const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
-    pub const LED_BLUE_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 1);
+    pub const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 6);
+    pub const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 7);
+    pub const LED_BLUE_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 8);
 
     pub const HAS_PTT_BUTTON: bool = true;
     pub const PTT_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 0);
@@ -84,19 +87,89 @@ pub mod info {
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 1);
     pub const AI_BUTTON_PULL_UP: bool = true;
 
+    pub const HAS_VOL_UP_BUTTON: bool = true;
+    pub const VOL_UP_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOB, 10);
+    pub const VOL_UP_PULL_UP: bool = false;
+
+    pub const HAS_VOL_DOWN_BUTTON: bool = true;
+    pub const VOL_DOWN_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOD, 2);
+    pub const VOL_DOWN_PULL_UP: bool = false;
+
+    pub const HAS_MIC_PTT_DETECT: bool = true;
+    pub const MIC_PTT_ACTIVE_LOW: bool = true;
+    pub const MIC_PTT_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 4);
+    pub const MIC_PTT_PULL_UP: bool = false;
+
+    pub const HAS_PLUG_DETECT: bool = true;
+    pub const PLUG_DETECT_PIN: gpio::Pin = gpio::Pin(cpu::GPIOB, 1);
+    pub const PLUG_DETECT_PULL_UP: bool = false;
+
+    // USART1 is connected to MGMT.
+    pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
 
+    // Pins to MGMT
+    pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
+
+    // USART2 is connected to net
+    pub const HAS_NET: bool = true;
+    pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
+    pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
+
+    // Pins to Net
+    pub const UI_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 2);
+    pub const NET_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 3);
+
+    // Keyboard
+    pub const HAS_KBD: bool = true;
+    pub const KBD_COL1: gpio::Pin = gpio::Pin(cpu::GPIOB, 11);
+    pub const KBD_COL2: gpio::Pin = gpio::Pin(cpu::GPIOB, 12);
+    pub const KBD_COL3: gpio::Pin = gpio::Pin(cpu::GPIOB, 13);
+    pub const KBD_COL4: gpio::Pin = gpio::Pin(cpu::GPIOB, 14);
+    pub const KBD_COL5: gpio::Pin = gpio::Pin(cpu::GPIOC, 15);
+    pub const KBD_ROW1: gpio::Pin = gpio::Pin(cpu::GPIOC, 4);
+    pub const KBD_ROW2: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
+    pub const KBD_ROW3: gpio::Pin = gpio::Pin(cpu::GPIOC, 9);
+    pub const KBD_ROW4: gpio::Pin = gpio::Pin(cpu::GPIOC, 12);
+    pub const KBD_ROW5: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
+    pub const KBD_ROW6: gpio::Pin = gpio::Pin(cpu::GPIOC, 14);
+    pub const KBD_ROW7: gpio::Pin = gpio::Pin(cpu::GPIOB, 15);
+
+    // SPI1
+    pub const HAS_SPI1: bool = true;
+    pub const SPI1_FREQ: u32 = 42_000_000;
+    pub const SPI1_SCK: gpio::Pin = gpio::Pin(cpu::GPIOA, 5);
+    pub const SPI1_MOSI: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
+    pub const SPI1_MISO: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
+
+    // DISPLAY
     pub const HAS_DISP: bool = true;
-    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Chip Select - low to select
-    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Data/Command - 0 command, 1 data
-    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOC, 13); // Reset - low to reset
-    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOC, 14); // Backlight - 1 = on
-    pub const DISP_SCL: gpio::Pin = gpio::Pin(cpu::GPIOA, 5); // Uses SPI1 CLK
-    pub const DISP_SDA: gpio::Pin = gpio::Pin(cpu::GPIOA, 7); // Uses SPI1 MOSI
-    pub const DISP_NUM_ROWS: usize = 320;
-    pub const DISP_NUM_COLS: usize = 240;
-    pub const DISP_SPI_FREQ: u32 = 10_000_000; // must be slower if reading
+    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 3); // Chip Select - low to select
+    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Data/Command - 0 command, 1 data
+    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Reset - low to reset
+    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOA, 8); // Backlight - 1 = on
+    pub const DISP_NUM_COLS: usize = 320;
+    pub const DISP_NUM_ROWS: usize = 240;
+
+    // I2C1
+    pub const HAS_I2C1: bool = true;
+    pub const I2C1_SCL: gpio::Pin = gpio::Pin(cpu::GPIOB, 6);
+    pub const I2C1_SDA: gpio::Pin = gpio::Pin(cpu::GPIOB, 7);
+
+    // I2S3
+    pub const HAS_I2S3: bool = true;
+    pub const I2S3_BCK: gpio::Pin = gpio::Pin(cpu::GPIOC, 10);
+    pub const I2S3_WS: gpio::Pin = gpio::Pin(cpu::GPIOA, 15);
+    pub const I2S3_DAC: gpio::Pin = gpio::Pin(cpu::GPIOB, 5);
+    pub const I2S3_ADC: gpio::Pin = gpio::Pin(cpu::GPIOB, 4);
+    pub const I2S3_SAMPLERATE: usize = 8_000;
+
+    // M24C02 EEPROM
+    pub const M24C02_ADDR: u8 = 0x50 << 1;
+
+    // ES8311
+    pub const ES8311_ADDR: u8 = 0x18 << 1;
 }
 
 #[cfg(feature = "board-blinkA")]
@@ -179,16 +252,21 @@ pub mod info {
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
 
+    // SPI1
+    pub const HAS_SPI1: bool = false;
+    pub const SPI1_FREQ: u32 = 10_000_000;
+    pub const SPI1_SCK: gpio::Pin = gpio::Pin(cpu::GPIOA, 5);
+    pub const SPI1_MOSI: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
+    pub const SPI1_MISO: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
+
+    // DISPLAY
     pub const HAS_DISP: bool = false;
-    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Chip Select - low to select
-    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Data/Command - 0 command, 1 data
-    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOC, 13); // Reset - low to reset
-    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOC, 14); // Backlight - 1 = on
-    pub const DISP_SCL: gpio::Pin = gpio::Pin(cpu::GPIOA, 5); // Uses SPI1 CLK
-    pub const DISP_SDA: gpio::Pin = gpio::Pin(cpu::GPIOA, 7); // Uses SPI1 MOSI
-    pub const DISP_NUM_ROWS: usize = 320;
-    pub const DISP_NUM_COLS: usize = 240;
-    pub const DISP_SPI_FREQ: u32 = 10_000_000; // must be slower if reading
+    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 3); // Chip Select - low to select
+    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Data/Command - 0 command, 1 data
+    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Reset - low to reset
+    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOA, 8); // Backlight - 1 = on
+    pub const DISP_NUM_COLS: usize = 320;
+    pub const DISP_NUM_ROWS: usize = 240;
 }
 
 #[cfg(test)]

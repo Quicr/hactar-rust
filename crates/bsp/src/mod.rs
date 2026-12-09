@@ -100,9 +100,9 @@ impl BSP {
 
         // must be after GPIO is initialized
         spi::init1(
-            board::info::DISP_SPI_FREQ,
-            board::info::DISP_SCL,
-            board::info::DISP_SDA,
+            board::info::SPI1_FREQ,
+            board::info::SPI1_SCK,
+            board::info::SPI1_MOSI,
         );
 
         // Do last as this starts timer events
