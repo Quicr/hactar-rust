@@ -1090,6 +1090,80 @@ pub mod USART {
     }
 }
 
+pub mod I2C {
+    pub mod cr1 {
+        pub const SWRST: u8 = 15;
+        pub const ALERT: u8 = 13;
+        pub const PEC: u8 = 12;
+        pub const POS: u8 = 11;
+        pub const ACK: u8 = 10;
+        pub const STOP: u8 = 9;
+        pub const START: u8 = 8;
+        pub const NOSTRETCH: u8 = 7;
+        pub const ENGC: u8 = 6;
+        pub const ENPEC: u8 = 5;
+        pub const ENARP: u8 = 4;
+        pub const SMBTYPE: u8 = 3;
+        pub const SMBUS: u8 = 1;
+        pub const PE: u8 = 0;
+    }
+    pub mod cr2 {
+        pub const LAST: u8 = 12;
+        pub const DMAEN: u8 = 11;
+        pub const ITBUFEN: u8 = 10;
+        pub const ITEVTEN: u8 = 9;
+        pub const ITERREN: u8 = 8;
+        pub const FREQ: u8 = 0;
+    }
+    pub mod oar1 {
+        pub const ADDMODE: u8 = 15;
+        pub const ADD10: u8 = 8;
+        pub const ADD7: u8 = 1;
+        pub const ADD0: u8 = 0;
+    }
+    pub mod oar2 {
+        pub const ADD2: u8 = 1;
+        pub const ENDUAL: u8 = 0;
+    }
+    pub mod dr {
+        pub const DR: u8 = 0;
+    }
+    pub mod sr1 {
+        pub const SMBALERT: u8 = 15;
+        pub const TIMEOUT: u8 = 14;
+        pub const PECERR: u8 = 12;
+        pub const OVR: u8 = 11;
+        pub const AF: u8 = 10;
+        pub const ARLO: u8 = 9;
+        pub const BERR: u8 = 8;
+        pub const TxE: u8 = 7;
+        pub const RxNE: u8 = 6;
+        pub const STOPF: u8 = 4;
+        pub const ADD10: u8 = 3;
+        pub const BTF: u8 = 2;
+        pub const ADDR: u8 = 1;
+        pub const SB: u8 = 0;
+    }
+    pub mod sr2 {
+        pub const PEC: u8 = 8;
+        pub const DUALF: u8 = 7;
+        pub const SMBHOST: u8 = 6;
+        pub const SMBDEFAULT: u8 = 5;
+        pub const GENCALL: u8 = 4;
+        pub const TRA: u8 = 2;
+        pub const BUSY: u8 = 1;
+        pub const MSL: u8 = 0;
+    }
+    pub mod ccr {
+        pub const F_S: u8 = 15;
+        pub const DUTY: u8 = 14;
+        pub const CCR: u8 = 0;
+    }
+    pub mod trise {
+        pub const TRISE: u8 = 0;
+    }
+}
+
 pub mod WWDG {
     pub mod cr {
         pub const WDGA: u8 = 7;
@@ -1620,6 +1694,19 @@ pub struct UsartReg {
 }
 
 #[repr(C)]
+pub struct I2CReg {
+    pub cr1: u32,
+    pub cr2: u32,
+    pub oar1: u32,
+    pub oar2: u32,
+    pub dr: u32,
+    pub sr1: u32,
+    pub sr2: u32,
+    pub ccr: u32,
+    pub trise: u32,
+}
+
+#[repr(C)]
 pub struct WwdgReg {
     pub cr: u32,
     pub cfr: u32,
@@ -1691,7 +1778,8 @@ pub struct FlashReg {
 pub const DBG: *mut DbgReg = 0xE0042000 as *mut DbgReg;
 
 pub const DMA2: *mut DmaReg = 0x40026400 as *mut DmaReg;
-// Skipped peripheral: DMA1
+
+pub const DMA1: *mut DmaReg = 0x40026000 as *mut DmaReg;
 
 pub const RCC: *mut RccReg = 0x40023800 as *mut RccReg;
 // Skipped peripheral: GPIOI
@@ -1699,7 +1787,8 @@ pub const RCC: *mut RccReg = 0x40023800 as *mut RccReg;
 // Skipped peripheral: GPIOG
 // Skipped peripheral: GPIOF
 // Skipped peripheral: GPIOE
-// Skipped peripheral: GPIOD
+
+pub const GPIOD: *mut GpioReg = 0x40020C00 as *mut GpioReg;
 
 pub const GPIOC: *mut GpioReg = 0x40020800 as *mut GpioReg;
 // Skipped peripheral: GPIOJ
@@ -1722,13 +1811,16 @@ pub const SPI1: *mut Spi1Reg = 0x40013000 as *mut Spi1Reg;
 // Skipped peripheral: USART6
 
 pub const USART1: *mut UsartReg = 0x40011000 as *mut UsartReg;
-// Skipped peripheral: USART2
+
+pub const USART2: *mut UsartReg = 0x40004400 as *mut UsartReg;
 // Skipped peripheral: USART3
 // Skipped peripheral: DAC
 // Skipped peripheral: PWR
-// Skipped peripheral: I2C3
+
+pub const I2C3: *mut I2CReg = 0x40005C00 as *mut I2CReg;
 // Skipped peripheral: I2C2
-// Skipped peripheral: I2C1
+
+pub const I2C1: *mut I2CReg = 0x40005400 as *mut I2CReg;
 // Skipped peripheral: IWDG
 
 pub const WWDG: *mut WwdgReg = 0x40002C00 as *mut WwdgReg;
@@ -1741,8 +1833,10 @@ pub const TIM1: *mut TimAdvReg = 0x40010000 as *mut TimAdvReg;
 // Skipped peripheral: TIM8
 
 pub const TIM2: *mut TimGenReg = 0x40000000 as *mut TimGenReg;
-// Skipped peripheral: TIM3
-// Skipped peripheral: TIM4
+
+pub const TIM3: *mut TimGenReg = 0x40000400 as *mut TimGenReg;
+
+pub const TIM4: *mut TimGenReg = 0x40000800 as *mut TimGenReg;
 // Skipped peripheral: TIM5
 // Skipped peripheral: TIM9
 // Skipped peripheral: TIM12
