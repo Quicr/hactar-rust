@@ -956,7 +956,7 @@ pub mod GPIO {
     }
 }
 
-pub mod SPI1 {
+pub mod SPI {
     pub mod cr1 {
         pub const BIDIMODE: u8 = 15;
         pub const BIDIOE: u8 = 14;
@@ -1670,7 +1670,7 @@ pub struct GpioReg {
 }
 
 #[repr(C)]
-pub struct Spi1Reg {
+pub struct SpiReg {
     pub cr1: u32,
     pub cr2: u32,
     pub sr: u32,
@@ -1799,7 +1799,7 @@ pub const GPIOB: *mut GpioReg = 0x40020400 as *mut GpioReg;
 pub const GPIOA: *mut GpioReg = 0x40020000 as *mut GpioReg;
 // Skipped peripheral: SYSCFG
 
-pub const SPI1: *mut Spi1Reg = 0x40013000 as *mut Spi1Reg;
+pub const SPI1: *mut SpiReg = 0x40013000 as *mut SpiReg;
 // Skipped peripheral: SPI2
 // Skipped peripheral: SPI3
 // Skipped peripheral: I2S2EXT
