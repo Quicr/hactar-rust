@@ -70,7 +70,7 @@ pub mod info {
 
     pub const CLOCK_HSE_FREQ: u32 = 12_000_000; // External HSE clock on PH0
 
-    pub const NUM_DEBUG_PINS: usize = 0;
+    pub const NUM_DEBUG_PINS: usize = 1;
     pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOD, 2); // Unused placeholder
 
     // The BSP drives the active-low RGB LEDs as GPIO outputs.
@@ -116,6 +116,7 @@ pub mod info {
     pub const HAS_NET: bool = true;
     pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
     pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
+    pub const NET_BAUD: u64 = 460_800;
 
     // Pins to Net
     pub const UI_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 2);
@@ -195,8 +196,72 @@ pub mod info {
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
     pub const AI_BUTTON_PULL_UP: bool = false;
 
+    pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
+
+    // Pins to MGMT
+    pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
+
+    // USART2 is connected to net
+    pub const HAS_NET: bool = false;
+    pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
+    pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
+    pub const NET_BAUD: u64 = 460_800;
+
+    // Pins to Net
+    pub const UI_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 2);
+    pub const NET_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 3);
+
+    // Keyboard
+    pub const HAS_KBD: bool = false;
+    pub const KBD_COL1: gpio::Pin = gpio::Pin(cpu::GPIOB, 11);
+    pub const KBD_COL2: gpio::Pin = gpio::Pin(cpu::GPIOB, 12);
+    pub const KBD_COL3: gpio::Pin = gpio::Pin(cpu::GPIOB, 13);
+    pub const KBD_COL4: gpio::Pin = gpio::Pin(cpu::GPIOB, 14);
+    pub const KBD_COL5: gpio::Pin = gpio::Pin(cpu::GPIOC, 15);
+    pub const KBD_ROW1: gpio::Pin = gpio::Pin(cpu::GPIOC, 4);
+    pub const KBD_ROW2: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
+    pub const KBD_ROW3: gpio::Pin = gpio::Pin(cpu::GPIOC, 9);
+    pub const KBD_ROW4: gpio::Pin = gpio::Pin(cpu::GPIOC, 12);
+    pub const KBD_ROW5: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
+    pub const KBD_ROW6: gpio::Pin = gpio::Pin(cpu::GPIOC, 14);
+    pub const KBD_ROW7: gpio::Pin = gpio::Pin(cpu::GPIOB, 15);
+
+    // SPI1
+    pub const HAS_SPI1: bool = false;
+    pub const SPI1_FREQ: u32 = 42_000_000;
+    pub const SPI1_SCK: gpio::Pin = gpio::Pin(cpu::GPIOA, 5);
+    pub const SPI1_MOSI: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
+    pub const SPI1_MISO: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
+
+    // DISPLAY
+    pub const HAS_DISP: bool = false;
+    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 3); // Chip Select - low to select
+    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Data/Command - 0 command, 1 data
+    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Reset - low to reset
+    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOA, 8); // Backlight - 1 = on
+    pub const DISP_NUM_COLS: usize = 320;
+    pub const DISP_NUM_ROWS: usize = 240;
+
+    // I2C1
+    pub const HAS_I2C1: bool = false;
+    pub const I2C1_SCL: gpio::Pin = gpio::Pin(cpu::GPIOB, 6);
+    pub const I2C1_SDA: gpio::Pin = gpio::Pin(cpu::GPIOB, 7);
+
+    // I2S3
+    pub const HAS_I2S3: bool = false;
+    pub const I2S3_BCK: gpio::Pin = gpio::Pin(cpu::GPIOC, 10);
+    pub const I2S3_WS: gpio::Pin = gpio::Pin(cpu::GPIOA, 15);
+    pub const I2S3_DAC: gpio::Pin = gpio::Pin(cpu::GPIOB, 5);
+    pub const I2S3_ADC: gpio::Pin = gpio::Pin(cpu::GPIOB, 4);
+    pub const I2S3_SAMPLERATE: usize = 8_000;
+
+    // M24C02 EEPROM
+    pub const M24C02_ADDR: u8 = 0x50 << 1;
+
+    // ES8311
+    pub const ES8311_ADDR: u8 = 0x18 << 1;
 }
 
 #[cfg(feature = "board-qemu")]
@@ -222,8 +287,72 @@ pub mod info {
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 1);
     pub const AI_BUTTON_PULL_UP: bool = true;
 
+    pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
+
+    // Pins to MGMT
+    pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
+
+    // USART2 is connected to net
+    pub const HAS_NET: bool = false;
+    pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
+    pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
+    pub const NET_BAUD: u64 = 460_800;
+
+    // Pins to Net
+    pub const UI_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 2);
+    pub const NET_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 3);
+
+    // Keyboard
+    pub const HAS_KBD: bool = false;
+    pub const KBD_COL1: gpio::Pin = gpio::Pin(cpu::GPIOB, 11);
+    pub const KBD_COL2: gpio::Pin = gpio::Pin(cpu::GPIOB, 12);
+    pub const KBD_COL3: gpio::Pin = gpio::Pin(cpu::GPIOB, 13);
+    pub const KBD_COL4: gpio::Pin = gpio::Pin(cpu::GPIOB, 14);
+    pub const KBD_COL5: gpio::Pin = gpio::Pin(cpu::GPIOC, 15);
+    pub const KBD_ROW1: gpio::Pin = gpio::Pin(cpu::GPIOC, 4);
+    pub const KBD_ROW2: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
+    pub const KBD_ROW3: gpio::Pin = gpio::Pin(cpu::GPIOC, 9);
+    pub const KBD_ROW4: gpio::Pin = gpio::Pin(cpu::GPIOC, 12);
+    pub const KBD_ROW5: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
+    pub const KBD_ROW6: gpio::Pin = gpio::Pin(cpu::GPIOC, 14);
+    pub const KBD_ROW7: gpio::Pin = gpio::Pin(cpu::GPIOB, 15);
+
+    // SPI1
+    pub const HAS_SPI1: bool = false;
+    pub const SPI1_FREQ: u32 = 42_000_000;
+    pub const SPI1_SCK: gpio::Pin = gpio::Pin(cpu::GPIOA, 5);
+    pub const SPI1_MOSI: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
+    pub const SPI1_MISO: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
+
+    // DISPLAY
+    pub const HAS_DISP: bool = false;
+    pub const DISP_CS: gpio::Pin = gpio::Pin(cpu::GPIOB, 3); // Chip Select - low to select
+    pub const DISP_DC: gpio::Pin = gpio::Pin(cpu::GPIOB, 8); // Data/Command - 0 command, 1 data
+    pub const DISP_NRST: gpio::Pin = gpio::Pin(cpu::GPIOB, 9); // Reset - low to reset
+    pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOA, 8); // Backlight - 1 = on
+    pub const DISP_NUM_COLS: usize = 320;
+    pub const DISP_NUM_ROWS: usize = 240;
+
+    // I2C1
+    pub const HAS_I2C1: bool = false;
+    pub const I2C1_SCL: gpio::Pin = gpio::Pin(cpu::GPIOB, 6);
+    pub const I2C1_SDA: gpio::Pin = gpio::Pin(cpu::GPIOB, 7);
+
+    // I2S3
+    pub const HAS_I2S3: bool = false;
+    pub const I2S3_BCK: gpio::Pin = gpio::Pin(cpu::GPIOC, 10);
+    pub const I2S3_WS: gpio::Pin = gpio::Pin(cpu::GPIOA, 15);
+    pub const I2S3_DAC: gpio::Pin = gpio::Pin(cpu::GPIOB, 5);
+    pub const I2S3_ADC: gpio::Pin = gpio::Pin(cpu::GPIOB, 4);
+    pub const I2S3_SAMPLERATE: usize = 8_000;
+
+    // M24C02 EEPROM
+    pub const M24C02_ADDR: u8 = 0x50 << 1;
+
+    // ES8311
+    pub const ES8311_ADDR: u8 = 0x18 << 1;
 }
 
 #[cfg(feature = "board-sim")]
@@ -249,12 +378,41 @@ pub mod info {
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 1);
     pub const AI_BUTTON_PULL_UP: bool = false;
 
+    pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
 
+    // Pins to MGMT
+    pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
+
+    // USART2 is connected to net
+    pub const HAS_NET: bool = false;
+    pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
+    pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
+    pub const NET_BAUD: u64 = 460_800;
+
+    // Pins to Net
+    pub const UI_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 2);
+    pub const NET_READY: gpio::Pin = gpio::Pin(cpu::GPIOC, 3);
+
+    // Keyboard
+    pub const HAS_KBD: bool = false;
+    pub const KBD_COL1: gpio::Pin = gpio::Pin(cpu::GPIOB, 11);
+    pub const KBD_COL2: gpio::Pin = gpio::Pin(cpu::GPIOB, 12);
+    pub const KBD_COL3: gpio::Pin = gpio::Pin(cpu::GPIOB, 13);
+    pub const KBD_COL4: gpio::Pin = gpio::Pin(cpu::GPIOB, 14);
+    pub const KBD_COL5: gpio::Pin = gpio::Pin(cpu::GPIOC, 15);
+    pub const KBD_ROW1: gpio::Pin = gpio::Pin(cpu::GPIOC, 4);
+    pub const KBD_ROW2: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
+    pub const KBD_ROW3: gpio::Pin = gpio::Pin(cpu::GPIOC, 9);
+    pub const KBD_ROW4: gpio::Pin = gpio::Pin(cpu::GPIOC, 12);
+    pub const KBD_ROW5: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
+    pub const KBD_ROW6: gpio::Pin = gpio::Pin(cpu::GPIOC, 14);
+    pub const KBD_ROW7: gpio::Pin = gpio::Pin(cpu::GPIOB, 15);
+
     // SPI1
     pub const HAS_SPI1: bool = false;
-    pub const SPI1_FREQ: u32 = 10_000_000;
+    pub const SPI1_FREQ: u32 = 42_000_000;
     pub const SPI1_SCK: gpio::Pin = gpio::Pin(cpu::GPIOA, 5);
     pub const SPI1_MOSI: gpio::Pin = gpio::Pin(cpu::GPIOA, 7);
     pub const SPI1_MISO: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
@@ -267,6 +425,25 @@ pub mod info {
     pub const DISP_BL: gpio::Pin = gpio::Pin(cpu::GPIOA, 8); // Backlight - 1 = on
     pub const DISP_NUM_COLS: usize = 320;
     pub const DISP_NUM_ROWS: usize = 240;
+
+    // I2C1
+    pub const HAS_I2C1: bool = false;
+    pub const I2C1_SCL: gpio::Pin = gpio::Pin(cpu::GPIOB, 6);
+    pub const I2C1_SDA: gpio::Pin = gpio::Pin(cpu::GPIOB, 7);
+
+    // I2S3
+    pub const HAS_I2S3: bool = false;
+    pub const I2S3_BCK: gpio::Pin = gpio::Pin(cpu::GPIOC, 10);
+    pub const I2S3_WS: gpio::Pin = gpio::Pin(cpu::GPIOA, 15);
+    pub const I2S3_DAC: gpio::Pin = gpio::Pin(cpu::GPIOB, 5);
+    pub const I2S3_ADC: gpio::Pin = gpio::Pin(cpu::GPIOB, 4);
+    pub const I2S3_SAMPLERATE: usize = 8_000;
+
+    // M24C02 EEPROM
+    pub const M24C02_ADDR: u8 = 0x50 << 1;
+
+    // ES8311
+    pub const ES8311_ADDR: u8 = 0x18 << 1;
 }
 
 #[cfg(test)]

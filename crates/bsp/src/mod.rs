@@ -70,6 +70,7 @@ pub struct BSP {
     pub netlink: link::Link,
     pub random: random::Random,
     pub inject: inject::Inject,
+    pub link: link::Link,
 }
 
 impl BSP {
@@ -86,6 +87,7 @@ impl BSP {
             netlink: link::Link::new(),
             random: random::Random::new(),
             inject: inject::Inject::new(),
+            link: link::Link::new(),
         }
     }
 
@@ -93,7 +95,7 @@ impl BSP {
         hal::init(board::info::CLOCK_HSE_FREQ);
 
         // do soon after clock is up so we  can use console
-        hal::uart::init1(115_200, board::info::CONSOLE_TX, board::info::CONSOLE_RX);
+        hal::uart::init1(1_000_000, board::info::CONSOLE_TX, board::info::CONSOLE_RX);
 
         // do after uart is up
         watch_dog::init();

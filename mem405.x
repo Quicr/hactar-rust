@@ -1,7 +1,7 @@
 /* Info for STM32F405RGTx */
 
 _Heap_Size = 0x0;
-_Stack_Size = 0x8000;
+_Stack_Size = 0x1000;
 
 MEMORY
 {
@@ -50,7 +50,7 @@ SECTIONS
       _ebss = .;
    } > RAM
 
-   .heap_start :
+   .heap_start (NOLOAD):
    {
     _heap_start = .;
     . = ALIGN(4);
