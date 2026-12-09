@@ -43,7 +43,7 @@ make flash
 or 
 
 ```sh
-cd crates/ui; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar12,hal/stm32f405 --target=thumbv7em-none-eabihf
+cd crates/ui; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
 ````
 
 
@@ -67,7 +67,7 @@ openocd -f crates/ui/openocd.cfg
 and leave running. Then in another window do
 
 ```sh
-cd crates/ui; cargo run --bin ui --no-default-features --features bsp/board-hactar12,hal/stm32f405 --target=thumbv7em-none-eabihf
+cd crates/ui; cargo run --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
 ```
 
 or for the MGMT chip
@@ -97,12 +97,12 @@ Useful things to look at size of binary:
 
 ```aiignore
 cd crates/ui
-cargo build  --release  --no-default-features --features bsp/board-hactar12,hal/stm32f405 --target=thumbv7em-none-eabihf 
+cargo build  --release  --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf 
 arm-none-eabi-size ../../target/thumbv7em-none-eabihf/release/ui 
 cargo nm --release -- -a -n
 
-cargo objdump --release  --bin ui --no-default-features --features bsp/board-hactar12,hal/stm32f405 --target=thumbv7em-none-eabihf  --  --disassemble-symbols="ui::fib::fib::h66fa5b0d20d9db18"  --source   --demangle
+cargo objdump --release  --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf  --  --disassemble-symbols="ui::fib::fib::h66fa5b0d20d9db18"  --source   --demangle
 
-cargo objdump  --bin ui --no-default-features --features bsp/board-hactar12,hal/stm32f405 --target=thumbv7em-none-eabihf  --  --disassemble-symbols="ui::fib::fib::hc749cb1bc8cd917c"  --source   --demangle
+cargo objdump  --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf  --  --disassemble-symbols="ui::fib::fib::hc749cb1bc8cd917c"  --source   --demangle
 
 ```

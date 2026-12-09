@@ -105,6 +105,7 @@ pub mod info {
     pub const PLUG_DETECT_PULL_UP: bool = false;
 
     // USART1 is connected to MGMT.
+    pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
 
@@ -112,6 +113,7 @@ pub mod info {
     pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
 
     // USART2 is connected to net
+    pub const HAS_NET: bool = true;
     pub const NET_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 2);
     pub const NET_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 3);
 
@@ -156,11 +158,12 @@ pub mod info {
     pub const I2C1_SDA: gpio::Pin = gpio::Pin(cpu::GPIOB, 7);
 
     // I2S3
+    pub const HAS_I2S3: bool = true;
     pub const I2S3_BCK: gpio::Pin = gpio::Pin(cpu::GPIOC, 10);
     pub const I2S3_WS: gpio::Pin = gpio::Pin(cpu::GPIOA, 15);
     pub const I2S3_DAC: gpio::Pin = gpio::Pin(cpu::GPIOB, 5);
     pub const I2S3_ADC: gpio::Pin = gpio::Pin(cpu::GPIOB, 4);
-    pub const SAMPLERATE: usize = 8_000;
+    pub const I2S3_SAMPLERATE: usize = 8_000;
 
     // M24C02 EEPROM
     pub const M24C02_ADDR: u8 = 0x50 << 1;
