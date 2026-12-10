@@ -9,14 +9,16 @@ run-sim:
 
 build:
 	cd crates/ui ; cargo build --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf --verbose
+	arm-none-eabi-objcopy -O binary target/thumbv7em-none-eabihf/debug/ui target/thumbv7em-none-eabihf/debug/ui.bin
+	arm-none-eabi-objcopy -O ihex target/thumbv7em-none-eabihf/debug/ui target/thumbv7em-none-eabihf/debug/ui.hex
 
 build-A:
 	cd crates/ui ; cargo build --bin ui --no-default-features --features bsp/board-blinkA,hal/stm32f405 --target=thumbv7em-none-eabihf --verbose
 
 
-flash:
-	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
-
+flash: build
+	st-flash --format ihex write target/thumbv7em-none-eabihf/debug/ui.hex
+#cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
 
 flash-A:
 	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-blinkA,hal/stm32f405 --target=thumbv7em-none-eabihf

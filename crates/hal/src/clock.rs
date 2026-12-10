@@ -119,6 +119,10 @@ pub fn init(_hse_clk_freq: u32) {
             pll_m = 8;
         }
 
+        12_000_000 => {
+            pll_m = 6;
+        }
+
         16_000_000 => {
             pll_m = 8;
         }
@@ -165,10 +169,10 @@ pub fn init(_hse_clk_freq: u32) {
         let pll_m: u32 = pll_m;
 
         let pll_n: u32 = 168;
-        let pll_q: u32 = 4;
+        let pll_q: u32 = 7;
 
         assert!(pll_q >= 2);
-        assert!(pll_q <= 0xF);
+        assert!(pll_q <= 15);
         assert!(pll_n >= 50);
         assert!(pll_n <= 432);
         assert!(pll_m >= 2);
@@ -250,8 +254,8 @@ pub fn validate() {
     }
 
     // Check if PLL Q is set to 4
-    if read!(RCC.pllcfgr[PLLQ0;4]) != 4 {
-        panic!("PLL Q not set to 4");
+    if read!(RCC.pllcfgr[PLLQ0;4]) != 7 {
+        panic!("PLL Q not set to 7");
     }
 
     // Check if system clock mux is set to PLL
