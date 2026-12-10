@@ -20,11 +20,15 @@ jobs:
         run: rustup target add thumbv6m-none-eabi
       - name: Install Coretex-M4 dependencies
         run: rustup target add thumbv7em-none-eabihf
+      - name: Install ARM binutils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi 
       - name: Build x86 and run-sim
         run: make run-sim
-      - name: Build arm hactar12
+      - name: Build arm hactar19
         run: make build
-      - name: Build arm hactar12 mgmt
+      - name: Build arm hactar19 mgmt
         run: make build-mgmt
       - name: Run tests
         run: make test

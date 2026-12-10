@@ -95,7 +95,7 @@ impl BSP {
         hal::init(board::info::CLOCK_HSE_FREQ);
 
         // do soon after clock is up so we  can use console
-        hal::uart::init1(1_000_000, board::info::CONSOLE_TX, board::info::CONSOLE_RX);
+        hal::uart::init1(921_600, board::info::CONSOLE_TX, board::info::CONSOLE_RX);
 
         // do after uart is up
         watch_dog::init();
