@@ -1803,7 +1803,8 @@ pub const SPI1: *mut SpiReg = 0x40013000 as *mut SpiReg;
 // Skipped peripheral: SPI2
 // Skipped peripheral: SPI3
 // Skipped peripheral: I2S2EXT
-// Skipped peripheral: I2S3EXT
+
+pub const I2S3EXT: *mut SpiReg = 0x40004000 as *mut SpiReg;
 // Skipped peripheral: SDIO
 // Skipped peripheral: ADC1
 // Skipped peripheral: ADC2
