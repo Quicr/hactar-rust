@@ -77,7 +77,7 @@ impl Display {
         )
     }
 
-    /// Returns whether the display is ready to accept the next draw_bitmap command.
+    /// Returns whether the display is ready to accept the next draw_bitmap command_data.
     pub fn ready(&self) -> bool {
         true
     }
@@ -109,18 +109,18 @@ impl Display {
         let end_col_low: u8 = (end_col & 0xFF) as u8;
         let end_col_high: u8 = ((end_col >> 8) & 0xFF) as u8;
 
-        ili9341::command(
-            ili9341::Command::ColumnAddrSet,
+        ili9341::command_data(
+            ili9341::command_data::ColumnAddrSet,
             &[start_col_high, start_col_low, end_col_high, end_col_low],
         );
 
-        ili9341::command(
-            ili9341::Command::PageAddrSet,
+        ili9341::command_data(
+            ili9341::command_data::PageAddrSet,
             &[start_row_high, start_row_low, end_row_high, end_row_low],
         );
 
-        ili9341::command_wide(ili9341::Command::MemoryWrite, &bitmap);
-        ili9341::command(ili9341::Command::NoOp, &[]);
+        ili9341::command_wide_data(ili9341::command_data::MemoryWrite, &bitmap);
+        ili9341::command(ili9341::command_data::NoOp);
     }
 }
 
@@ -128,7 +128,7 @@ mod ili9341 {
     use crate::board;
 
     #[allow(dead_code)]
-    pub enum Command {
+    pub enum command_data {
         NoOp = 0x00,       // No operation
         SwReset = 0x01,    // Software reset
         SleepOut = 0x11,   // Sleep out
@@ -170,80 +170,93 @@ mod ili9341 {
         PumpRatioCtrl = 0xF7,    // Pump ratio control (F7h)
     }
 
-    pub fn command(cmd: Command, paramters: &[u8]) {
-        // Send a command to the display
+    pub fn command(cmd: command_data) {
+        let c: [u8; 1] = [cmd as u8];
+        board::info::DISP_DC.low();
+
+        hal::spi::write1(&c);
+    }
+
+    pub fn command_data(cmd: command_data, paramters: &[u8]) {
+        // Send a command_data to the display
         let c: [u8; 1] = [cmd as u8];
 
-        board::info::DISP_DC.low(); // command
+        board::info::DISP_DC.low(); // command_data
         hal::spi::write1(&c);
 
         board::info::DISP_DC.high(); // data
         hal::spi::write1(paramters);
     }
 
-    pub fn command_wide(cmd: Command, paramters: &[u16]) {
-        // Send a command to the display
+    pub fn command_wide_data(cmd: command_data, paramters: &[u16]) {
+        // Send a command_data to the display
         let c: [u8; 1] = [cmd as u8];
 
-        board::info::DISP_DC.low(); // command
+        board::info::DISP_DC.low(); // command_data
         hal::spi::write1(&c);
 
         board::info::DISP_DC.high(); // data
         hal::spi::write1_wide(paramters);
     }
 
+    pub fn data_wide(data: &[u16]) {
+        board::info::DISP_DC.high();
+
+        hal::spi::write1_wide(data);
+    }
+
     pub fn setup() {
         //LCD_2IN4_Write_Command(0x01); //Software reset
-        command(Command::SwReset, &[]);
+        command(command_data::SwReset);
         let now = hal::timer::current_time();
         while hal::timer::current_time().sub(now).as_u64() < 5_000 {}
 
-        command(Command::PowerCtrlA, &[0x39, 0x2C, 0x00, 0x34, 0x02]);
+        command_data(command_data::PowerCtrlA, &[0x39, 0x2C, 0x00, 0x34, 0x02]);
 
-        command(Command::PowerCtrlB, &[0x00, 0xC1, 0x30]);
+        command_data(command_data::PowerCtrlB, &[0x00, 0xC1, 0x30]);
 
-        //command(Command::PowerCtrl1, &[0x1D]); // or 0x23 ???
-        command(Command::PowerCtrl1, &[0x23]);
+        //command_data(command_data::PowerCtrl1, &[0x1D]); // or 0x23 ???
+        command_data(command_data::PowerCtrl1, &[0x23]);
 
-        //command(Command::PowerCtrl2, &[0x12]); // or 0x10 ???
-        command(Command::PowerCtrl2, &[0x10]);
+        //command_data(command_data::PowerCtrl2, &[0x12]); // or 0x10 ???
+        command_data(command_data::PowerCtrl2, &[0x10]);
 
-        command(Command::PowerOnSeqCtrl, &[0x64, 0x03, 0x12, 0x81]);
+        command_data(command_data::PowerOnSeqCtrl, &[0x64, 0x03, 0x12, 0x81]);
 
-        command(Command::PumpRatioCtrl, &[0x20]);
+        command_data(command_data::PumpRatioCtrl, &[0x20]);
 
-        //command(Command::DriverTimingCtrlA, &[0x85, 0x00, 0x79]); // 78 or 79 ???
-        command(Command::DriverTimingCtrlA, &[0x85, 0x00, 0x78]);
+        //command_data(command_data::DriverTimingCtrlA, &[0x85, 0x00, 0x79]); // 78 or 79 ???
+        command_data(command_data::DriverTimingCtrlA, &[0x85, 0x00, 0x78]);
 
-        command(Command::DriverTimingCtrlB, &[0x00, 0x00]);
+        command_data(command_data::DriverTimingCtrlB, &[0x00, 0x00]);
 
-        //command(Command::VcomCtrl1, &[0x33, 0x3F]); // or 3e,28
-        command(Command::VcomCtrl1, &[0x3e, 0x28]);
+        //command_data(command_data::VcomCtrl1, &[0x33, 0x3F]); // or 3e,28
+        command_data(command_data::VcomCtrl1, &[0x3e, 0x28]);
 
-        //command(Command::VcomCtrl2, &[0x92]); // or 86 ???
-        command(Command::VcomCtrl2, &[0x86]);
+        //command_data(command_data::VcomCtrl2, &[0x92]); // or 86 ???
+        command_data(command_data::VcomCtrl2, &[0x86]);
 
-        //command(Command::MemoryAccessCtrl, &[0x08]); // or 0x48 or 0x88
-        command(Command::MemoryAccessCtrl, &[0x48]); // or 0x48 or 0x88
+        //command_data(command_data::MemoryAccessCtrl, &[0x08]); // or 0x48 or 0x88
+        command_data(command_data::MemoryAccessCtrl, &[0x48]); // or 0x48 or 0x88
 
         // set to 5-6-6 pixel format (16 bits per pixel)
-        command(Command::PixelFormatSet, &[0x55]);
+        command_data(command_data::PixelFormatSet, &[0x55]);
 
-        //command(Command::FrameRateCtrl, &[0x00, 0x12]); // or 18
-        command(Command::FrameRateCtrl, &[0x00, 0x18]);
+        //command_data(command_data::FrameRateCtrl, &[0x00, 0x12]); // or 18
+        command_data(command_data::FrameRateCtrl, &[0x00, 0x18]);
 
         // TODO takes 4 parameters
-        //command(Command::DisplayFunctionCtrl, &[0x0A, 0xA2]); // perhaps  0x08, 0x82, 0x27 ???
-        command(Command::DisplayFunctionCtrl, &[0x08, 0x82, 0x27, 0x01]);
+        //command_data(command_data::DisplayFunctionCtrl, &[0x0A, 0xA2]); // perhaps  0x08, 0x82, 0x27 ???
+        command_data(command_data::DisplayFunctionCtrl, &[0x08, 0x82, 0x27, 0x01]);
 
-        command(Command::SetTearScanline, &[0x02]);
+        command_data(command_data::SetTearScanline, &[0x02]);
 
-        command(Command::Enable3GammaCtrl, &[0x00]);
+        command_data(command_data::Enable3GammaCtrl, &[0x00]);
 
-        command(Command::GammaSet, &[0x01]);
+        command_data(command_data::GammaSet, &[0x01]);
 
-        command(
-            Command::PositiveGammaCorrect,
+        command_data(
+            command_data::PositiveGammaCorrect,
             &[
                 // 0x0F, 0x22, 0x1C, 0x1B, 0x08, 0x0F, 0x48, 0xB8,
                 // 0x34, 0x05, 0x0C, 0x09, 0x0F, 0x07, 0x00
@@ -253,8 +266,8 @@ mod ili9341 {
             ],
         );
 
-        command(
-            Command::NegativeGammaCorrect,
+        command_data(
+            command_data::NegativeGammaCorrect,
             &[
                 // 0x00, 0x23, 0x24, 0x07, 0x10, 0x07, 0x38, 0x47,
                 // 0x4B, 0x0A, 0x13, 0x06, 0x30, 0x38, 0x0F
@@ -264,49 +277,52 @@ mod ili9341 {
             ],
         );
 
-        command(Command::NormalMode, &[]);
+        command(command_data::NormalMode);
 
-        command(Command::SleepOut, &[]);
+        command(command_data::SleepOut);
         let now = hal::timer::current_time();
         while hal::timer::current_time().sub(now).as_u64() < 120_000 {}
 
-        command(Command::DisplayOn, &[]);
+        command(command_data::DisplayOn);
 
         if true {
             // clear to black
 
             for r in 0..320 {
-                command(Command::ColumnAddrSet, &[0x00, 0x00, 0x00, 0xEF]); // EF=239
+                command_data(command_data::ColumnAddrSet, &[0x00, 0x00, 0x00, 0xEF]); // EF=239
 
                 let r1 = (r >> 8) as u8;
                 let r0: u8 = (r & 0xFF) as u8;
 
-                command(Command::PageAddrSet, &[r1, r0, r1, r0]); // 13F=319
+                command_data(command_data::PageAddrSet, &[r1, r0, r1, r0]); // 13F=319
+                command(command_data::MemoryWrite);
 
-                let data = [0x0000u16; 240];
-                command_wide(Command::MemoryWrite, &data);
-                command(Command::NoOp, &[]);
+                for _ in 0..240 {
+                    let data = [0x0000u16; 1];
+                    data_wide(&data);
+                }
+                command(command_data::NoOp);
             }
         }
 
         if true {
             // test pattern
 
-            command(Command::ColumnAddrSet, &[0x00, 10, 0x00, 100]); // EF=239
-            command(Command::PageAddrSet, &[0x00, 10, 0x00, 60]); // 13F=319
+            command_data(command_data::ColumnAddrSet, &[0x00, 10, 0x00, 100]); // EF=239
+            command_data(command_data::PageAddrSet, &[0x00, 10, 0x00, 60]); // 13F=319
 
             let data = [0xFFu8; 90 * 40 * 2];
-            command(Command::MemoryWrite, &data);
-            command(Command::NoOp, &[]);
+            command_data(command_data::MemoryWrite, &data);
+            command(command_data::NoOp);
 
-            command(Command::ColumnAddrSet, &[0x00, 90, 0x00, 90 + 50]); // EF=239
-            command(Command::PageAddrSet, &[0x00, 40, 0x00, 40 + 50]); // 13F=319
+            command_data(command_data::ColumnAddrSet, &[0x00, 90, 0x00, 90 + 50]); // EF=239
+            command_data(command_data::PageAddrSet, &[0x00, 40, 0x00, 40 + 50]); // 13F=319
 
             //let data = [ 0xF800u16; 50 * 50]; // red
             let data = [0x03E0u16; 50 * 50]; // green
                                              //let data = [0x001Fu16; 50 * 50]; // blue
-            command_wide(Command::MemoryWrite, &data);
-            command(Command::NoOp, &[]);
+            command_wide_data(command_data::MemoryWrite, &data);
+            command(command_data::NoOp);
         }
     }
 }
