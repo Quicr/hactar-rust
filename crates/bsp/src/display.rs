@@ -311,17 +311,25 @@ mod ili9341 {
             command_data(command_data::ColumnAddrSet, &[0x00, 10, 0x00, 100]); // EF=239
             command_data(command_data::PageAddrSet, &[0x00, 10, 0x00, 60]); // 13F=319
 
-            let data = [0xFFu8; 90 * 40 * 2];
-            command_data(command_data::MemoryWrite, &data);
+            // let data = [0xFFu8; 90 * 40 * 2];
+            command(command_data::MemoryWrite);
+            for _ in 0..(90 * 40 * 2) {
+                let data = [0xFFFFu16; 1];
+                data_wide(&data);
+            }
             command(command_data::NoOp);
 
             command_data(command_data::ColumnAddrSet, &[0x00, 90, 0x00, 90 + 50]); // EF=239
             command_data(command_data::PageAddrSet, &[0x00, 40, 0x00, 40 + 50]); // 13F=319
 
-            //let data = [ 0xF800u16; 50 * 50]; // red
-            let data = [0x03E0u16; 50 * 50]; // green
-                                             //let data = [0x001Fu16; 50 * 50]; // blue
-            command_wide_data(command_data::MemoryWrite, &data);
+            // let data = [ 0xF800u16; 50 * 50]; // red
+            // let data = [0x03E0u16; 50 * 50]; // green
+            // let data = [0x001Fu16; 50 * 50]; // blue
+            command(command_data::MemoryWrite);
+            for _ in 0..(50 * 50) {
+                let data = [0x03E0u16; 1];
+                data_wide(&data);
+            }
             command(command_data::NoOp);
         }
     }
