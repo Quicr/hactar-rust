@@ -59,40 +59,74 @@ pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
     cpu::write!( SPI1.cr1[SPE;1] , 0b1 ); // enable SPI
 }
 
+// Selects 8-bit (false) or 16-bit (true) SPI frames. RM0090 only allows DFF
+// to change while the SPI is disabled, so when the size differs this waits
+// for the last frame to finish and clears SPE around the change. The size is
+// left as set, so back-to-back writes of the same width cost nothing here.
 #[cfg(feature = "stm32f405")]
-#[inline(never)]
-pub fn write1(data: &[u8]) {
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
-
-    for &d in data {
-        cpu::write!(SPI1.dr, d as u32); // send 8 buts of data
-
-        // wait for transmit buffer to be empty
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+#[inline(always)]
+fn set_frame_wide(wide: bool) {
+    let dff = wide as u32;
+    if cpu::read!(SPI1.cr1[DFF;1]) == dff {
+        return;
     }
+    while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
+    cpu::write!(SPI1.cr1[SPE;1], 0b0);
+    cpu::write!(SPI1.cr1[DFF;1], dff);
+    cpu::write!(SPI1.cr1[SPE;1], 0b1);
+}
 
-    // wait for SPI to not be busy
+// Waits until the last frame has left the shift register, so the caller can
+// safely change chip select or data/command lines.
+#[cfg(feature = "stm32f405")]
+#[inline(always)]
+fn wait_idle() {
+    while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
     while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
 }
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
-pub fn write1_wide(data: &[u16]) {
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
-
-    cpu::write!(SPI1.cr1[DFF;1], 0b1); // set to 16 bit frame
+pub fn write1(data: &[u8]) {
+    set_frame_wide(false);
 
     for &d in data {
-        cpu::write!(SPI1.dr, d as u32); // send 16 bits of data
-
-        // wait for transmit buffer to be empty
+        // wait for room in the transmit buffer, then send 8 bits
         while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+        cpu::write!(SPI1.dr, d as u32);
     }
 
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
+    wait_idle();
+}
 
-    cpu::write!(SPI1.cr1[DFF;1], 0b0); // set to 8 bit frame
+#[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn write1_wide(data: &[u16]) {
+    set_frame_wide(true);
+
+    for &d in data {
+        // wait for room in the transmit buffer, then send 16 bits
+        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+        cpu::write!(SPI1.dr, d as u32);
+    }
+
+    wait_idle();
+}
+
+/// Sends the same 16-bit word `count` times, back to back.
+///
+/// Used to fill display areas with one colour without a buffer: stack use is
+/// constant no matter how large `count` is.
+#[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn write1_wide_repeat(value: u16, count: usize) {
+    set_frame_wide(true);
+
+    for _ in 0..count {
+        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+        cpu::write!(SPI1.dr, value as u32);
+    }
+
+    wait_idle();
 }
