@@ -123,6 +123,8 @@ impl BSP {
 
         self.inject.init();
 
+        self.link.init();
+
         // do after timer and console is up
         self.display.init();
     }

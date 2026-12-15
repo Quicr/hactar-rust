@@ -69,6 +69,7 @@ pub fn init() {
     cpu::write!(RCC.ahb1enr[GPIOAEN;1], 1 );
     cpu::write!(RCC.ahb1enr[GPIOBEN;1], 1 );
     cpu::write!(RCC.ahb1enr[GPIOCEN;1], 1 );
+    cpu::write!(RCC.ahb1enr[GPIODEN;1], 1 );
 }
 
 #[cfg(feature = "stm32f072")]

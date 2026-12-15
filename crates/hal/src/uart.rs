@@ -52,6 +52,10 @@ pub use super::cpu::DMA as DMA1;
 #[cfg(feature = "stm32f405")]
 pub use super::cpu::DMA as DMA2;
 
+pub enum UartError {
+    Timeout,
+}
+
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
 pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
@@ -125,12 +129,13 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     cpu::write!( USART1.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
     cpu::write!( USART1.brr[DIV_Fraction;4], frac as u32);
 
-    cpu::write!( USART1.cr1[M;1], 0); // 8 data bits
-    let even_parity = false;
+    let even_parity = true;
     if even_parity {
+        cpu::write!( USART1.cr1[M;1], 1); // 8 data bits (including parity)
         cpu::write!( USART1.cr1[PCE;1], 1); // parity control enable
         cpu::write!( USART1.cr1[PS;1], 0); // even parity
     } else {
+        cpu::write!( USART1.cr1[M;1], 0); // 8 data bits
         cpu::write!( USART1.cr1[PCE;1], 0); // no parity
     }
     cpu::write!( USART1.cr2[STOP;2], 0b00); // 1 stop bit
@@ -141,10 +146,63 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
 }
 
 #[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+    // enable USART2 & GPIO clock
+    cpu::write!( RCC.apb1enr[USART2EN;1], 1);
+    cpu::write!( RCC.ahb1enr[GPIOAEN;1], 1);
+
+    tx_pin.alt_fun(7, false); // AF7 work for USART2 to 3
+    rx_pin.alt_fun(7, false); // AF7 work for USART2 to 3
+
+    // set baud rate
+    // UART 2 is on APB1 bus, which is 84MHz
+    let apb_freq: u64 = 42_000_000;
+    let div_fixed3: u64 = 1000 * apb_freq / (16 * baud_rate);
+
+    let mantissa: u64 = div_fixed3 / 1000;
+    let frac: u64 = (div_fixed3 % 1000) * 16 / 1000;
+
+    cpu::write!( USART2.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
+    cpu::write!( USART2.brr[DIV_Fraction;4], frac as u32);
+
+    let even_parity = false;
+    if even_parity {
+        cpu::write!( USART2.cr1[M;1], 1); // 8 data bits
+        cpu::write!( USART2.cr1[PCE;1], 1); // parity control enable
+        cpu::write!( USART2.cr1[PS;1], 0); // even parity
+    } else {
+        cpu::write!( USART2.cr1[M;1], 0); // 8 data bits
+        cpu::write!( USART2.cr1[PCE;1], 0); // no parity
+    }
+    cpu::write!( USART2.cr2[STOP;2], 0b00); // 1 stop bit
+
+    cpu::write!( USART2.cr1[TE;1], 1); // transmit enable
+    cpu::write!( USART2.cr1[RE;1], 1); // receive enable
+    cpu::write!( USART2.cr1[UE;1], 1); // uart enable
+}
+
+#[cfg(feature = "stm32f405")]
 pub fn write1(c: u8) {
     #[cfg(not(feature = "std"))]
     while (cpu::read!(USART1.sr[TXE;1]) == 0) {}
     cpu::write!(USART1.dr[DR;8], c as u32);
+}
+
+#[cfg(feature = "stm32f405")]
+pub fn write2(c: u8) {
+    #[cfg(not(feature = "std"))]
+    while (cpu::read!(USART2.sr[TXE;1]) == 0) {}
+    cpu::write!(USART2.dr[DR;8], c as u32);
+}
+
+#[cfg(feature = "stm32f405")]
+pub fn write2_bytes(data: &[u8]) {
+    #[cfg(not(feature = "std"))]
+    for &d in data {
+        while (cpu::read!(USART2.sr[TXE;1]) == 0) {}
+        cpu::write!(USART2.dr[DR;8], d as u32);
+    }
 }
 
 #[cfg(any(feature = "std", not(feature = "stm32f405")))]
@@ -410,6 +468,19 @@ pub fn read1() -> u8 {
     while cpu::read!(USART1.sr[RXNE;1]) == 0 {}
     // Write the byte to the data register
     cpu::read!(USART1.dr) as u8
+}
+
+#[cfg(feature = "stm32f405")]
+pub fn read2(timeout_us: u64) -> Result<u8, UartError> {
+    // Wait until receive data register is empty
+    let start = super::timer::current_time();
+    while cpu::read!(USART2.sr[RXNE;1]) == 0 {
+        if super::timer::current_time().sub(start).as_u64() >= timeout_us {
+            return Err(UartError::Timeout);
+        }
+    }
+    // Write the byte to the data register
+    Ok(cpu::read!(USART2.dr) as u8)
 }
 
 #[cfg(test)]
