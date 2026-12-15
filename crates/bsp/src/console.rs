@@ -69,7 +69,7 @@ impl Print for [u8] {
             uart::write1(t);
         }
 
-        let len: [u8; 4] = s.len().to_le_bytes();
+        let len: [u8; 4] = (s.len() as u32).to_le_bytes();
         for l in len {
             uart::write1(l);
         }
