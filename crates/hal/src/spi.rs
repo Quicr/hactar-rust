@@ -65,7 +65,7 @@ pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
 // Waits for room in the transmit buffer, then sends 8 bits.
 #[cfg(feature = "stm32f405")]
 #[inline(always)]
-fn send_byte1(d: u8) {
+fn send1_byte(d: u8) {
     while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
     cpu::write!(SPI1.dr, d as u32);
 }
@@ -74,7 +74,7 @@ fn send_byte1(d: u8) {
 // safely change chip select or data/command lines.
 #[cfg(feature = "stm32f405")]
 #[inline(always)]
-fn wait_idle1() {
+fn wait1_idle() {
     while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
     while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
 }
@@ -83,10 +83,10 @@ fn wait_idle1() {
 #[inline(never)]
 pub fn write1(data: &[u8]) {
     for &d in data {
-        send_byte1(d);
+        send1_byte(d);
     }
 
-    wait_idle1();
+    wait1_idle();
 }
 
 #[cfg(feature = "stm32f405")]
@@ -94,11 +94,11 @@ pub fn write1(data: &[u8]) {
 pub fn write1_wide(data: &[u16]) {
     for &d in data {
         let [hi, lo] = d.to_be_bytes();
-        send_byte1(hi);
-        send_byte1(lo);
+        send1_byte(hi);
+        send1_byte(lo);
     }
 
-    wait_idle1();
+    wait1_idle();
 }
 
 /// Sends the same 16-bit word `count` times, back to back.
@@ -110,9 +110,9 @@ pub fn write1_wide(data: &[u16]) {
 pub fn write1_wide_repeat(value: u16, count: usize) {
     let [hi, lo] = value.to_be_bytes();
     for _ in 0..count {
-        send_byte1(hi);
-        send_byte1(lo);
+        send1_byte(hi);
+        send1_byte(lo);
     }
 
-    wait_idle1();
+    wait1_idle();
 }
