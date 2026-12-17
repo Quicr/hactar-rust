@@ -59,40 +59,60 @@ pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
     cpu::write!( SPI1.cr1[SPE;1] , 0b1 ); // enable SPI
 }
 
+// SPI1 stays in 8-bit mode; 16-bit words go out as two bytes, high byte first.
+// If pixels move to DMA, 16-bit mode halves the transfers (set DFF with SPE=0).
+
+// Waits for room in the transmit buffer, then sends 8 bits.
 #[cfg(feature = "stm32f405")]
-#[inline(never)]
-pub fn write1(data: &[u8]) {
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
+#[inline(always)]
+fn send_byte1(d: u8) {
+    while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+    cpu::write!(SPI1.dr, d as u32);
+}
 
-    for &d in data {
-        cpu::write!(SPI1.dr, d as u32); // send 8 buts of data
-
-        // wait for transmit buffer to be empty
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
-    }
-
-    // wait for SPI to not be busy
+// Waits until the last frame has left the shift register, so the caller can
+// safely change chip select or data/command lines.
+#[cfg(feature = "stm32f405")]
+#[inline(always)]
+fn wait_idle1() {
+    while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
     while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
 }
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
-pub fn write1_wide(data: &[u16]) {
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
-
-    cpu::write!(SPI1.cr1[DFF;1], 0b1); // set to 16 bit frame
-
+pub fn write1(data: &[u8]) {
     for &d in data {
-        cpu::write!(SPI1.dr, d as u32); // send 16 bits of data
-
-        // wait for transmit buffer to be empty
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
+        send_byte1(d);
     }
 
-    // wait for SPI to not be busy
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
+    wait_idle1();
+}
 
-    cpu::write!(SPI1.cr1[DFF;1], 0b0); // set to 8 bit frame
+#[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn write1_wide(data: &[u16]) {
+    for &d in data {
+        let [hi, lo] = d.to_be_bytes();
+        send_byte1(hi);
+        send_byte1(lo);
+    }
+
+    wait_idle1();
+}
+
+/// Sends the same 16-bit word `count` times, back to back.
+///
+/// Used to fill display areas with one colour without a buffer: stack use is
+/// constant no matter how large `count` is.
+#[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn write1_wide_repeat(value: u16, count: usize) {
+    let [hi, lo] = value.to_be_bytes();
+    for _ in 0..count {
+        send_byte1(hi);
+        send_byte1(lo);
+    }
+
+    wait_idle1();
 }
