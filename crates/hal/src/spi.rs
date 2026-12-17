@@ -59,29 +59,22 @@ pub fn init1(spi_freq: u32, scl_pin: gpio::Pin, sda_pin: gpio::Pin) {
     cpu::write!( SPI1.cr1[SPE;1] , 0b1 ); // enable SPI
 }
 
-// Selects 8-bit (false) or 16-bit (true) SPI frames. RM0090 only allows DFF
-// to change while the SPI is disabled, so when the size differs this waits
-// for the last frame to finish and clears SPE around the change. The size is
-// left as set, so back-to-back writes of the same width cost nothing here.
+// SPI1 stays in 8-bit mode; 16-bit words go out as two bytes, high byte first.
+// If pixels move to DMA, 16-bit mode halves the transfers (set DFF with SPE=0).
+
+// Waits for room in the transmit buffer, then sends 8 bits.
 #[cfg(feature = "stm32f405")]
 #[inline(always)]
-fn set_frame_wide(wide: bool) {
-    let dff = wide as u32;
-    if cpu::read!(SPI1.cr1[DFF;1]) == dff {
-        return;
-    }
+fn send_byte1(d: u8) {
     while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
-    while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
-    cpu::write!(SPI1.cr1[SPE;1], 0b0);
-    cpu::write!(SPI1.cr1[DFF;1], dff);
-    cpu::write!(SPI1.cr1[SPE;1], 0b1);
+    cpu::write!(SPI1.dr, d as u32);
 }
 
 // Waits until the last frame has left the shift register, so the caller can
 // safely change chip select or data/command lines.
 #[cfg(feature = "stm32f405")]
 #[inline(always)]
-fn wait_idle() {
+fn wait_idle1() {
     while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
     while cpu::read!(SPI1.sr[BSY;1]) != 0 {}
 }
@@ -89,29 +82,23 @@ fn wait_idle() {
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn write1(data: &[u8]) {
-    set_frame_wide(false);
-
     for &d in data {
-        // wait for room in the transmit buffer, then send 8 bits
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
-        cpu::write!(SPI1.dr, d as u32);
+        send_byte1(d);
     }
 
-    wait_idle();
+    wait_idle1();
 }
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn write1_wide(data: &[u16]) {
-    set_frame_wide(true);
-
     for &d in data {
-        // wait for room in the transmit buffer, then send 16 bits
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
-        cpu::write!(SPI1.dr, d as u32);
+        let [hi, lo] = d.to_be_bytes();
+        send_byte1(hi);
+        send_byte1(lo);
     }
 
-    wait_idle();
+    wait_idle1();
 }
 
 /// Sends the same 16-bit word `count` times, back to back.
@@ -121,12 +108,11 @@ pub fn write1_wide(data: &[u16]) {
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn write1_wide_repeat(value: u16, count: usize) {
-    set_frame_wide(true);
-
+    let [hi, lo] = value.to_be_bytes();
     for _ in 0..count {
-        while cpu::read!(SPI1.sr[TXE;1]) == 0 {}
-        cpu::write!(SPI1.dr, value as u32);
+        send_byte1(hi);
+        send_byte1(lo);
     }
 
-    wait_idle();
+    wait_idle1();
 }
