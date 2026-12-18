@@ -81,9 +81,12 @@ impl Task for LinkTask {
     ) {
         b"Link Task running!\n".print_console();
 
-        if false {
-            _bsp.link.send(link::LinkMessage::None {});
-            _bsp.link.receive();
+        if _bsp::board::info::HAS_NET {
+            if false {
+                // REMOVE this is just for testing in milestone 1
+                _bsp.link.send(link::LinkMessage::None {});
+                _bsp.link.receive();
+            }
         }
     }
 
