@@ -13,7 +13,7 @@ const FONT_WIDTH: usize = 11;
 const FONT_HEIGHT: usize = 16;
 const DISPLAY_WIDTH: usize = board::info::DISP_NUM_COLS;
 const DISPLAY_HEIGHT: usize = board::info::DISP_NUM_ROWS;
-const DISPLAY_BAND_HEIGHT: usize = 320 / 10;
+const DISPLAY_BAND_HEIGHT: usize = DISPLAY_HEIGHT / 10;
 const TEXT_ROWS: usize = DISPLAY_HEIGHT / FONT_HEIGHT;
 const TEXT_COLS: usize = DISPLAY_WIDTH / FONT_WIDTH;
 

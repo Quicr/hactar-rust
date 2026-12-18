@@ -15,7 +15,7 @@
 //! let display = Display::new();
 //! display.init();
 //!
-//! display.draw_bitmap( &[0xFFFF; 240 * 320/10], 0,0, 240, 320/10 );
+//! display.draw_bitmap( &[0xFFFF; 320 * 240/10], 0,0, 320, 240/10 );
 //!
 //! while !display.ready() {}
 //! ```
@@ -177,6 +177,10 @@ mod ili9341 {
     /// Sets the drawing window, inclusive on both ends, so that the next
     /// MemoryWrite fills it left to right, top to bottom.
     pub fn set_window(start_col: usize, end_col: usize, start_row: usize, end_row: usize) {
+        // MADCTL.MV selects landscape addressing: 320 columns by 240 pages.
+        assert!(start_col <= end_col && end_col < board::info::DISP_NUM_COLS);
+        assert!(start_row <= end_row && end_row < board::info::DISP_NUM_ROWS);
+
         let c0 = (start_col as u16).to_be_bytes();
         let c1 = (end_col as u16).to_be_bytes();
         let r0 = (start_row as u16).to_be_bytes();
@@ -195,9 +199,6 @@ mod ili9341 {
         end_row: usize,
         color: u16,
     ) {
-        assert!(start_col <= end_col && end_col < board::info::DISP_NUM_COLS);
-        assert!(start_row <= end_row && end_row < board::info::DISP_NUM_ROWS);
-
         set_window(start_col, end_col, start_row, end_row);
         command(Command::MemoryWrite);
 
@@ -239,8 +240,8 @@ mod ili9341 {
         //command_data(Command::VcomCtrl2, &[0x92]); // or 86 ???
         command_data(Command::VcomCtrl2, &[0x86]);
 
-        //command_data(Command::MemoryAccessCtrl, &[0x08]); // or 0x48 or 0x88
-        command_data(Command::MemoryAccessCtrl, &[0x48]); // or 0x48 or 0x88
+        // MX | MV | BGR: swap rows/columns for the board's 320x240 landscape bounds.
+        command_data(Command::MemoryAccessCtrl, &[0x68]);
 
         // set to 5-6-6 pixel format (16 bits per pixel)
         command_data(Command::PixelFormatSet, &[0x55]);
