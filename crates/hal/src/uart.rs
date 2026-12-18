@@ -25,7 +25,7 @@
 //!     let tx = gpio::Pin(cpu::GPIOA, 9);
 //!     let rx = gpio::Pin(cpu::GPIOA, 10);
 //!     let baud_rate: u32 = 115200;
-//!     uart::init1(115200,rx,tx);
+//!     uart::init1(48_000_000,115_200,rx,tx);
 //!
 //!     // Send a byte of data
 //!     uart::write1(b'H');
@@ -54,11 +54,12 @@ pub use super::cpu::DMA as DMA2;
 
 pub enum UartError {
     Timeout,
+    Overrun,
 }
 
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
-pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+pub fn init1(apb_freq: u32, baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     // Enable USART1 & GPIOA clock
     cpu::write!(RCC.apb2enr[USART1EN;1], 1);
     cpu::write!(RCC.ahbenr[IOPAEN;1], 1);
@@ -67,7 +68,6 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     rx_pin.alt_fun(1, false); // AF1 work for USART1 to 3
 
     // Set baud rate
-    let apb_freq: u32 = 48_000_000; // APB clock frequency
     let usart_div: u32 = apb_freq / baud_rate as u32;
     cpu::write!(USART1.brr, usart_div);
 
@@ -79,7 +79,7 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
 
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
-pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+pub fn init2(apb_freq: u32, baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     // Enable USART2 & GPIOA clock
     cpu::write!(RCC.apb1enr[USART2EN;1], 1);
     cpu::write!(RCC.ahbenr[IOPAEN;1], 1);
@@ -88,7 +88,6 @@ pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     rx_pin.alt_fun(1, false); // AF1 work for USART1 to 3
 
     // Set baud rate
-    let apb_freq: u32 = 48_000_000; // APB clock frequency
     let usart_div: u32 = apb_freq / baud_rate as u32;
     cpu::write!(USART2.brr, usart_div);
 
@@ -110,7 +109,7 @@ pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
-pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+pub fn init1(apb_freq: u32, baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     // enable USART1 & GPIO clock
     cpu::write!( RCC.apb2enr[USART1EN;1], 1);
     cpu::write!( RCC.ahb1enr[GPIOAEN;1], 1);
@@ -120,18 +119,15 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
 
     // set baud rate
     // UART 1 is on APB2 bus, which is 84MHz
-    let apb_freq: u64 = 84_000_000;
-    let div_fixed3: u64 = 1000 * apb_freq / (16 * baud_rate);
 
-    let mantissa: u64 = div_fixed3 / 1000;
-    let frac: u64 = (div_fixed3 % 1000) * 16 / 1000;
+    let (mantissa, frac) = calculate_brr(apb_freq, baud_rate, false);
 
     cpu::write!( USART1.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
     cpu::write!( USART1.brr[DIV_Fraction;4], frac as u32);
 
     let even_parity = true;
     if even_parity {
-        cpu::write!( USART1.cr1[M;1], 1); // 8 data bits (including parity)
+        cpu::write!( USART1.cr1[M;1], 1); // 8 data bits (excluding parity)
         cpu::write!( USART1.cr1[PCE;1], 1); // parity control enable
         cpu::write!( USART1.cr1[PS;1], 0); // even parity
     } else {
@@ -147,7 +143,7 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
-pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+pub fn init2(apb_freq: u32, baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     // enable USART2 & GPIO clock
     cpu::write!( RCC.apb1enr[USART2EN;1], 1);
     cpu::write!( RCC.ahb1enr[GPIOAEN;1], 1);
@@ -155,20 +151,14 @@ pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     tx_pin.alt_fun(7, false); // AF7 work for USART2 to 3
     rx_pin.alt_fun(7, false); // AF7 work for USART2 to 3
 
-    // set baud rate
-    // UART 2 is on APB1 bus, which is 84MHz
-    let apb_freq: u64 = 42_000_000;
-    let div_fixed3: u64 = 1000 * apb_freq / (16 * baud_rate);
-
-    let mantissa: u64 = div_fixed3 / 1000;
-    let frac: u64 = (div_fixed3 % 1000) * 16 / 1000;
+    let (mantissa, frac) = calculate_brr(apb_freq, baud_rate, false);
 
     cpu::write!( USART2.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
     cpu::write!( USART2.brr[DIV_Fraction;4], frac as u32);
 
     let even_parity = false;
     if even_parity {
-        cpu::write!( USART2.cr1[M;1], 1); // 8 data bits
+        cpu::write!( USART2.cr1[M;1], 1); // 8 data bits (excluding parity)
         cpu::write!( USART2.cr1[PCE;1], 1); // parity control enable
         cpu::write!( USART2.cr1[PS;1], 0); // even parity
     } else {
@@ -463,15 +453,30 @@ pub fn read1() -> u8 {
 }
 
 #[cfg(feature = "stm32f405")]
-pub fn read1() -> u8 {
+pub fn read1(timeout_us: u64) -> Result<u8, UartError> {
+    // Check for overrun
+    if super::cpu::read!(USART1.sr[ORE;1]) == 1 {
+        return Err(UartError::Overrun);
+    }
+
     // Wait until receive data register is empty
-    while cpu::read!(USART1.sr[RXNE;1]) == 0 {}
-    // Write the byte to the data register
-    cpu::read!(USART1.dr) as u8
+    let start = super::timer::current_time();
+    while cpu::read!(USART1.sr[RXNE;1]) == 0 {
+        if super::timer::current_time().sub(start).as_u64() >= timeout_us {
+            return Err(UartError::Timeout);
+        }
+    }
+    // Write the byte from the data register
+    Ok(cpu::read!(USART1.dr) as u8)
 }
 
 #[cfg(feature = "stm32f405")]
 pub fn read2(timeout_us: u64) -> Result<u8, UartError> {
+    // Check for overrun
+    if super::cpu::read!(USART2.sr[ORE;1]) == 1 {
+        return Err(UartError::Overrun);
+    }
+
     // Wait until receive data register is empty
     let start = super::timer::current_time();
     while cpu::read!(USART2.sr[RXNE;1]) == 0 {
@@ -479,8 +484,34 @@ pub fn read2(timeout_us: u64) -> Result<u8, UartError> {
             return Err(UartError::Timeout);
         }
     }
-    // Write the byte to the data register
+    // Write the byte from the data register
     Ok(cpu::read!(USART2.dr) as u8)
+}
+
+pub fn calculate_brr(apb_freq: u32, baudrate: u64, oversampling_8: bool) -> (u32, u32) {
+    if apb_freq <= 0 {
+        panic!("calculate_brr: Cannot have apb_freq == 0");
+    }
+    if baudrate <= 0 {
+        panic!("calculate_brr: Cannot have baudrate == 0");
+    }
+
+    let divider: u64 = 8 * (2 - oversampling_8 as u64);
+
+    // Get BRR has whole number of 16 or 8 fractionals
+    let division: u64 = (apb_freq as u64 + (baudrate / 2)) / baudrate;
+    let mantissa: u64 = division / divider;
+    let fraction: u64 = division % divider;
+
+    let actual_division: u64 = divider * mantissa + fraction;
+    let actual_baudrate: f64 = apb_freq as f64 / actual_division as f64;
+
+    let error = (actual_baudrate - baudrate as f64) / baudrate as f64 * 100.0;
+
+    if error > 1.0 {
+        panic!("calculate_brr: Baudrate error rate is > 1%");
+    }
+    return (mantissa as u32, fraction as u32);
 }
 
 #[cfg(test)]
@@ -490,13 +521,14 @@ mod tests {
 
     #[test]
     fn test_uart() {
-        clock::init(16_000_000);
+        let hse = 16_000_000;
+        clock::init(hse);
 
         let tx = gpio::Pin(cpu::GPIOA, 9);
         let rx = gpio::Pin(cpu::GPIOA, 10);
         let baud_rate: u64 = 115200;
 
-        init1(baud_rate, tx, rx);
+        init1(hse, baud_rate, tx, rx);
         write1(b'O');
         write1(b'K');
     }

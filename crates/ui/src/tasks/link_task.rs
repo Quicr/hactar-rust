@@ -80,8 +80,11 @@ impl Task for LinkTask {
         _metrics: &mut Metrics,
     ) {
         b"Link Task running!\n".print_console();
-        _bsp.link.send(link::LinkMessage::None {});
-        _bsp.link.receive();
+
+        if false {
+            _bsp.link.send(link::LinkMessage::None {});
+            _bsp.link.receive();
+        }
     }
 
     /// Returns the information about the netLink task.

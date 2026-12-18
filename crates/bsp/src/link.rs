@@ -3,42 +3,15 @@
 //! This module provides functionality for sending and receiving messages to the NET CPU.
 
 extern crate hal;
+use hal::clock;
+
 use crate::board;
 use crate::console;
 use crate::console::Print;
+use crate::ui_net_protocol;
 
 #[cfg(feature = "std")]
 extern crate std;
-
-#[repr(u16)]
-pub enum UiToNet {
-    Ping = 0x0060,
-    CircularPing,
-    Media,
-}
-
-pub enum NetToUi {
-    CircularPing = 0x0070,
-    AudioFrame,
-    WifiStatus,
-    MoqStatus,
-}
-
-// TODO remove - this is a compatibility layer
-pub enum ChannelId {
-    Ptt = 0,
-    PttAi,
-    Chat,
-    ChatAi,
-    Count,
-}
-
-pub enum MessageType {
-    Media = 1,
-    AIRequest,
-    AIResponse,
-    Chat,
-}
 
 const SYNC_WORD: [u8; 4] = (0x4B4E494C as u32).to_le_bytes();
 
@@ -92,6 +65,7 @@ impl crate::link::Link {
     pub fn init(&self) {
         if board::info::HAS_NET {
             hal::uart::init2(
+                clock::apb1_frequency(board::info::CLOCK_HSE_FREQ),
                 board::info::NET_BAUD,
                 board::info::NET_TX,
                 board::info::NET_RX,
@@ -120,25 +94,29 @@ impl crate::link::Link {
         //     length: 0,
         //     value: [0; MAX_PACKET_LENGTH],
         // };
-        for w in SYNC_WORD {
-            hal::uart::write2(w);
+
+        // This is a test
+        if false {
+            for w in SYNC_WORD {
+                hal::uart::write2(w);
+            }
+
+            hal::uart::write2_bytes(&(ui_net_protocol::UiToNet::Media as u16).to_le_bytes());
+
+            let msg = b"Hello from hactar-rust";
+
+            let len = msg.len() + 6;
+
+            hal::uart::write2_bytes(&len.to_le_bytes());
+
+            hal::uart::write2(ui_net_protocol::ChannelId::Chat as u8);
+
+            hal::uart::write2(ui_net_protocol::MessageType::Chat as u8);
+
+            hal::uart::write2_bytes(&(msg.len() as u32).to_le_bytes());
+
+            hal::uart::write2_bytes(msg);
         }
-
-        hal::uart::write2_bytes(&(UiToNet::Media as u16).to_le_bytes());
-
-        let msg = b"Hello from hactar-rust";
-
-        let len = msg.len() + 6;
-
-        hal::uart::write2_bytes(&len.to_le_bytes());
-
-        hal::uart::write2(ChannelId::Chat as u8);
-
-        hal::uart::write2(MessageType::Chat as u8);
-
-        hal::uart::write2_bytes(&(msg.len() as u32).to_le_bytes());
-
-        hal::uart::write2_bytes(msg);
     }
 
     // Check if there is a message from NET CPU and if so return it.
