@@ -51,6 +51,7 @@ pub mod buttons;
 pub mod console;
 pub mod debug;
 pub mod display;
+pub mod hw_packet;
 pub mod info;
 pub mod inject;
 pub mod keyboard;

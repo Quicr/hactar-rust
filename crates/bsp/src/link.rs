@@ -8,12 +8,11 @@ use hal::clock;
 use crate::board;
 use crate::console;
 use crate::console::Print;
+use crate::hw_packet;
 use crate::ui_net_protocol;
 
 #[cfg(feature = "std")]
 extern crate std;
-
-const SYNC_WORD: [u8; 4] = (0x4B4E494C as u32).to_le_bytes();
 
 /// Enum representing different types of Link messages.
 pub enum LinkMessage {
@@ -44,13 +43,6 @@ pub enum LinkMessage {
     SubMoqObject {
         track_alias: u128,
     },
-}
-
-const MAX_PACKET_LENGTH: usize = 1024;
-pub struct Packet {
-    packet_type: u16,
-    length: u32,
-    value: [u8; MAX_PACKET_LENGTH],
 }
 
 pub struct Link {}
@@ -96,8 +88,8 @@ impl crate::link::Link {
         // };
 
         // This is a test
-        if false {
-            for w in SYNC_WORD {
+        if true {
+            for w in hw_packet::SYNC_WORD {
                 hal::uart::write2(w);
             }
 
