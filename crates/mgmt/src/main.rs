@@ -41,9 +41,9 @@ fn my_main() {
 
     hal::init(CLOCK_HSE_FREQ);
 
-    hal::uart::init1(115_200, CONSOLE_TX, CONSOLE_RX);
+    hal::uart::init1(48_000_000, 115_200, CONSOLE_TX, CONSOLE_RX);
 
-    hal::uart::init2(115200, UI_RX, UI_TX);
+    hal::uart::init2(48_000_000, 115_200, UI_RX, UI_TX);
 
     hal::watch_dog::init();
 

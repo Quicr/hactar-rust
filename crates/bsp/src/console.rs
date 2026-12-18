@@ -24,7 +24,7 @@
 
 extern crate hal;
 
-use hal::uart;
+use hal::{spi::write1, uart};
 
 #[cfg(feature = "std")]
 extern crate std;
@@ -57,6 +57,23 @@ impl Print for [u8] {
             }
             return;
         }
+
+        // TODO, this should be more dynamic but the ctl requires a sync word in front
+        const SYNC_WORD: [u8; 4] = (0x4B4E494C as u32).to_le_bytes();
+        for s in SYNC_WORD {
+            uart::write1(s);
+        }
+
+        const UI_TO_CTL_LOGS: [u8; 2] = (0x0037 as u16).to_le_bytes();
+        for t in UI_TO_CTL_LOGS {
+            uart::write1(t);
+        }
+
+        let len: [u8; 4] = (s.len() as u32).to_le_bytes();
+        for l in len {
+            uart::write1(l);
+        }
+
         for c in s {
             uart::write1(*c);
         }
