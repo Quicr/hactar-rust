@@ -5,6 +5,7 @@ use crate::tasks::TaskInfo;
 use crate::vec::VecByte;
 use bsp::console::Print;
 
+use bsp::board;
 use bsp::link;
 
 /// Structure representing the netLink task.
@@ -81,7 +82,7 @@ impl Task for LinkTask {
     ) {
         b"Link Task running!\n".print_console();
 
-        if _bsp::board::info::HAS_NET {
+        if board::info::HAS_NET {
             if false {
                 // REMOVE this is just for testing in milestone 1
                 _bsp.link.send(link::LinkMessage::None {});
