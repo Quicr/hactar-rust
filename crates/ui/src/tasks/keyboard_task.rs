@@ -8,6 +8,8 @@
 //! When a key press or release is detected, a message is sent to notify other parts of the system.
 //!
 
+use hal::clock;
+
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;
@@ -57,15 +59,23 @@ impl Task for KeyboardTask {
 
         // check if key from serial port
         if !hal::uart::empty1() {
-            let c: u8;
-            c = hal::uart::read1();
-            let echo: bool = true; // TODO - turn off echo
-            if echo && (c != 0) {
-                hal::uart::write1(c);
-            }
+            match hal::uart::read1(clock::MAX_DELAY) {
+                Ok(c) => {
+                    let echo: bool = true; // TODO - turn off echo
+                    if echo && (c != 0) {
+                        hal::uart::write1(c);
+                    }
 
-            let keyboard_msg = Msg::Keyboard { key: c as char };
-            sender.send(keyboard_msg);
+                    let keyboard_msg = Msg::Keyboard { key: c as char };
+                    sender.send(keyboard_msg);
+                }
+                Err(hal::uart::UartError::Timeout) => {
+                    return;
+                }
+                Err(hal::uart::UartError::Overrun) => {
+                    return;
+                }
+            }
         }
     }
 

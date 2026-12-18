@@ -43,7 +43,7 @@
 
 extern crate hal;
 
-use hal::{spi, timer, watch_dog};
+use hal::{clock, spi, timer, watch_dog};
 
 pub mod battery;
 pub mod board;
@@ -51,12 +51,15 @@ pub mod buttons;
 pub mod console;
 pub mod debug;
 pub mod display;
+pub mod hw_packet;
 pub mod info;
 pub mod inject;
 pub mod keyboard;
 pub mod led;
 pub mod link;
 pub mod random;
+pub mod ring;
+pub mod ui_net_protocol;
 
 pub struct BSP {
     pub battery: battery::Battery,
@@ -95,7 +98,12 @@ impl BSP {
         hal::init(board::info::CLOCK_HSE_FREQ);
 
         // do soon after clock is up so we  can use console
-        hal::uart::init1(1_000_000, board::info::CONSOLE_TX, board::info::CONSOLE_RX);
+        hal::uart::init1(
+            clock::apb2_frequency(board::info::CLOCK_HSE_FREQ),
+            board::info::CONSOLE_BAUD,
+            board::info::CONSOLE_TX,
+            board::info::CONSOLE_RX,
+        );
 
         // do after uart is up
         watch_dog::init();
@@ -122,6 +130,8 @@ impl BSP {
         self.random.init();
 
         self.inject.init();
+
+        self.link.init();
 
         // do after timer and console is up
         self.display.init();

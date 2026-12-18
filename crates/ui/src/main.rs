@@ -132,8 +132,8 @@ fn my_main() {
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
     // this is removed for now as using button for mock keyboard
-    //let button_task = tasks::buttons_task::ButtonTask {};
-    //task_mgr.add_task(&button_task);
+    let button_task = tasks::buttons_task::ButtonTask {};
+    task_mgr.add_task(&button_task);
 
     let chat_task = tasks::chat_task::ChatTask {};
     task_mgr.add_task(&chat_task);
@@ -156,10 +156,8 @@ fn my_main() {
     let text_edit_task = tasks::text_edit_task::TextEditTask {};
     task_mgr.add_task(&text_edit_task);
 
-    //let fib_task = tasks::fib_task::FibTask {};
-    //task_mgr.add_task(&fib_task);
-
-    led::set(Color::Green);
+    let fib_task = tasks::fib_task::FibTask {};
+    task_mgr.add_task(&fib_task);
 
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {

@@ -1,5 +1,8 @@
 
-.PHONY: run-sim build build-A flash flash-A build-mgmt flash-mgmt run-mgmt test doc clean cov all
+.PHONY: run-sim build build-A build-debug debug flash flash-A build-mgmt flash-mgmt run-mgmt test doc clean cov all
+
+OPENOCD ?= openocd
+OPENOCD_CONFIG ?= crates/ui/openocd.cfg
 
 all: build build-mgmt test doc 
 
@@ -14,6 +17,13 @@ build:
 
 build-A:
 	cd crates/ui ; cargo build --bin ui --no-default-features --features bsp/board-blinkA,hal/stm32f405 --target=thumbv7em-none-eabihf --verbose
+
+build-debug:
+	cd crates/ui && cargo build --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf --profile hardware-debug
+
+# Keep OpenOCD running for Neovim/GDB, with firmware flashed and halted at reset.
+debug: build-debug
+	$(OPENOCD) -f "$(OPENOCD_CONFIG)" -c 'init; reset halt; program target/thumbv7em-none-eabihf/hardware-debug/ui verify; reset halt'
 
 
 flash: build

@@ -22,6 +22,8 @@ use super::cpu::*;
 #[allow(unused_imports)]
 use super::gpio;
 
+pub static MAX_DELAY: u64 = u64::MAX;
+
 #[cfg(all(feature = "stm32f072", feature = "stm32f405"))]
 compile_error!("Must specify only a single CPU type featre");
 
@@ -103,6 +105,67 @@ pub fn configure_mco(pin: super::gpio::Pin, mco_freq: u32) {
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
 pub fn validate() {}
+
+/// Returns the AHB clock frequency from the active STM32F405 clock configuration.
+#[cfg(feature = "stm32f405")]
+fn hclk_frequency(hse_hz: u32) -> u32 {
+    let sysclk_hz = match cpu::read!(RCC.cfgr[SWS0;2]) {
+        0b00 => 16_000_000, // Nominal HSI frequency
+        0b01 => {
+            assert!(hse_hz != 0, "HSE frequency is unknown");
+            hse_hz
+        }
+        0b10 => {
+            let m = cpu::read!(RCC.pllcfgr[PLLM0;6]);
+            let n = cpu::read!(RCC.pllcfgr[PLLN0;9]);
+            let p_encoded = cpu::read!(RCC.pllcfgr[PLLP0;2]);
+            let p = (p_encoded + 1) * 2;
+            let source_hz = if cpu::read!(RCC.pllcfgr[PLLSRC;1]) != 0 {
+                hse_hz
+            } else {
+                16_000_000
+            };
+
+            assert!(m != 0, "Invalid PLLM");
+            assert!(source_hz != 0, "Clock source frequency is unknown");
+
+            // Multiply before dividing to avoid intermediate truncation.
+            (source_hz as u64 * n as u64 / (m as u64 * p as u64)) as u32
+        }
+        _ => panic!("Invalid system clock source"),
+    };
+
+    let hpre = cpu::read!(RCC.cfgr[HPRE;4]) as usize;
+    let ahb_dividers: [u32; 16] = [1, 1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 64, 128, 256, 512];
+
+    sysclk_hz / ahb_dividers[hpre]
+}
+
+/// Returns the STM32F405 APB1 peripheral clock frequency in Hz.
+///
+/// Supply the board's external HSE frequency. Call after clock initialization,
+/// while the clock configuration is stable. This is PCLK1, not the timer clock.
+#[cfg(feature = "stm32f405")]
+pub fn apb1_frequency(hse_hz: u32) -> u32 {
+    let hclk_hz = hclk_frequency(hse_hz);
+    let ppre = cpu::read!(RCC.cfgr[PPRE1;3]) as usize;
+    let apb_dividers: [u32; 8] = [1, 1, 1, 1, 2, 4, 8, 16];
+
+    hclk_hz / apb_dividers[ppre]
+}
+
+/// Returns the STM32F405 APB2 peripheral clock frequency in Hz.
+///
+/// Supply the board's external HSE frequency. Call after clock initialization,
+/// while the clock configuration is stable. This is PCLK2, not the timer clock.
+#[cfg(feature = "stm32f405")]
+pub fn apb2_frequency(hse_hz: u32) -> u32 {
+    let hclk_hz = hclk_frequency(hse_hz);
+    let ppre = cpu::read!(RCC.cfgr[PPRE2;3]) as usize;
+    let apb_dividers: [u32; 8] = [1, 1, 1, 1, 2, 4, 8, 16];
+
+    hclk_hz / apb_dividers[ppre]
+}
 
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
