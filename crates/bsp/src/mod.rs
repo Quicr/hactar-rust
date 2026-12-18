@@ -58,6 +58,7 @@ pub mod keyboard;
 pub mod led;
 pub mod link;
 pub mod random;
+pub mod ring;
 pub mod ui_net_protocol;
 
 pub struct BSP {

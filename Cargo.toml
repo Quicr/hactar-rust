@@ -23,6 +23,13 @@ opt-level = 3
 lto = "fat"
 panic = "abort"
 
+# Source-level hardware debugging without optimized-out locals or inlined steps.
+[profile.hardware-debug]
+inherits = "dev"
+opt-level = 0
+debug = 2
+lto = false
+
 [profile.dev]
 #opt-level = 3
 #opt-level = "s"

@@ -34,6 +34,8 @@ use bsp::led;
 #[cfg(not(feature = "std"))]
 #[allow(unused_imports)]
 use bsp::led::Color;
+#[cfg(target_arch = "arm")]
+use hal::uart::dma_uart2_rx_irq;
 
 #[cfg(not(feature = "std"))]
 extern "C" {
@@ -122,6 +124,22 @@ pub extern "C" fn Dma_Uart1_Handler() {
     led::set(Color::White); // TODO: remove this
     hal::uart::dma_uart1_irq();
 }
+
+#[cfg(target_arch = "arm")]
+#[cfg(not(feature = "std"))]
+#[inline(never)]
+#[no_mangle]
+pub extern "C" fn Dma_Uart2_Rx_Handler() {
+    hal::uart::dma_uart2_rx_irq();
+}
+
+// #[cfg(target_arch = "arm")]
+// #[cfg(not(feature = "std"))]
+// #[inline(never)]
+// #[no_mangle]
+// pub extern "C" fn Dma_Uart2_Tx_Handler() {
+//     hal::uart::dma_uart2_tx_irq();
+// }
 
 #[cfg(not(feature = "std"))]
 #[no_mangle]
@@ -471,7 +489,7 @@ pub static Exceptions: [IrqVector; 14 + 82] = [
         handler: Default_Handler,
     }, // DMA2_Stream5
     IrqVector {
-        handler: Default_Handler,
+        handler: Dma_Uart2_Rx_Handler,
     }, // DMA2_Stream6
     IrqVector {
         handler: Dma_Uart1_Handler,
