@@ -189,6 +189,9 @@ pub unsafe fn write1_dma(data: &[u8]) {
     const NVIC_ISER2: u32 = 0xE000E100 + 0x8;
     const DMA2_STREAM7_IRQ: u32 = 70;
 
+    // TODO - this code probably does not work and was work
+    // in progress to test the code in write1_dma_save does not work
+
     unsafe {
         // Enable DMA2 and USART1 clocks
         ptr::write_volatile(RCC_AHB1ENR as *mut u32, DMA2EN);
@@ -250,6 +253,10 @@ pub unsafe fn write1_dma(data: &[u8]) {
 #[cfg(not(feature = "std"))]
 #[cfg(feature = "stm32f405")]
 pub fn write1_dma_save(data: &[u8]) {
+
+    // TODO - this code probably does not work
+
+
     // TODO
     // DMA for USART1_TX
     // Uses DMA 2, Channel 4, Stream 7
