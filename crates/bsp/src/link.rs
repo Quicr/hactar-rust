@@ -3,6 +3,13 @@
 //! This module provides functionality for sending and receiving messages to the NET CPU.
 
 extern crate hal;
+use hal::clock;
+
+use crate::board;
+use crate::console;
+use crate::console::Print;
+use crate::hw_packet;
+use crate::ui_net_protocol;
 
 #[cfg(feature = "std")]
 extern crate std;
@@ -47,16 +54,78 @@ impl crate::link::Link {
     }
 
     #[inline(never)]
-    pub fn init(&self) {}
+    pub fn init(&self) {
+        if board::info::HAS_NET {
+            hal::uart::init2(
+                clock::apb1_frequency(board::info::CLOCK_HSE_FREQ),
+                board::info::NET_BAUD,
+                board::info::NET_TX,
+                board::info::NET_RX,
+            );
+        }
+    }
+
+    // packet.type = static_cast<uint16_t>(ui_net_link::UiToNet::AudioFrame);
+    // packet.payload[offset] = static_cast<uint8_t>(ui_net_link::Channel_Id::Chat);
+    // offset += sizeof(uint8_t);
+    //
+    // packet.payload[offset] = static_cast<uint8_t>(ui_net_link::MessageType::Chat);
+    // offset += sizeof(uint8_t);
+    //
+    // memcpy(packet.payload.data() + offset, &text_len, sizeof(uint32_t));
+    // offset += sizeof(uint32_t);
+    //
+    // packet.length = offset + text_len;
+    //
 
     /// Queue a message to be sent to NET CPU
     pub fn send(&self, _message: LinkMessage) {
         // Send a message
+        // let mut packet = Packet {
+        //     packet_type: UiToNet::Ping as u16,
+        //     length: 0,
+        //     value: [0; MAX_PACKET_LENGTH],
+        // };
+
+        // This is a test
+        if true {
+            for w in hw_packet::SYNC_WORD {
+                hal::uart::write2(w);
+            }
+
+            hal::uart::write2_bytes(&(ui_net_protocol::UiToNet::Media as u16).to_le_bytes());
+
+            let msg = b"Hello from hactar-rust";
+
+            let len = msg.len() + 6;
+
+            hal::uart::write2_bytes(&len.to_le_bytes());
+
+            hal::uart::write2(ui_net_protocol::ChannelId::Chat as u8);
+
+            hal::uart::write2(ui_net_protocol::MessageType::Chat as u8);
+
+            hal::uart::write2_bytes(&(msg.len() as u32).to_le_bytes());
+
+            hal::uart::write2_bytes(msg);
+        }
     }
 
     // Check if there is a message from NET CPU and if so return it.
     // If there is no message, return None.
     pub fn receive(&self) -> LinkMessage {
+        loop {
+            match hal::uart::read2(100000) {
+                Ok(byte) => {
+                    [byte].print_console();
+                }
+                Err(_) => {
+                    b"uart2 timedout".print_console();
+                    break;
+                }
+            }
+        }
+
         LinkMessage::None
     }
 }

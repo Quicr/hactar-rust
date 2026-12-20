@@ -3,6 +3,10 @@ use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use crate::vec::VecByte;
+use bsp::console::Print;
+
+use bsp::board;
+use bsp::link;
 
 /// Structure representing the netLink task.
 pub struct LinkTask {}
@@ -21,7 +25,7 @@ impl Data {
 /// Information about the netLink task.
 const LINK_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Link____",
-    run_every_us: 100_000,
+    run_every_us: 100_0000,
     time_budget_us: 10_000,
     mem_budget_bytes: 500,
 };
@@ -76,6 +80,15 @@ impl Task for LinkTask {
         _task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
+        b"Link Task running!\n".print_console();
+
+        if board::info::HAS_NET {
+            if false {
+                // REMOVE this is just for testing in milestone 1
+                _bsp.link.send(link::LinkMessage::None {});
+                _bsp.link.receive();
+            }
+        }
     }
 
     /// Returns the information about the netLink task.
