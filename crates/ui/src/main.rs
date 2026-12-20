@@ -8,6 +8,7 @@ extern crate std;
 
 extern crate bsp;
 extern crate hal;
+extern crate nstd;
 
 use crate::channel::mpsc;
 
@@ -25,7 +26,6 @@ mod semihost;
 mod stack;
 mod startup;
 mod tasks;
-mod vec;
 
 pub use msg::Msg;
 //use crate::tasks::text_edit_task;

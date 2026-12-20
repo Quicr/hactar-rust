@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 hal.workspace = true
 bsp.workspace = true
+nstd.workspace = true
 
 [[bin]]
 name = "ui"

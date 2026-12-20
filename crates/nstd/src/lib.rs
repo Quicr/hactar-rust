@@ -1,0 +1,6 @@
+//! Small `no_std`, no-allocator replacements for parts of the Rust standard
+//! library, shared by the other crates in this workspace.
+
+#![no_std]
+
+pub mod vec;

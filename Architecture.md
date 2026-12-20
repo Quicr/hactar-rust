@@ -122,6 +122,12 @@ TODO - describe how the group selection works
 
 TODO - describe flows for remote storage
 
+# nstd
+
+The `nstd` crate (`crates/nstd`) holds small `no_std`, allocation-free
+building blocks shared by the other crates, such as the fixed capacity
+`nstd::vec::Vec<T, N>`.
+
 # Board Support and Hardware Abstraction Layers
 
 The following diagram shows how the applications uses modules from the
