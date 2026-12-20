@@ -1,11 +1,10 @@
 [package]
-authors = ["Cullen Jennings <fluffy@iii.ca>"]
-edition = "2021"
-readme = "README.md"
 name = "hal"
-version = "0.1.1"
-repository = "git@github.com:fluffy/bare-rust.git"
-license = "BSD-2-Clause"
+authors.workspace = true
+edition.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
 
 [dependencies]
 
@@ -19,5 +18,3 @@ test = false
 std = []
 stm32f405 = []
 stm32f072 = []
-
-

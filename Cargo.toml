@@ -1,33 +1,30 @@
 [workspace]
-members = ["crates/ui","crates/hal","crates/bsp","crates/mgmt",]
-default-members = ["crates/ui","crates/mgmt"]
+members = ["crates/ui", "crates/hal", "crates/bsp", "crates/mgmt"]
 resolver = "2"
 
 [workspace.package]
-#name = "bare-rust"
 authors = ["Cullen Jennings <fluffy@iii.ca>"]
+edition = "2021"
 version = "0.1.1"
-repository = "git@github.com:fluffy/bare-rust.git"
+repository = "https://github.com/Quicr/hactar-rust"
 license = "BSD-2-Clause"
 
 [workspace.dependencies]
-# local crates
-hal = { path = "./crates/hal", version = "0.0.0" }
-bsp = { path = "./crates/bsp", version = "0.0.0" }
-
+hal = { path = "crates/hal" }
+bsp = { path = "crates/bsp" }
 
 [profile.release]
 debug = "limited"
-#opt-level = "s"
 opt-level = 3
 lto = "fat"
+codegen-units = 1
 panic = "abort"
 
+# mgmt runs on the STM32F072 (128K flash): optimize for size
+[profile.release.package.mgmt]
+opt-level = "s"
+
 [profile.dev]
-#opt-level = 3
-#opt-level = "s"
 opt-level = 1
-debug = true
-strip = "none"
 lto = "fat"
 panic = "abort"
