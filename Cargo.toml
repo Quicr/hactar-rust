@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/ui", "crates/hal", "crates/bsp", "crates/mgmt"]
+members = ["crates/ui", "crates/hal", "crates/bsp", "crates/mgmt", "crates/nstd"]
 resolver = "2"
 
 [workspace.package]
@@ -12,6 +12,7 @@ license = "BSD-2-Clause"
 [workspace.dependencies]
 hal = { path = "crates/hal" }
 bsp = { path = "crates/bsp" }
+nstd = { path = "crates/nstd" }
 
 [profile.release]
 debug = "limited"

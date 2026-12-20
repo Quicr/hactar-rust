@@ -4,7 +4,7 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-use crate::vec::VecByte;
+use nstd::vec::Vec;
 
 /// Enumeration representing different types of messages. Multiple task can
 /// send messages to the dispatcher, which will then dispatch them to other task.
@@ -22,26 +22,26 @@ pub enum Msg {
         key: char,
     },
     TextInput {
-        input: VecByte<160>,
+        input: Vec<u8, 160>,
     },
     TxtMsgOut {
         object_id: u32,
         group_id: u32,
         track_alias: u128,
-        text: VecByte<160>,
+        text: Vec<u8, 160>,
     },
     TxtMsgIn {
         object_id: u32,
         group_id: u32,
         track_alias: u128,
-        text: VecByte<160>,
+        text: Vec<u8, 160>,
     },
     EncTxtMsgOut {
         object_id: u32,
         group_id: u32,
         track_alias: u128,
         key_id: u32,
-        enc_text: VecByte<160>,
+        enc_text: Vec<u8, 160>,
         auth_tag: u128,
     },
     EncTxtMsgIn {
@@ -49,16 +49,16 @@ pub enum Msg {
         group_id: u32,
         track_alias: u128,
         key_id: u32,
-        enc_text: VecByte<160>,
+        enc_text: Vec<u8, 160>,
         auth_tag: u128,
     },
     PrintClearMsg,
     PrintClearInputMsg,
     PrintMsg {
-        text: VecByte<160>,
+        text: Vec<u8, 160>,
     },
     PrintInputMsg {
-        text: VecByte<160>,
+        text: Vec<u8, 160>,
     },
     //Shutdown,
     //AiButton(bool),

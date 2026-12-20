@@ -2,7 +2,7 @@ use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
-use crate::vec::VecByte;
+use nstd::vec::Vec;
 
 /// Structure representing the netLink task.
 pub struct LinkTask {}
@@ -48,7 +48,7 @@ pub fn recv(
 
             // Just echo the message back
 
-            let mut txt = VecByte::<160>::new();
+            let mut txt = Vec::<u8, 160>::new(0);
             txt.push(b'H');
             txt.push(b'i');
 

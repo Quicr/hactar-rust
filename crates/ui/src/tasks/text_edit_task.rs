@@ -4,20 +4,20 @@ use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
-use crate::vec::VecByte;
+use nstd::vec::Vec;
 
 /// Structure representing the textEdit task.
 pub struct TextEditTask {}
 
 pub struct Data {
-    buffer: VecByte<160>,
+    buffer: Vec<u8, 160>,
 }
 
 impl Data {
     /// Creates a new `Data` instance with an empty buffer.
     pub const fn new() -> Self {
         Data {
-            buffer: VecByte::<160>::new(),
+            buffer: Vec::<u8, 160>::new(0),
         }
     }
 }
