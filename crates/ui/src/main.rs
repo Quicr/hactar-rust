@@ -64,8 +64,6 @@ fn print_memory_sizes() {
     );
 }
 
-const TEST_PRINT_DATA: &[u8; 4] = b"1234";
-
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
 fn main() {
