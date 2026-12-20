@@ -10,8 +10,8 @@ extern crate bsp;
 extern crate hal;
 
 use crate::channel::mpsc;
-use bsp::console::Print;
 
+use bsp::console::Print;
 use bsp::led;
 use bsp::led::Color;
 
@@ -34,17 +34,9 @@ pub use msg::Msg;
 #[export_name = "main"]
 #[inline(never)]
 /// Entry point for the application when the `std` feature is not enabled.
-pub extern "C" fn main() -> ! {
-    my_main();
-
-    loop {}
-}
-
-#[cfg(feature = "std")]
-/// Entry point for the application when the `std` feature is enabled.
-fn main() {
-    led::set(Color::Blue);
-    my_main();
+pub extern "C" fn reset() -> ! {
+    main();
+    panic!("E1");
 }
 
 //#[link_section = ".data"]
@@ -76,7 +68,7 @@ const TEST_PRINT_DATA: &[u8; 4] = b"1234";
 
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
-fn my_main() {
+fn main() {
     //msg::test_msg();
 
     let mut bsp = bsp::BSP::new();

@@ -22,16 +22,6 @@ use core::ptr;
 
 use super::stack::STACK_PAINT_BYTE;
 
-//#[allow(unused_imports)]
-//use bsp::led;
-
-//#[allow(unused_imports)]
-//use bsp::led::Color;
-
-extern "C" {
-    fn main() -> !;
-}
-
 #[allow(unused_imports)]
 use core::panic::PanicInfo;
 use hal::{cpu, gpio};
@@ -88,7 +78,7 @@ pub extern "C" fn Reset_Handler() -> ! {
         ptr::write_bytes(&mut _heap_start as *mut u8, STACK_PAINT_BYTE, count);
     }
 
-    unsafe { main() }
+    crate::reset();
 }
 
 #[cfg(target_arch = "arm")]
