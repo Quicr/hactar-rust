@@ -45,7 +45,7 @@ fn panic(_panic: &PanicInfo) -> ! {
     loop {}
 }
 
-extern "C" {
+unsafe extern "C" {
     static mut _sbss: u8;
     static _ebss: u8;
     static mut _sdata: u8;
@@ -55,7 +55,7 @@ extern "C" {
     static mut _heap_start: u8;
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[inline(never)]
 #[allow(static_mut_refs)]
 pub extern "C" fn Reset_Handler() -> ! {
@@ -83,7 +83,7 @@ pub extern "C" fn Reset_Handler() -> ! {
 
 #[cfg(target_arch = "arm")]
 #[inline(never)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler() {
     const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 4);
     const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
@@ -101,97 +101,97 @@ pub extern "C" fn Default_Handler() {
     loop {}
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerA() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerB() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerC() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerD() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerE() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerF() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerG() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_HandlerH() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler1a() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler1b() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler1c() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler1d() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler2() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler3() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler4() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler5() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler6() {
     Default_Handler();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn TIM1_UP_TIM10_IRQHandler() {
     //hal::timer::handle_tim1_irq();
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn TIM2_IRQHandler() {
     hal::timer::handle_tim2_irq();
 }
@@ -207,14 +207,14 @@ pub union IrqVector {
 // throwing them away as unused, and KEEP() in the linker script stops the
 // linker from doing the same.
 #[cfg(target_arch = "arm")]
-#[link_section = ".vector_table.reset_vector"]
-#[no_mangle]
+#[unsafe(link_section = ".vector_table.reset_vector")]
+#[unsafe(no_mangle)]
 #[used]
 pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 
 #[cfg(target_arch = "arm")]
-#[link_section = ".vector_table.exceptions"]
-#[no_mangle]
+#[unsafe(link_section = ".vector_table.exceptions")]
+#[unsafe(no_mangle)]
 #[used]
 pub static Exceptions: [IrqVector; 5 + 81] = [
     IrqVector {

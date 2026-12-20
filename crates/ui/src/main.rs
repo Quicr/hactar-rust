@@ -31,7 +31,7 @@ pub use msg::Msg;
 //use crate::tasks::text_edit_task;
 
 #[cfg(not(feature = "std"))]
-#[export_name = "main"]
+#[unsafe(export_name = "main")]
 #[inline(never)]
 /// Entry point for the application when the `std` feature is not enabled.
 pub extern "C" fn reset() -> ! {

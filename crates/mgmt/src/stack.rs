@@ -6,7 +6,7 @@ use core::ptr;
 #[cfg(target_arch = "arm")]
 use core::arch::asm;
 
-extern "C" {
+unsafe extern "C" {
     static _estack: u8;
     static _heap_start: u8;
     static _stack_reserve_start: u8;
