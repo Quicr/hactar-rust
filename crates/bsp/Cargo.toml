@@ -19,5 +19,4 @@ test = false
 std = ["hal/std"]
 board-hactar19 = ["hal/stm32f405"]
 board-blinkA = ["hal/stm32f405"]
-board-qemu = []
 board-sim = ["std", "hal/stm32f405"]
