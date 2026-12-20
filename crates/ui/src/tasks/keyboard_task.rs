@@ -34,21 +34,6 @@ impl Task for KeyboardTask {
         _task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
-        // this uses the PTT button to mock the keyboard
-        let button_moch_keyboard = true;
-        if button_moch_keyboard {
-            let (state, changed) = bsp.buttons.read_ptt();
-            if changed {
-                if state {
-                    let keyboard_msg = Msg::Keyboard { key: 'A' };
-                    sender.send(keyboard_msg);
-                } else {
-                    let keyboard_msg = Msg::Keyboard { key: '\r' };
-                    sender.send(keyboard_msg);
-                }
-            }
-        }
-
         let key = bsp.keyboard.get_key();
         if key != 0 {
             let keyboard_msg = Msg::Keyboard { key: key as char };

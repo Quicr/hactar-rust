@@ -64,8 +64,6 @@ fn print_memory_sizes() {
     );
 }
 
-const TEST_PRINT_DATA: &[u8; 4] = b"1234";
-
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
 fn main() {
@@ -88,23 +86,6 @@ fn main() {
 
     b"Starting\r\n".print_console();
 
-    // TODO remove - just testing
-    if false {
-        if cfg!(not(feature = "std")) {
-            b"  Pre  DMA\r\n".print_console();
-            //let data = b"TEST DMA \r\n";
-            //let static const test_print_data = b"1234";
-            #[allow(unused_unsafe)]
-            unsafe {
-                // TODO remove unsafe
-                hal::uart::write1_dma(TEST_PRINT_DATA);
-            }
-
-            fib::fib_test();
-            b"  Post  DMA\r\n".print_console();
-        }
-    }
-
     #[cfg(feature = "std")]
     print_memory_sizes();
 
@@ -122,10 +103,6 @@ fn main() {
     //};
 
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
-
-    // this is removed for now as using button for mock keyboard
-    //let button_task = tasks::buttons_task::ButtonTask {};
-    //task_mgr.add_task(&button_task);
 
     let chat_task = tasks::chat_task::ChatTask {};
     task_mgr.add_task(&chat_task);
