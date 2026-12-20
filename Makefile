@@ -4,32 +4,32 @@
 all: build build-mgmt test doc 
 
 run-sim:
-	cargo run --bin ui --no-default-features --features bsp/board-sim,hal/stm32f405,hal/std,bsp/std,ui/std,ui/exit
+	cargo run --bin ui --features bsp/board-sim,ui/std,ui/exit
 
 
 build:
-	cd crates/ui ; cargo build --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf --verbose
+	cd crates/ui ; cargo build --bin ui --features bsp/board-hactar19 --target=thumbv7em-none-eabihf --verbose
 	arm-none-eabi-objcopy -O binary target/thumbv7em-none-eabihf/debug/ui target/thumbv7em-none-eabihf/debug/ui.bin
 	arm-none-eabi-objcopy -O ihex target/thumbv7em-none-eabihf/debug/ui target/thumbv7em-none-eabihf/debug/ui.hex
 
 build-A:
-	cd crates/ui ; cargo build --bin ui --no-default-features --features bsp/board-blinkA,hal/stm32f405 --target=thumbv7em-none-eabihf --verbose
+	cd crates/ui ; cargo build --bin ui --features bsp/board-blinkA --target=thumbv7em-none-eabihf --verbose
 
 
 flash: build
 	st-flash --format ihex write target/thumbv7em-none-eabihf/debug/ui.hex
-#cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
+#cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --features bsp/board-hactar19 --target=thumbv7em-none-eabihf
 
 flash-A:
-	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-blinkA,hal/stm32f405 --target=thumbv7em-none-eabihf
+	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --features bsp/board-blinkA --target=thumbv7em-none-eabihf
 
 
 build-mgmt:
-	cd crates/mgmt; cargo build --bin mgmt --no-default-features --features hal/stm32f072 --target=thumbv6m-none-eabi  --verbose
+	cd crates/mgmt; cargo build --bin mgmt --features hal/stm32f072 --target=thumbv6m-none-eabi  --verbose
 
 
 flash-mgmt:
-	cd crates/mgmt; cargo flash --chip STM32F072CB --bin mgmt --no-default-features --features hal/stm32f072 --target=thumbv6m-none-eabi --release
+	cd crates/mgmt; cargo flash --chip STM32F072CB --bin mgmt --features hal/stm32f072 --target=thumbv6m-none-eabi --release
 
 
 run-mgmt:
@@ -39,12 +39,12 @@ run-mgmt:
 
 
 test:
-	cargo test --workspace --lib --tests --bin ui  --no-default-features --features bsp/board-sim,hal/stm32f405,hal/std,ui/std,ui/exit  -- --test-threads=1
-	cargo test --workspace --doc  --no-default-features --features bsp/board-sim,hal/stm32f405,hal/std,ui/std,ui/exit  -- --test-threads=1
+	cargo test --workspace --lib --tests --bin ui  --features bsp/board-sim,ui/std,ui/exit  -- --test-threads=1
+	cargo test --workspace --doc  --features bsp/board-sim,ui/std,ui/exit  -- --test-threads=1
 
 
 doc:
-	cargo doc --workspace --no-default-features --features bsp/board-sim,hal/stm32f405,hal/std,ui/std,ui/exit
+	cargo doc --workspace --features bsp/board-sim,ui/std,ui/exit
 
 
 clean:
@@ -52,4 +52,4 @@ clean:
 
 
 cov:
-	cargo llvm-cov --workspace --lib --tests --bin ui --no-default-features --features bsp/board-sim,hal/stm32f405,hal/std,ui/std,ui/exit  -- --test-threads=1
+	cargo llvm-cov --workspace --lib --tests --bin ui --features bsp/board-sim,ui/std,ui/exit  -- --test-threads=1

@@ -1,19 +1,15 @@
 [package]
-authors = ["Cullen Jennings <fluffy@iii.ca>"]
-edition = "2021"
-readme = "README.md"
 name = "mgmt"
-version = "0.1.1"
-repository = "git@github.com:fluffy/bare-rust.git"
-license = "BSD-2-Clause"
+authors.workspace = true
+edition.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
 
 [dependencies]
-#hal = { path = "../hal", features = ["stm32f072"] }
-hal = { path = "../hal" }
+hal.workspace = true
 
 [[bin]]
 name = "mgmt"
 test = false
 bench = false
-
-

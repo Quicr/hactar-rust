@@ -1,6 +1,8 @@
 [toolchain]
-#channel = "nightly"
 channel = "stable"
-components = [ "llvm-tools-preview", "rust-src", "rustfmt" , "rustfmt", "rustc-dev" ]
-targets = [ "thumbv7em-none-eabihf" ] # Cortex-M4F
+components = ["llvm-tools"]
+targets = [
+    "thumbv7em-none-eabihf", # Cortex-M4F: ui (STM32F405)
+    "thumbv6m-none-eabi",    # Cortex-M0: mgmt (STM32F072)
+]
 profile = "default"
