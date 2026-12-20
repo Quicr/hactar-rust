@@ -12,16 +12,9 @@
 //!
 //! To compile this crate you need to specify just one board as a feature.
 //!
-//! - `board-hactar12`: Enables support for the Hactar V12 board.
+//! - `board-hactar19`: Enables support for the Hactar EV19 board.
 //! - `board-blinkA`: Enables support for the Blink Rev A board.
-//! - `board-qemu`: Enables support for the QEMU emulator. BROKEN
 //! - `board-sim`: Enables support for the simulation of board.
-//!
-//! For boards other than the simulation board, the target must be specified as well.
-//! For example:
-//! ```sh
-//! cargo build --features=board-hactar12,bsp/std,app/std -target=thumbv7em-none-eabihf
-//! ```
 //!
 //! ## Modules
 //!

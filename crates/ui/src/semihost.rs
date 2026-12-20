@@ -74,9 +74,7 @@ pub fn exit(ret: i32) -> ! {
 #[cfg(not(feature = "std"))]
 #[allow(dead_code)]
 fn broken_print(s: &[u8]) {
-    // THIS DOES NOT WORK ON QEMU
     if false {
-        //if cfg!(feature = "board-qemu") {
         // make data be null term version of s
         let mut data = [0u8; 80 + 1];
         for (i, c) in s.iter().enumerate() {
