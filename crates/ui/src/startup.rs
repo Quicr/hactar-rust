@@ -36,11 +36,6 @@ use bsp::led;
 use bsp::led::Color;
 
 #[cfg(not(feature = "std"))]
-extern "C" {
-    fn main() -> !;
-}
-
-#[cfg(not(feature = "std"))]
 #[allow(unused_imports)]
 use core::panic::PanicInfo;
 
@@ -90,7 +85,7 @@ pub extern "C" fn Reset_Handler() -> ! {
         ptr::write_bytes(&mut _heap_start as *mut u8, STACK_PAINT_BYTE, count);
     }
 
-    unsafe { main() }
+    crate::reset();
 }
 
 #[cfg(target_arch = "arm")]

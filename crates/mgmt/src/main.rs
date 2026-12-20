@@ -13,15 +13,14 @@ mod startup;
 #[export_name = "main"]
 #[inline(never)]
 /// Entry point for the application when the `std` feature is not enabled.
-pub extern "C" fn main() -> ! {
-    my_main();
-
-    loop {}
+pub extern "C" fn reset() -> ! {
+    main();
+    panic!("E1");
 }
 
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
-fn my_main() {
+fn main() {
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
 
