@@ -123,10 +123,6 @@ fn main() {
 
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
-    // this is removed for now as using button for mock keyboard
-    //let button_task = tasks::buttons_task::ButtonTask {};
-    //task_mgr.add_task(&button_task);
-
     let chat_task = tasks::chat_task::ChatTask {};
     task_mgr.add_task(&chat_task);
 
