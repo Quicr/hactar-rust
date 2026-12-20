@@ -88,23 +88,6 @@ fn main() {
 
     b"Starting\r\n".print_console();
 
-    // TODO remove - just testing
-    if false {
-        if cfg!(not(feature = "std")) {
-            b"  Pre  DMA\r\n".print_console();
-            //let data = b"TEST DMA \r\n";
-            //let static const test_print_data = b"1234";
-            #[allow(unused_unsafe)]
-            unsafe {
-                // TODO remove unsafe
-                hal::uart::write1_dma(TEST_PRINT_DATA);
-            }
-
-            fib::fib_test();
-            b"  Post  DMA\r\n".print_console();
-        }
-    }
-
     #[cfg(feature = "std")]
     print_memory_sizes();
 

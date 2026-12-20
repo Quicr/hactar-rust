@@ -114,7 +114,6 @@ pub extern "C" fn Default_Handler() {
 #[inline(never)]
 #[no_mangle]
 pub extern "C" fn Dma_Uart1_Handler() {
-    led::set(Color::White); // TODO: remove this
     hal::uart::dma_uart1_irq();
 }
 
