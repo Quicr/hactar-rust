@@ -144,6 +144,9 @@ fn my_main() {
     let keyboard_task = tasks::keyboard_task::KeyboardTask {};
     task_mgr.add_task(&keyboard_task);
 
+    let button_task = tasks::buttons_task::ButtonTask {};
+    task_mgr.add_task(&button_task);
+
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
