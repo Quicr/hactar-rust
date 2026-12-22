@@ -241,6 +241,10 @@ impl Task for RenderTask {
                 for col in 0..TEXT_COLS {
                     let c = data.text[row][col];
 
+                    if c as usize >= font::GLYPH_INDEX.len()
+                    {
+                        continue;
+                    }
                     let index = font::GLYPH_INDEX[c as usize] as usize;
 
                     if index == 255 {
