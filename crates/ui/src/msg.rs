@@ -18,6 +18,7 @@ pub enum Msg {
     /// Represents a message indicating the state of the PTT (Push-To-Talk) button.
     /// The boolean value indicates whether the button is pressed (`true`) or released (`false`).
     PttButton(bool),
+    AiButton(bool),
     Keyboard {
         key: char,
     },
