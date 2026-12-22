@@ -116,8 +116,9 @@ fn main() {
     let button_task = tasks::buttons_task::ButtonTask {};
     task_mgr.add_task(&button_task);
 
-    let metrics_task = tasks::metrics_task::MetricsTask {};
-    task_mgr.add_task(&metrics_task);
+    // TODO - consider if where metrics should go
+    // let metrics_task = tasks::metrics_task::MetricsTask {};
+    //task_mgr.add_task(&metrics_task);
 
     let net_link_task = tasks::link_task::LinkTask {};
     task_mgr.add_task(&net_link_task);
@@ -135,17 +136,17 @@ fn main() {
 
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
-        b"  Starting stack usage: ".print_console();
+        _ = stack_current;
+        _ = stack_reserved;
+
+        b"Starting stack usage (bytes): ".print_console();
         (stack_usage as u32).print_console();
-        b" bytes\r\n".print_console();
 
-        b"  Starting stack current: ".print_console();
-        (stack_current as u32).print_console();
-        b" bytes\r\n".print_console();
+        //b"Starting stack current (bytes): ".print_console();
+        //(stack_current as u32).print_console();
 
-        b"  Starting stack reserved: ".print_console();
-        (stack_reserved as u32).print_console();
-        b" bytes\r\n".print_console();
+        //b"Starting stack reserved (bytes): ".print_console();
+        //(stack_reserved as u32).print_console();
     }
 
     // fib::fib_test();
