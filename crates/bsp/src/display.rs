@@ -240,8 +240,10 @@ mod ili9341 {
         //command_data(Command::VcomCtrl2, &[0x92]); // or 86 ???
         command_data(Command::VcomCtrl2, &[0x86]);
 
-        // MX | MV | BGR: swap rows/columns for the board's 320x240 landscape bounds.
-        command_data(Command::MemoryAccessCtrl, &[0x68]);
+        // MV | BGR: swap rows/columns for the board's 320x240 landscape bounds.
+        // With MV set, MX (0x40) flips the image top to bottom and MY (0x80) flips it
+        // left to right.
+        command_data(Command::MemoryAccessCtrl, &[0x28]);
 
         // set to 5-6-6 pixel format (16 bits per pixel)
         command_data(Command::PixelFormatSet, &[0x55]);
