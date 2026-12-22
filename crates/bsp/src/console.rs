@@ -57,6 +57,25 @@ impl Print for [u8] {
             }
             return;
         }
+
+        const SYNC_WORD: [u8; 4] = *b"LINK";
+        for s in SYNC_WORD {
+            uart::write1(s);
+        }
+
+        // write TAG to uart
+        const UI_TO_CTL_LOGS: [u8; 2] = (0x37 as u16).to_be_bytes();
+        for t in UI_TO_CTL_LOGS {
+            uart::write1(t);
+        }
+
+        // write len to uart
+        let len: [u8; 4] = (s.len() as u32).to_be_bytes();
+        for l in len {
+            uart::write1(l);
+        }
+
+        // write value  to uart
         for c in s {
             uart::write1(*c);
         }
