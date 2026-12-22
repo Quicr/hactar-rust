@@ -50,7 +50,7 @@ const ROW_PINS: [gpio::Pin; Q10_ROWS] = [
 /// Number of busy-wait iterations after switching columns before reading the rows.
 /// This lets the newly driven column settle and lets the previous column's rows
 /// discharge through the row pull-downs.
-const SETTLE_SPINS: u32 = 200;
+const SETTLE_SPINS: u32 = 200; // TODO check on scope 
 
 /// Marks that no (non-modifier) key is pressed.
 const NO_KEY: u8 = 0xFF;
