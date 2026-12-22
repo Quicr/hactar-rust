@@ -119,6 +119,8 @@ impl BSP {
 
         self.buttons.init();
 
+        self.keyboard.init();
+
         self.random.init();
 
         self.inject.init();
