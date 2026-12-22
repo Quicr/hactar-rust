@@ -97,6 +97,7 @@ pub mod info {
     pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
+    pub const CONSOLE_BAUD: u64 = 1_000_000; // 115_200; // 1_000_000 ;
 
     // Pins to MGMT
     pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
@@ -188,6 +189,7 @@ pub mod info {
     pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
+    pub const CONSOLE_BAUD: u64 = 115_200;
 
     // Pins to MGMT
     pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
@@ -280,7 +282,8 @@ pub mod info {
     pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
-
+    pub const CONSOLE_BAUD: u64 = 115_200;
+    
     // Pins to MGMT
     pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
 
