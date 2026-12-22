@@ -1867,3 +1867,30 @@ pub const FLASH: *mut FlashReg = 0x40023C00 as *mut FlashReg;
 // Skipped peripheral: OTG_HS_PWRCLK
 // Skipped peripheral: HASH
 // Skipped peripheral: CRYP
+
+pub mod IRQ {
+    pub const DMA2_Stream0: u8 = 56;
+    pub const DMA2_Stream1: u8 = 57;
+    pub const DMA2_Stream2: u8 = 58;
+    pub const DMA2_Stream3: u8 = 59;
+    pub const DMA2_Stream4: u8 = 60;
+    pub const DMA2_Stream5: u8 = 68;
+    pub const DMA2_Stream6: u8 = 69;
+    pub const DMA2_Stream7: u8 = 70;
+    pub const DMA1_Stream0: u8 = 11;
+    pub const DMA1_Stream1: u8 = 12;
+    pub const DMA1_Stream2: u8 = 13;
+    pub const DMA1_Stream3: u8 = 14;
+    pub const DMA1_Stream4: u8 = 15;
+    pub const DMA1_Stream5: u8 = 16;
+    pub const DMA1_Stream6: u8 = 17;
+    pub const DMA1_Stream7: u8 = 47;
+    pub const SPI1: u8 = 35;
+    pub const USART1: u8 = 37;
+    pub const USART2: u8 = 38;
+    pub const TIM1_BRK_TIM9: u8 = 24;
+    pub const TIM1_UP_TIM10: u8 = 25;
+    pub const TIM1_TRG_COM_TIM11: u8 = 26;
+    pub const TIM1_CC: u8 = 27;
+    pub const TIM2: u8 = 28;
+}
