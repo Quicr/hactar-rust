@@ -3,5 +3,6 @@
 
 #![no_std]
 
+pub mod log;
 pub mod ring;
 pub mod vec;
