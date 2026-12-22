@@ -124,10 +124,6 @@ fn main() {
     let button_task = tasks::buttons_task::ButtonTask {};
     task_mgr.add_task(&button_task);
 
-    // TODO - consider if where metrics should go
-    // let metrics_task = tasks::metrics_task::MetricsTask {};
-    //task_mgr.add_task(&metrics_task);
-
     let net_link_task = tasks::link_task::LinkTask {};
     task_mgr.add_task(&net_link_task);
 
@@ -139,6 +135,12 @@ fn main() {
 
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
+
+    // Keep this last. Stack usage is only reset at the start of each pass over
+    // the tasks, so the stack used to print the metrics would be counted
+    // against any task that ran after it.
+    let metrics_task = tasks::metrics_task::MetricsTask {};
+    task_mgr.add_task(&metrics_task);
 
     led::set(Color::Green);
 
