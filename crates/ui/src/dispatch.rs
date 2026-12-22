@@ -10,7 +10,7 @@ extern crate std;
 
 use crate::channel::mpsc;
 use crate::{msg, tasks};
-use bsp::console::Print;
+use nstd::log::info;
 
 /// Processes all the incoming messages from tasks and dispatches them to the
 /// appropriate task for handling.
@@ -28,12 +28,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
         match msg {
             msg::Msg::PttButton(pressed) => {
                 let _ = pressed;
-                b"  PTT button dispatched\r\n".print_console();
+                info!("  PTT button dispatched");
             }
             msg::Msg::Keyboard { key } => {
-                b"  Keyboard key press: ".print_console();
-                (key as u32).print_console();
-                b" dispatched\r\n".print_console();
+                info!("  Keyboard key press: {} dispatched", key as u32);
 
                 tasks::text_edit_task::recv(
                     &msg,
@@ -44,7 +42,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TextInput { .. } => {
-                b"  TextInput dispatched\r\n".print_console();
+                info!("  TextInput dispatched");
 
                 tasks::chat_task::recv(
                     &msg,
@@ -55,7 +53,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TxtMsgOut { .. } => {
-                b"  TxtMsgOut dispatched\r\n".print_console();
+                info!("  TxtMsgOut dispatched");
 
                 tasks::crypto_task::recv(
                     &msg,
@@ -66,7 +64,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::EncTxtMsgOut { .. } => {
-                b"  EncTxtMsgOut dispatched\r\n".print_console();
+                info!("  EncTxtMsgOut dispatched");
 
                 tasks::link_task::recv(
                     &msg,
@@ -77,7 +75,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintMsg { .. } => {
-                b"  PrintMsg dispatched\r\n".print_console();
+                info!("  PrintMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -88,7 +86,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintClearInputMsg { .. } => {
-                b"  PrintClearInputMsg dispatched\r\n".print_console();
+                info!("  PrintClearInputMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -99,7 +97,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintInputMsg { .. } => {
-                b"  PrintInputMsg dispatched\r\n".print_console();
+                info!("  PrintInputMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -110,7 +108,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintClearMsg => {
-                b"  PrintClearMsg dispatched\r\n".print_console();
+                info!("  PrintClearMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -121,7 +119,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::EncTxtMsgIn { .. } => {
-                b"  EncTxtMsgIn dispatched\r\n".print_console();
+                info!("  EncTxtMsgIn dispatched");
 
                 tasks::crypto_task::recv(
                     &msg,
@@ -132,7 +130,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TxtMsgIn { .. } => {
-                b"  TxtMsgIn dispatched\r\n".print_console();
+                info!("  TxtMsgIn dispatched");
 
                 tasks::chat_task::recv(
                     &msg,

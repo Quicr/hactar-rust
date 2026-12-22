@@ -15,6 +15,7 @@ use crate::channel::mpsc;
 use bsp::console::Print;
 use bsp::led;
 use bsp::led::Color;
+use nstd::log::{self, Level, info};
 
 mod channel;
 mod dispatch;
@@ -64,6 +65,12 @@ fn print_memory_sizes() {
     );
 }
 
+/// Sends one log line to the console. The whole line goes out in a single
+/// print, so it is a single packet on the link to the host.
+fn log_to_console(_level: Level, line: &[u8]) {
+    line.print_console();
+}
+
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
 fn main() {
@@ -84,7 +91,8 @@ fn main() {
 
     led::set(Color::Blue);
 
-    b"Starting\r\n".print_console();
+    log::init(log_to_console, Level::Info);
+    info!("Starting");
 
     #[cfg(feature = "std")]
     print_memory_sizes();
@@ -139,14 +147,11 @@ fn main() {
         _ = stack_current;
         _ = stack_reserved;
 
-        b"Starting stack usage (bytes): ".print_console();
-        (stack_usage as u32).print_console();
+        info!("Starting stack usage {} bytes", stack_usage);
 
-        //b"Starting stack current (bytes): ".print_console();
-        //(stack_current as u32).print_console();
+        //info!("Starting stack current {} bytes", stack_current);
 
-        //b"Starting stack reserved (bytes): ".print_console();
-        //(stack_reserved as u32).print_console();
+        //info!("Starting stack reserved {} bytes", stack_reserved);
     }
 
     // fib::fib_test();
@@ -159,7 +164,7 @@ fn main() {
 
         #[cfg(feature = "exit")]
         {
-            b"Stopping\r\n".print_console();
+            info!("Stopping");
             #[cfg(not(feature = "std"))]
             crate::semihost::exit(0);
             #[cfg(feature = "std")]
@@ -187,6 +192,7 @@ mod tests {
     fn test_tasks() {
         let mut bsp = bsp::BSP::new();
         bsp.init();
+        log::init(log_to_console, Level::Info);
 
         led::set(Color::Blue);
 
@@ -244,9 +250,7 @@ mod tests {
 
         let stack_usage = stack::usage(false).0 as u32;
         if true {
-            b"  test stack usage: ".print_console();
-            stack_usage.print_console();
-            b" bytes\r\n".print_console();
+            info!("  test stack usage: {} bytes", stack_usage);
         }
 
         led::set(Color::Green);

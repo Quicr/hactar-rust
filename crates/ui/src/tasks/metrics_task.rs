@@ -8,8 +8,7 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 
 use crate::tasks::MAX_TASKS;
-use bsp::console::print_pad;
-use bsp::console::Print;
+use nstd::log::info;
 
 /// Structure representing the metrics task.
 pub struct MetricsTask {}
@@ -35,26 +34,20 @@ impl Task for MetricsTask {
         _task_data: &mut TaskData,
         metrics: &mut Metrics,
     ) {
-        b"\r\n\r\n".print_console();
+        info!("Metrics:");
 
         for i in 0..MAX_TASKS {
             if metrics.task_run_count[i] == 0 {
                 continue;
             }
 
-            b"Task ".print_console();
-            //(i as u64).print_console();
-            metrics.task_name[i].print_console();
-            b": ".print_console();
-            print_pad(metrics.task_run_count[i], 4);
-            metrics.task_run_count[i].print_console();
-            b" runs, ".print_console();
-            print_pad(metrics.task_max_stack[i], 5);
-            metrics.task_max_stack[i].print_console();
-            b" bytes, ".print_console();
-            print_pad(metrics.task_max_duration_us[i], 7);
-            metrics.task_max_duration_us[i].print_console();
-            b" uS\r\n".print_console();
+            info!(
+                "Task {}: {:4} runs, {:5} bytes, {:7} uS",
+                metrics.task_name[i],
+                metrics.task_run_count[i],
+                metrics.task_max_stack[i],
+                metrics.task_max_duration_us[i]
+            );
 
             if true {
                 metrics.task_run_count[i] = 0;
