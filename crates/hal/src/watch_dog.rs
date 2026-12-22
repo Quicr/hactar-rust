@@ -17,7 +17,7 @@ pub fn start() {
 
     cpu::write!( DBGMCU.apb1_fz[DBG_WWDG_STOP;1],0b1);
 
-    cpu::write!( WWDG.cfr[EWI;1]  , 0b1 ); // interupt
+    cpu::write!( WWDG.cfr[EWI;1]  , 0b0 ); // no interupt
     cpu::write!( WWDG.cfr[WDGTB;2]  , 0b11 ); // Div 8 prescaler
     cpu::write!( WWDG.cfr[W;7]  , 0x7F ); // window range
 

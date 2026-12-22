@@ -8,8 +8,9 @@
 //! when an exception with no specific handler is raised. It simply
 //! turns on the red LED and enters an infinite loop.
 //!
-//! The `XXX_IRQHandler` functions are interrupt handlers that are called
-//! when a specific interrupt is raised.
+//! Interrupts are dispatched through the `__INTERRUPTS` table in
+//! `hal::svd_stm32f0x2`. To handle one, define a function with its `ISRxxx`
+//! name; any interrupt without one goes to `Default_Handler`.
 //!
 //! More information about the startup process can be found in
 //! the [Cortex-M4 Technical Reference Manual](https://documentation-service.arm.com/static/5f19da2a20b7cf4bc524d99a).
@@ -126,11 +127,6 @@ pub extern "C" fn Exception_Handler_SysTick() {
     Default_Handler();
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn TIM2_IRQHandler() {
-    hal::timer::handle_tim2_irq();
-}
-
 #[allow(dead_code)]
 pub union IrqVector {
     not_used: u32,
@@ -151,7 +147,7 @@ pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 #[unsafe(link_section = ".vector_table.exceptions")]
 #[unsafe(no_mangle)]
 #[used]
-pub static Exceptions: [IrqVector; 14 + 32] = [
+pub static Exceptions: [IrqVector; 14] = [
     // Core exceptions, numbered by exception number
     IrqVector {
         handler: Exception_Handler_NMI,
@@ -177,101 +173,4 @@ pub static Exceptions: [IrqVector; 14 + 32] = [
     IrqVector {
         handler: Exception_Handler_SysTick,
     }, // 15 SysTick
-    // STM32F072 interrupts, numbered by IRQ number
-    IrqVector {
-        handler: Default_Handler,
-    }, // 0 WWDG
-    IrqVector {
-        handler: Default_Handler,
-    }, // 1 PVD_VDDIO2
-    IrqVector {
-        handler: Default_Handler,
-    }, // 2 RTC
-    IrqVector {
-        handler: Default_Handler,
-    }, // 3 FLASH
-    IrqVector {
-        handler: Default_Handler,
-    }, // 4 RCC_CRS
-    IrqVector {
-        handler: Default_Handler,
-    }, // 5 EXTI0_1
-    IrqVector {
-        handler: Default_Handler,
-    }, // 6 EXTI2_3
-    IrqVector {
-        handler: Default_Handler,
-    }, // 7 EXTI4_15
-    IrqVector {
-        handler: Default_Handler,
-    }, // 8 TSC
-    IrqVector {
-        handler: Default_Handler,
-    }, // 9 DMA1_CH1
-    IrqVector {
-        handler: Default_Handler,
-    }, // 10 DMA1_CH2_3
-    IrqVector {
-        handler: Default_Handler,
-    }, // 11 DMA1_CH4_5_6_7
-    IrqVector {
-        handler: Default_Handler,
-    }, // 12 ADC_COMP
-    IrqVector {
-        handler: Default_Handler,
-    }, // 13 TIM1_BRK_UP_TRG_COM
-    IrqVector {
-        handler: Default_Handler,
-    }, // 14 TIM1_CC
-    IrqVector {
-        handler: TIM2_IRQHandler,
-    }, // 15 TIM2
-    IrqVector {
-        handler: Default_Handler,
-    }, // 16 TIM3
-    IrqVector {
-        handler: Default_Handler,
-    }, // 17 TIM6_DAC
-    IrqVector {
-        handler: Default_Handler,
-    }, // 18 TIM7
-    IrqVector {
-        handler: Default_Handler,
-    }, // 19 TIM14
-    IrqVector {
-        handler: Default_Handler,
-    }, // 20 TIM15
-    IrqVector {
-        handler: Default_Handler,
-    }, // 21 TIM16
-    IrqVector {
-        handler: Default_Handler,
-    }, // 22 TIM17
-    IrqVector {
-        handler: Default_Handler,
-    }, // 23 I2C1
-    IrqVector {
-        handler: Default_Handler,
-    }, // 24 I2C2
-    IrqVector {
-        handler: Default_Handler,
-    }, // 25 SPI1
-    IrqVector {
-        handler: Default_Handler,
-    }, // 26 SPI2
-    IrqVector {
-        handler: Default_Handler,
-    }, // 27 USART1
-    IrqVector {
-        handler: Default_Handler,
-    }, // 28 USART2
-    IrqVector {
-        handler: Default_Handler,
-    }, // 29 USART3_4
-    IrqVector {
-        handler: Default_Handler,
-    }, // 30 CEC_CAN
-    IrqVector {
-        handler: Default_Handler,
-    }, // 31 USB
 ];

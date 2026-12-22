@@ -21,6 +21,7 @@ SECTIONS
     LONG(_estack);
     KEEP(*(.vector_table.reset_vector));
     KEEP(*(.vector_table.exceptions));
+    KEEP(*(.vector_table.interrupts));
   } > FLASH
 
   .text : ALIGN(4)
