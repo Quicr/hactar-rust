@@ -126,35 +126,37 @@ pub extern "C" fn Exception_Handler_HardFault() {
 
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
-
 pub extern "C" fn Exception_Handler_MemManage() {
     Default_Handler();
 }
+
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
-
 pub extern "C" fn Exception_Handler_BusFault() {
     Default_Handler();
 }
+
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
-
 pub extern "C" fn Exception_Handler_UsageFault() {
     Default_Handler();
 }
+
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
-
 pub extern "C" fn Exception_Handler_SVCall() {
     Default_Handler();
 }
+
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn Exception_Handler_DebugMonitor() {
     Default_Handler();
 }
+
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
+
 pub extern "C" fn Exception_Handler_PendSV() {
     Default_Handler();
 }
