@@ -84,7 +84,7 @@ impl Buttons {
     ///
     pub fn read_ptt(&mut self) -> (bool, bool) {
         if board::info::HAS_PTT_BUTTON {
-            let state = board::info::PTT_BUTTON.read() != board::info::PTT_BUTTON_PULL_UP;
+            let state = board::info::PTT_BUTTON.read() == board::info::PTT_BUTTON_PULL_UP;
             let changed = state != self.prev_ptt;
             self.prev_ptt = state;
             return (state, changed);
@@ -124,7 +124,7 @@ impl Buttons {
     ///
     pub fn read_ai(&mut self) -> (bool, bool) {
         if board::info::HAS_AI_BUTTON {
-            let state = board::info::AI_BUTTON.read() != board::info::AI_BUTTON_PULL_UP;
+            let state = board::info::AI_BUTTON.read() == board::info::AI_BUTTON_PULL_UP;
             let changed = state != self.prev_ai;
             self.prev_ai = state;
             return (state, changed);

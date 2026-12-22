@@ -30,6 +30,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 let _ = pressed;
                 debug!("PTT button {} dispatched", pressed as u8);
             }
+            msg::Msg::AiButton(pressed) => {
+                let _ = pressed;
+                debug!("AI button {} dispatched", pressed as u8);
+            }
             msg::Msg::Keyboard { key } => {
                 debug!("Keyboard key press: {} dispatched", key as u8);
 
