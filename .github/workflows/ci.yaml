@@ -26,9 +26,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi 
       - name: Build x86 and run-sim
         run: make run-sim
-      - name: Build arm hactar19
-        run: make build
-      - name: Build arm hactar19 mgmt
+      - name: Build arm
+        run: make build-ev19 build-A
+      - name: Build arm mgmt
         run: make build-mgmt
       - name: Run tests
         run: make test
