@@ -34,8 +34,9 @@
 //!
 //! # Output
 //!
-//! Each message becomes one line, such as `INFO  message\r\n`, passed to the
-//! sink in a single call. Lines longer than [`MAX_LINE`] bytes are cut short
+//! Each message becomes one line, such as `INFO  message`, passed to the
+//! sink in a single call. There is no line ending; a sink that needs one has to
+//! add it. Lines longer than [`MAX_LINE`] bytes are cut short
 //! and end in `...`. Messages logged before [`init`] are dropped.
 //!
 //! # Levels
@@ -54,7 +55,7 @@ use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
 pub use crate::{debug, error, info, trace, warn};
 
-/// Longest line passed to the sink, including the level and the `\r\n`.
+/// Longest line passed to the sink, including the level.
 pub const MAX_LINE: usize = 128;
 
 /// Messages less severe than this are removed at compile time.
@@ -88,7 +89,7 @@ impl Level {
     }
 }
 
-/// Function that outputs one complete line, including its `\r\n`.
+/// Function that outputs one complete line, which has no line ending.
 pub type Sink = fn(Level, &[u8]);
 
 // Only plain loads and stores are used on these, as the Cortex-M0 has no
@@ -219,10 +220,7 @@ struct Line {
 }
 
 impl Line {
-    const END: &'static [u8] = b"\r\n";
     const ELLIPSIS: &'static [u8] = b"...";
-    /// Room for text, leaving space for the line ending.
-    const TEXT: usize = MAX_LINE - Self::END.len();
 
     fn new() -> Self {
         Line {
@@ -233,7 +231,7 @@ impl Line {
     }
 
     fn push(&mut self, byte: u8) {
-        if self.len < Self::TEXT {
+        if self.len < MAX_LINE {
             self.buf[self.len] = byte;
             self.len += 1;
         } else {
@@ -294,11 +292,9 @@ impl Line {
 
     fn finish(&mut self) -> &[u8] {
         if self.truncated {
-            self.buf[Self::TEXT - Self::ELLIPSIS.len()..Self::TEXT].copy_from_slice(Self::ELLIPSIS);
+            self.buf[MAX_LINE - Self::ELLIPSIS.len()..].copy_from_slice(Self::ELLIPSIS);
         }
-        let end = self.len + Self::END.len();
-        self.buf[self.len..end].copy_from_slice(Self::END);
-        &self.buf[..end]
+        &self.buf[..self.len]
     }
 }
 
@@ -406,7 +402,7 @@ mod tests {
     /// The text printed for one integer.
     fn number(v: impl ToArg) -> String {
         let l = line("{}", &[v.to_arg()]);
-        String::from(&l["INFO  ".len()..l.len() - "\r\n".len()])
+        String::from(&l["INFO  ".len()..])
     }
 
     #[test]
@@ -438,14 +434,14 @@ mod tests {
 
     #[test]
     fn format_strings() {
-        assert_eq!(line("", &[]), "INFO  \r\n");
-        assert_eq!(line("plain", &[]), "INFO  plain\r\n");
+        assert_eq!(line("", &[]), "INFO  ");
+        assert_eq!(line("plain", &[]), "INFO  plain");
         assert_eq!(
             line("a={} b={}.", &[1u8.to_arg(), (-2i32).to_arg()]),
-            "INFO  a=1 b=-2.\r\n"
+            "INFO  a=1 b=-2."
         );
-        assert_eq!(line("{}{}", &[1u8.to_arg(), 2u8.to_arg()]), "INFO  12\r\n");
-        assert_eq!(line("{{}} {{{}}}", &[7u8.to_arg()]), "INFO  {} {7}\r\n");
+        assert_eq!(line("{}{}", &[1u8.to_arg(), 2u8.to_arg()]), "INFO  12");
+        assert_eq!(line("{{}} {{{}}}", &[7u8.to_arg()]), "INFO  {} {7}");
     }
 
     #[test]
@@ -459,12 +455,12 @@ mod tests {
             ("{{{:3}}}", 7, "{  7}"),
         ] {
             let l = line(fmt, &[v.to_arg()]);
-            assert_eq!(l, std::format!("INFO  {expected}\r\n"));
+            assert_eq!(l, std::format!("INFO  {expected}"));
         }
         assert_eq!(number(i64::MIN), std::format!("{}", i64::MIN));
         assert_eq!(
             line("Task {}: {:3}", &[b"Render__".to_arg(), 5u8.to_arg()]),
-            "INFO  Task Render__:   5\r\n"
+            "INFO  Task Render__:   5"
         );
     }
 
@@ -478,12 +474,12 @@ mod tests {
 
     #[test]
     fn long_lines_are_truncated() {
-        let room = MAX_LINE - "INFO  \r\n".len();
+        let room = MAX_LINE - "INFO  ".len();
 
         let fits = "x".repeat(room);
-        assert_eq!(line(&fits, &[]), std::format!("INFO  {fits}\r\n"));
+        assert_eq!(line(&fits, &[]), std::format!("INFO  {fits}"));
 
-        let cut = std::format!("INFO  {}...\r\n", "x".repeat(room - 3));
+        let cut = std::format!("INFO  {}...", "x".repeat(room - 3));
         assert_eq!(cut.len(), MAX_LINE);
         assert_eq!(line(&"x".repeat(room + 1), &[]), cut);
         assert_eq!(line(&"x".repeat(room * 3), &[]), cut);
@@ -535,9 +531,9 @@ mod tests {
         assert_eq!(
             take(),
             [
-                (Level::Error, String::from("ERROR e 3\r\n")),
-                (Level::Warn, String::from("WARN  w -5 1099511627776\r\n")),
-                (Level::Info, String::from("INFO  i\r\n")),
+                (Level::Error, String::from("ERROR e 3")),
+                (Level::Warn, String::from("WARN  w -5 1099511627776")),
+                (Level::Info, String::from("INFO  i")),
             ]
         );
 

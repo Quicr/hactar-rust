@@ -66,9 +66,12 @@ fn print_memory_sizes() {
 }
 
 /// Sends one log line to the console. The whole line goes out in a single
-/// print, so it is a single packet on the link to the host.
+/// print, so it is a single packet on the link to the host. The host ends the
+/// line after each packet, but the simulator has to do it here.
 fn log_to_console(_level: Level, line: &[u8]) {
     line.print_console();
+    #[cfg(feature = "std")]
+    std::println!();
 }
 
 #[inline(never)]
