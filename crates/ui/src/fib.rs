@@ -29,7 +29,7 @@ pub fn fib_test() {
 
     let duration = end_time.sub(start_time);
     let duration_ms = (duration.as_u64()) / 1000; // convert to mS
-    info!("  Duration fib(34): {} mS", duration_ms);
+    info!("Duration fib(34): {} mS", duration_ms);
 }
 
 #[inline(never)]

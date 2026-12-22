@@ -245,7 +245,7 @@ mod tests {
 
         let stack_usage = stack::usage(false).0 as u32;
         if true {
-            info!("  test stack usage: {} bytes", stack_usage);
+            info!("test stack usage: {} bytes", stack_usage);
         }
 
         led::set(Color::Green);

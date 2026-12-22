@@ -28,10 +28,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
         match msg {
             msg::Msg::PttButton(pressed) => {
                 let _ = pressed;
-                debug!("  PTT button {} dispatched", pressed as u8 );
+                debug!("PTT button {} dispatched", pressed as u8);
             }
             msg::Msg::Keyboard { key } => {
-                debug!("  Keyboard key press: {} dispatched", key as u8);
+                debug!("Keyboard key press: {} dispatched", key as u8);
 
                 tasks::text_edit_task::recv(
                     &msg,
@@ -42,7 +42,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TextInput { .. } => {
-                debug!("  TextInput dispatched");
+                debug!("TextInput dispatched");
 
                 tasks::chat_task::recv(
                     &msg,
@@ -53,7 +53,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TxtMsgOut { .. } => {
-                debug!("  TxtMsgOut dispatched");
+                debug!("TxtMsgOut dispatched");
 
                 tasks::crypto_task::recv(
                     &msg,
@@ -64,7 +64,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::EncTxtMsgOut { .. } => {
-                debug!("  EncTxtMsgOut dispatched");
+                debug!("EncTxtMsgOut dispatched");
 
                 tasks::link_task::recv(
                     &msg,
@@ -75,7 +75,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintMsg { .. } => {
-                debug!("  PrintMsg dispatched");
+                debug!("PrintMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -86,7 +86,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintClearInputMsg { .. } => {
-                debug!("  PrintClearInputMsg dispatched");
+                debug!("PrintClearInputMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -97,7 +97,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintInputMsg { .. } => {
-                debug!("  PrintInputMsg dispatched");
+                debug!("PrintInputMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -108,7 +108,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::PrintClearMsg => {
-                debug!("  PrintClearMsg dispatched");
+                debug!("PrintClearMsg dispatched");
 
                 tasks::render_task::recv(
                     &msg,
@@ -119,7 +119,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::EncTxtMsgIn { .. } => {
-                debug!("  EncTxtMsgIn dispatched");
+                debug!("EncTxtMsgIn dispatched");
 
                 tasks::crypto_task::recv(
                     &msg,
@@ -130,7 +130,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 );
             }
             msg::Msg::TxtMsgIn { .. } => {
-                debug!("  TxtMsgIn dispatched");
+                debug!("TxtMsgIn dispatched");
 
                 tasks::chat_task::recv(
                     &msg,
