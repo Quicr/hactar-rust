@@ -10,7 +10,7 @@ extern crate std;
 
 use crate::channel::mpsc;
 use crate::{msg, tasks};
-use nstd::log::{debug, info};
+use nstd::log::debug;
 
 /// Processes all the incoming messages from tasks and dispatches them to the
 /// appropriate task for handling.

@@ -18,7 +18,7 @@ const METRICS_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Metrics_",
     run_every_us: 30_000_000,
     time_budget_us: 2_000_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 750,
 };
 
 impl Task for MetricsTask {
