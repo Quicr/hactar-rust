@@ -29,6 +29,7 @@ mod startup;
 mod tasks;
 
 pub use msg::Msg;
+use nstd::debug;
 //use crate::tasks::text_edit_task;
 
 #[cfg(not(feature = "std"))]
@@ -87,14 +88,9 @@ fn main() {
     #[cfg(not(feature = "std"))]
     bsp.validate();
 
-    //let stuff : [u8;1] = [ 0b0101_0101 ];
-    //stuff.print_console();
-    //led::set(Color::Black);
-    //loop {};
-
     led::set(Color::Blue);
 
-    log::init(log_to_console, Level::Info);
+    log::init(log_to_console, Level::Debug);
     info!("Starting");
 
     #[cfg(feature = "std")]
@@ -150,13 +146,7 @@ fn main() {
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
         _ = stack_current;
-        _ = stack_reserved;
-
-        info!("Starting stack usage {} bytes", stack_usage);
-
-        //info!("Starting stack current {} bytes", stack_current);
-
-        //info!("Starting stack reserved {} bytes", stack_reserved);
+        debug!("Starting stack usage {} bytes of {}", stack_usage, stack_reserved);
     }
 
     // fib::fib_test();
