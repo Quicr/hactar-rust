@@ -15,6 +15,7 @@ use crate::channel::mpsc;
 use bsp::console::Print;
 use bsp::led;
 use bsp::led::Color;
+use nstd::log::{self, Level, info};
 
 mod channel;
 mod dispatch;
@@ -28,6 +29,7 @@ mod startup;
 mod tasks;
 
 pub use msg::Msg;
+use nstd::debug;
 //use crate::tasks::text_edit_task;
 
 #[cfg(not(feature = "std"))]
@@ -64,6 +66,15 @@ fn print_memory_sizes() {
     );
 }
 
+/// Sends one log line to the console. The whole line goes out in a single
+/// print, so it is a single packet on the link to the host. The host ends the
+/// line after each packet, but the simulator has to do it here.
+fn log_to_console(_level: Level, line: &[u8]) {
+    line.print_console();
+    #[cfg(feature = "std")]
+    std::println!();
+}
+
 #[inline(never)]
 /// Main function that initializes the system and runs the task manager.
 fn main() {
@@ -77,14 +88,10 @@ fn main() {
     #[cfg(not(feature = "std"))]
     bsp.validate();
 
-    //let stuff : [u8;1] = [ 0b0101_0101 ];
-    //stuff.print_console();
-    //led::set(Color::Black);
-    //loop {};
-
     led::set(Color::Blue);
 
-    b"Starting\r\n".print_console();
+    log::init(log_to_console, Level::Debug);
+    info!("Starting");
 
     #[cfg(feature = "std")]
     print_memory_sizes();
@@ -116,10 +123,6 @@ fn main() {
     let button_task = tasks::buttons_task::ButtonTask {};
     task_mgr.add_task(&button_task);
 
-    // TODO - consider if where metrics should go
-    // let metrics_task = tasks::metrics_task::MetricsTask {};
-    //task_mgr.add_task(&metrics_task);
-
     let net_link_task = tasks::link_task::LinkTask {};
     task_mgr.add_task(&net_link_task);
 
@@ -132,21 +135,18 @@ fn main() {
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
 
+    // Keep this last. Stack usage is only reset at the start of each pass over
+    // the tasks, so the stack used to print the metrics would be counted
+    // against any task that ran after it.
+    let metrics_task = tasks::metrics_task::MetricsTask {};
+    task_mgr.add_task(&metrics_task);
+
     led::set(Color::Green);
 
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
         _ = stack_current;
-        _ = stack_reserved;
-
-        b"Starting stack usage (bytes): ".print_console();
-        (stack_usage as u32).print_console();
-
-        //b"Starting stack current (bytes): ".print_console();
-        //(stack_current as u32).print_console();
-
-        //b"Starting stack reserved (bytes): ".print_console();
-        //(stack_reserved as u32).print_console();
+        debug!("Starting stack usage {} bytes of {}", stack_usage, stack_reserved);
     }
 
     // fib::fib_test();
@@ -159,7 +159,7 @@ fn main() {
 
         #[cfg(feature = "exit")]
         {
-            b"Stopping\r\n".print_console();
+            info!("Stopping");
             #[cfg(not(feature = "std"))]
             crate::semihost::exit(0);
             #[cfg(feature = "std")]
@@ -187,6 +187,7 @@ mod tests {
     fn test_tasks() {
         let mut bsp = bsp::BSP::new();
         bsp.init();
+        log::init(log_to_console, Level::Info);
 
         led::set(Color::Blue);
 
@@ -244,9 +245,7 @@ mod tests {
 
         let stack_usage = stack::usage(false).0 as u32;
         if true {
-            b"  test stack usage: ".print_console();
-            stack_usage.print_console();
-            b" bytes\r\n".print_console();
+            info!("test stack usage: {} bytes", stack_usage);
         }
 
         led::set(Color::Green);

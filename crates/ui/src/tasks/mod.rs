@@ -17,7 +17,7 @@ pub mod text_edit_task;
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::stack;
-use bsp::console::Print;
+use nstd::log::warn;
 
 #[cfg(feature = "std")]
 extern crate std;
@@ -154,31 +154,33 @@ impl<'a> TaskMgr<'a> {
             self.last_run[i] = start_time;
 
             let duration = end_time.sub(start_time).as_u64();
-            if duration > info.time_budget_us {
-                b"Exceeded time budget\r\n".print_console();
-
-                b" start=".print_console();
-                start_time.as_u64().print_console();
-                b" us\r\n".print_console();
-
-                b" end=".print_console();
-                end_time.as_u64().print_console();
-                b" us\r\n".print_console();
-
-                b" duration=".print_console();
-                duration.print_console();
-                b" us\r\n".print_console();
-
-                b"Task overran time budget".print_console();
+            let over_time = duration > info.time_budget_us;
+            if over_time {
+                warn!(
+                    "Task {} exceeded time budget: {} us, limit {} us, start {}, end {}",
+                    *info.name,
+                    duration,
+                    info.time_budget_us,
+                    start_time.as_u64(),
+                    end_time.as_u64()
+                );
                 //TODO panic!("Task {} overran time budget", i);
             }
 
             let stack_usage = end_stack_usage - base_stack_usage;
-            if stack_usage > info.mem_budget_bytes as usize {
-                b"Exceeded memory budget\r\n  usage==".print_console();
-                (stack_usage as u64).print_console();
-                b"\r\n".print_console();
+            let over_memory = stack_usage > info.mem_budget_bytes as usize;
+            if over_memory {
+                warn!(
+                    "Task {} exceeded memory budget: {} bytes, limit {} bytes",
+                    *info.name, stack_usage, info.mem_budget_bytes
+                );
                 //TODO panic!("Task {} overran memory budget", i);
+            }
+
+            if over_time || over_memory {
+                // Printing the warnings used stack too. Repaint it so that is
+                // not counted against the next task.
+                stack::usage(true);
             }
 
             // Update metrics

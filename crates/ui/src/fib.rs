@@ -5,10 +5,10 @@ extern crate std;
 
 extern crate bsp;
 
-use bsp::console::Print;
 use bsp::debug;
 use bsp::led;
 use bsp::led::Color;
+use nstd::log::info;
 
 #[inline(never)]
 /// Function to test performance using the Fibonacci calculation.
@@ -28,10 +28,8 @@ pub fn fib_test() {
     led::set(Color::Green);
 
     let duration = end_time.sub(start_time);
-    b"  Duration fib(34): ".print_console();
     let duration_ms = (duration.as_u64()) / 1000; // convert to mS
-    duration_ms.print_console();
-    b" mS\r\n".print_console();
+    info!("Duration fib(34): {} mS", duration_ms);
 }
 
 #[inline(never)]
