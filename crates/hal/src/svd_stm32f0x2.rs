@@ -738,3 +738,160 @@ pub const DBGMCU: *mut DbgmcuReg = 0x40015800 as *mut DbgmcuReg;
 // Skipped peripheral: USB
 // Skipped peripheral: CRS
 // Skipped peripheral: CAN
+
+/// Interrupt vector table, starting at interrupt 0.
+///
+/// Each handler is a weak symbol that goes to ISRDefault. To handle an interrupt,
+/// define a function with the same name in a different crate from this file:
+///
+/// ```ignore
+/// #[unsafe(no_mangle)]
+/// pub extern "C" fn ISRUsb() {}
+/// ```
+#[cfg(all(target_arch = "arm", target_os = "none", feature = "stm32f072"))]
+pub mod ISR {
+    core::arch::global_asm!(
+        ".pushsection .text.ISRDefault,\"ax\",%progbits",
+        ".global ISRDefault",
+        ".type ISRDefault,%function",
+        ".thumb_func",
+        "ISRDefault:",
+        "ldr r0, =Default_Handler",
+        "bx r0",
+        ".ltorg",
+        ".size ISRDefault, . - ISRDefault",
+        ".popsection",
+        ".weak ISRWwdg",
+        ".thumb_set ISRWwdg, ISRDefault",
+        ".weak ISRPvd",
+        ".thumb_set ISRPvd, ISRDefault",
+        ".weak ISRRtc",
+        ".thumb_set ISRRtc, ISRDefault",
+        ".weak ISRFlash",
+        ".thumb_set ISRFlash, ISRDefault",
+        ".weak ISRRccCrs",
+        ".thumb_set ISRRccCrs, ISRDefault",
+        ".weak ISRExti0_1",
+        ".thumb_set ISRExti0_1, ISRDefault",
+        ".weak ISRExti2_3",
+        ".thumb_set ISRExti2_3, ISRDefault",
+        ".weak ISRExti4_15",
+        ".thumb_set ISRExti4_15, ISRDefault",
+        ".weak ISRTsc",
+        ".thumb_set ISRTsc, ISRDefault",
+        ".weak ISRDma1Ch1",
+        ".thumb_set ISRDma1Ch1, ISRDefault",
+        ".weak ISRAdcComp",
+        ".thumb_set ISRAdcComp, ISRDefault",
+        ".weak ISRTim1BrkUpTrgCom",
+        ".thumb_set ISRTim1BrkUpTrgCom, ISRDefault",
+        ".weak ISRTim1Cc",
+        ".thumb_set ISRTim1Cc, ISRDefault",
+        ".weak ISRTim2",
+        ".thumb_set ISRTim2, ISRDefault",
+        ".weak ISRTim3",
+        ".thumb_set ISRTim3, ISRDefault",
+        ".weak ISRTim6Dac",
+        ".thumb_set ISRTim6Dac, ISRDefault",
+        ".weak ISRTim7",
+        ".thumb_set ISRTim7, ISRDefault",
+        ".weak ISRTim14",
+        ".thumb_set ISRTim14, ISRDefault",
+        ".weak ISRTim15",
+        ".thumb_set ISRTim15, ISRDefault",
+        ".weak ISRTim16",
+        ".thumb_set ISRTim16, ISRDefault",
+        ".weak ISRTim17",
+        ".thumb_set ISRTim17, ISRDefault",
+        ".weak ISRI2C1",
+        ".thumb_set ISRI2C1, ISRDefault",
+        ".weak ISRI2C2",
+        ".thumb_set ISRI2C2, ISRDefault",
+        ".weak ISRSpi1",
+        ".thumb_set ISRSpi1, ISRDefault",
+        ".weak ISRSpi2",
+        ".thumb_set ISRSpi2, ISRDefault",
+        ".weak ISRUsart1",
+        ".thumb_set ISRUsart1, ISRDefault",
+        ".weak ISRUsart2",
+        ".thumb_set ISRUsart2, ISRDefault",
+        ".weak ISRUsart3_4",
+        ".thumb_set ISRUsart3_4, ISRDefault",
+        ".weak ISRCecCan",
+        ".thumb_set ISRCecCan, ISRDefault",
+        ".weak ISRUsb",
+        ".thumb_set ISRUsb, ISRDefault",
+    );
+
+    unsafe extern "C" {
+        fn ISRDefault();
+        fn ISRWwdg();
+        fn ISRPvd();
+        fn ISRRtc();
+        fn ISRFlash();
+        fn ISRRccCrs();
+        fn ISRExti0_1();
+        fn ISRExti2_3();
+        fn ISRExti4_15();
+        fn ISRTsc();
+        fn ISRDma1Ch1();
+        fn ISRAdcComp();
+        fn ISRTim1BrkUpTrgCom();
+        fn ISRTim1Cc();
+        fn ISRTim2();
+        fn ISRTim3();
+        fn ISRTim6Dac();
+        fn ISRTim7();
+        fn ISRTim14();
+        fn ISRTim15();
+        fn ISRTim16();
+        fn ISRTim17();
+        fn ISRI2C1();
+        fn ISRI2C2();
+        fn ISRSpi1();
+        fn ISRSpi2();
+        fn ISRUsart1();
+        fn ISRUsart2();
+        fn ISRUsart3_4();
+        fn ISRCecCan();
+        fn ISRUsb();
+    }
+
+    #[unsafe(link_section = ".vector_table.interrupts")]
+    #[unsafe(no_mangle)]
+    #[used]
+    pub static __INTERRUPTS: [unsafe extern "C" fn(); 32] = [
+        ISRWwdg,            // 0
+        ISRPvd,             // 1
+        ISRRtc,             // 2
+        ISRFlash,           // 3
+        ISRRccCrs,          // 4
+        ISRExti0_1,         // 5
+        ISRExti2_3,         // 6
+        ISRExti4_15,        // 7
+        ISRTsc,             // 8
+        ISRDma1Ch1,         // 9
+        ISRDefault,         // 10 is not in the SVD file
+        ISRDefault,         // 11 is not in the SVD file
+        ISRAdcComp,         // 12
+        ISRTim1BrkUpTrgCom, // 13
+        ISRTim1Cc,          // 14
+        ISRTim2,            // 15
+        ISRTim3,            // 16
+        ISRTim6Dac,         // 17
+        ISRTim7,            // 18
+        ISRTim14,           // 19
+        ISRTim15,           // 20
+        ISRTim16,           // 21
+        ISRTim17,           // 22
+        ISRI2C1,            // 23
+        ISRI2C2,            // 24
+        ISRSpi1,            // 25
+        ISRSpi2,            // 26
+        ISRUsart1,          // 27
+        ISRUsart2,          // 28
+        ISRUsart3_4,        // 29
+        ISRCecCan,          // 30
+        ISRUsb,             // 31
+    ];
+}

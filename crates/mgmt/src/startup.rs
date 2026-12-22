@@ -102,93 +102,28 @@ pub extern "C" fn Default_Handler() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerA() {
+pub extern "C" fn Exception_Handler_NMI() {
     Default_Handler();
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerB() {
+pub extern "C" fn Exception_Handler_HardFault() {
     Default_Handler();
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerC() {
+pub extern "C" fn Exception_Handler_SVCall() {
     Default_Handler();
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerD() {
+pub extern "C" fn Exception_Handler_PendSV() {
     Default_Handler();
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerE() {
+pub extern "C" fn Exception_Handler_SysTick() {
     Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerF() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerG() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_HandlerH() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler1a() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler1b() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler1c() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler1d() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler2() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler3() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler4() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler5() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn Default_Handler6() {
-    Default_Handler();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn TIM1_UP_TIM10_IRQHandler() {
-    //hal::timer::handle_tim1_irq();
 }
 
 #[unsafe(no_mangle)]
@@ -216,264 +151,127 @@ pub static Reset_Vector: extern "C" fn() -> ! = Reset_Handler;
 #[unsafe(link_section = ".vector_table.exceptions")]
 #[unsafe(no_mangle)]
 #[used]
-pub static Exceptions: [IrqVector; 5 + 81] = [
+pub static Exceptions: [IrqVector; 14 + 32] = [
+    // Core exceptions, numbered by exception number
     IrqVector {
-        handler: Default_HandlerA,
-    }, // NMI
+        handler: Exception_Handler_NMI,
+    }, // 2 NMI
     IrqVector {
-        handler: Default_HandlerB,
-    }, // hard fault
+        handler: Exception_Handler_HardFault,
+    }, // 3 HardFault
+    IrqVector { not_used: 0 }, // 4 reserved
+    IrqVector { not_used: 0 }, // 5 reserved
+    IrqVector { not_used: 0 }, // 6 reserved
+    IrqVector { not_used: 0 }, // 7 reserved
+    IrqVector { not_used: 0 }, // 8 reserved
+    IrqVector { not_used: 0 }, // 9 reserved
+    IrqVector { not_used: 0 }, // 10 reserved
     IrqVector {
-        handler: Default_HandlerC,
-    }, // SVC
+        handler: Exception_Handler_SVCall,
+    }, // 11 SVCall
+    IrqVector { not_used: 0 }, // 12 reserved
+    IrqVector { not_used: 0 }, // 13 reserved
     IrqVector {
-        handler: Default_HandlerD,
-    }, // Pend  SV
+        handler: Exception_Handler_PendSV,
+    }, // 14 PendSV
     IrqVector {
-        handler: Default_HandlerE,
-    }, // Sys Timer
-    // TODO - int vectors are wrong
-    IrqVector {
-        handler: Default_Handler1a,
-    }, // WWDG
-    IrqVector {
-        handler: Default_Handler1b,
-    }, // PVD
-    IrqVector {
-        handler: Default_Handler,
-    }, // RTC_WKUP
-    IrqVector {
-        handler: Default_Handler,
-    }, // FLASH
+        handler: Exception_Handler_SysTick,
+    }, // 15 SysTick
+    // STM32F072 interrupts, numbered by IRQ number
     IrqVector {
         handler: Default_Handler,
-    }, // RCC
+    }, // 0 WWDG
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI0
+    }, // 1 PVD_VDDIO2
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI1
+    }, // 2 RTC
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI2
+    }, // 3 FLASH
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI3
+    }, // 4 RCC_CRS
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI4
+    }, // 5 EXTI0_1
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream0
+    }, // 6 EXTI2_3
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream1
+    }, // 7 EXTI4_15
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream2
+    }, // 8 TSC
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream3
+    }, // 9 DMA1_CH1
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream4
+    }, // 10 DMA1_CH2_3
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream5
+    }, // 11 DMA1_CH4_5_6_7
     IrqVector {
         handler: Default_Handler,
-    }, // DMA1_Stream6
+    }, // 12 ADC_COMP
     IrqVector {
         handler: Default_Handler,
-    }, // ADC
+    }, // 13 TIM1_BRK_UP_TRG_COM
     IrqVector {
         handler: Default_Handler,
-    }, // CAN1_TX
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN1_RX0
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN1_RX1
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN1_SCE
-    IrqVector {
-        handler: Default_Handler,
-    }, // EXTI9_5
-    IrqVector {
-        handler: Default_Handler1c,
-    }, // TIM1_BRK_TIM9
-    IrqVector {
-        handler: TIM1_UP_TIM10_IRQHandler,
-    }, // TIM1_UP_TIM10
-    IrqVector {
-        handler: Default_Handler2,
-    }, // TIM1_TRG_COM_TIM11
-    IrqVector {
-        handler: Default_Handler3,
-    }, // TIM1_CC
+    }, // 14 TIM1_CC
     IrqVector {
         handler: TIM2_IRQHandler,
-    }, // TIM2
+    }, // 15 TIM2
     IrqVector {
         handler: Default_Handler,
-    }, // TIM3
+    }, // 16 TIM3
     IrqVector {
         handler: Default_Handler,
-    }, // TIM4
+    }, // 17 TIM6_DAC
     IrqVector {
         handler: Default_Handler,
-    }, // I2C1_EV
+    }, // 18 TIM7
     IrqVector {
         handler: Default_Handler,
-    }, // I2C1_ER
+    }, // 19 TIM14
     IrqVector {
         handler: Default_Handler,
-    }, // I2C2_EV
+    }, // 20 TIM15
     IrqVector {
         handler: Default_Handler,
-    }, // I2C2_ER
+    }, // 21 TIM16
     IrqVector {
         handler: Default_Handler,
-    }, // SPI1
+    }, // 22 TIM17
     IrqVector {
         handler: Default_Handler,
-    }, // SPI2
+    }, // 23 I2C1
     IrqVector {
         handler: Default_Handler,
-    }, // USART1
+    }, // 24 I2C2
     IrqVector {
         handler: Default_Handler,
-    }, // USART2
+    }, // 25 SPI1
     IrqVector {
         handler: Default_Handler,
-    }, // USART3
+    }, // 26 SPI2
     IrqVector {
         handler: Default_Handler,
-    }, // EXTI15_10
+    }, // 27 USART1
     IrqVector {
         handler: Default_Handler,
-    }, // RTC_Alarm
+    }, // 28 USART2
     IrqVector {
         handler: Default_Handler,
-    }, // OTG_FS_WKUP
+    }, // 29 USART3_4
     IrqVector {
         handler: Default_Handler,
-    }, // TIM8_BRK_TIM12
+    }, // 30 CEC_CAN
     IrqVector {
         handler: Default_Handler,
-    }, // TIM8_UP_TIM13
-    IrqVector {
-        handler: Default_Handler,
-    }, // TIM8_TRG_COM_TIM14
-    IrqVector {
-        handler: Default_Handler,
-    }, // TIM8_CC
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA1_Stream7
-    IrqVector {
-        handler: Default_Handler,
-    }, // FSMC
-    IrqVector {
-        handler: Default_Handler,
-    }, // SDIO
-    IrqVector {
-        handler: Default_Handler,
-    }, // TIM5
-    IrqVector {
-        handler: Default_Handler,
-    }, // SPI3
-    IrqVector {
-        handler: Default_Handler,
-    }, // UART4
-    IrqVector {
-        handler: Default_Handler,
-    }, // UART5
-    IrqVector {
-        handler: Default_Handler,
-    }, // TIM6_DAC
-    IrqVector {
-        handler: Default_Handler,
-    }, // TIM7
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream0
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream1
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream2
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream3
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream4
-    IrqVector {
-        handler: Default_Handler,
-    }, // ETH
-    IrqVector {
-        handler: Default_Handler,
-    }, // ETH_WKUP
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN2_TX
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN2_RX0
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN2_RX1
-    IrqVector {
-        handler: Default_Handler,
-    }, // CAN2_SCE
-    IrqVector {
-        handler: Default_Handler,
-    }, // OTG_FS
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream5
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream6
-    IrqVector {
-        handler: Default_Handler,
-    }, // DMA2_Stream7
-    IrqVector {
-        handler: Default_Handler,
-    }, // USART6
-    IrqVector {
-        handler: Default_Handler,
-    }, // I2C3_EV
-    IrqVector {
-        handler: Default_Handler,
-    }, // I2C3_ER
-    IrqVector {
-        handler: Default_Handler,
-    }, // OTG_HS_EP1_OUT
-    IrqVector {
-        handler: Default_Handler,
-    }, // OTG_HS_EP1_IN
-    IrqVector {
-        handler: Default_Handler,
-    }, // OTG_HS_WKUP
-    IrqVector {
-        handler: Default_Handler,
-    }, // OTG_HS
-    IrqVector {
-        handler: Default_Handler,
-    }, // DCMI
-    IrqVector {
-        handler: Default_Handler,
-    }, // CRYP
-    IrqVector {
-        handler: Default_Handler,
-    }, // HASH_RNG
-    IrqVector {
-        handler: Default_Handler,
-    }, // FPU
+    }, // 31 USB
 ];

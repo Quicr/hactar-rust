@@ -1897,8 +1897,7 @@ pub mod IRQ {
 
 /// Interrupt vector table, starting at interrupt 0.
 ///
-/// Each handler is a weak symbol that goes to ISRDefault, which jumps to the
-/// Default_Handler that the firmware must provide. To handle an interrupt,
+/// Each handler is a weak symbol that goes to ISRDefault. To handle an interrupt,
 /// define a function with the same name in a different crate from this file:
 ///
 /// ```ignore
