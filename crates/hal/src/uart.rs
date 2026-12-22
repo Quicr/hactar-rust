@@ -154,6 +154,15 @@ pub fn write1_dma(_data: &[u8]) {}
 
 #[cfg(not(feature = "std"))]
 #[cfg(feature = "stm32f405")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn ISRDma2Stream7() {
+    crate::uart::dma_uart1_irq();
+}
+
+
+#[cfg(not(feature = "std"))]
+#[cfg(feature = "stm32f405")]
 pub unsafe fn write1_dma(data: &[u8]) {
     let baud_rate: u32 = 115200;
 

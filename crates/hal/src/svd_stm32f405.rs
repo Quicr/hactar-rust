@@ -1894,3 +1894,364 @@ pub mod IRQ {
     pub const TIM1_CC: u8 = 27;
     pub const TIM2: u8 = 28;
 }
+
+/// Interrupt vector table, starting at interrupt 0.
+///
+/// Each handler is a weak symbol that goes to ISRDefault, which jumps to the
+/// Default_Handler that the firmware must provide. To handle an interrupt,
+/// define a function with the same name in a different crate from this file:
+///
+/// ```ignore
+/// #[unsafe(no_mangle)]
+/// pub extern "C" fn ISRFpu() {}
+/// ```
+#[cfg(all(target_arch = "arm", target_os = "none", feature = "stm32f405"))]
+pub mod ISR {
+    core::arch::global_asm!(
+        ".pushsection .text.ISRDefault,\"ax\",%progbits",
+        ".global ISRDefault",
+        ".type ISRDefault,%function",
+        ".thumb_func",
+        "ISRDefault:",
+        "ldr r0, =Default_Handler",
+        "bx r0",
+        ".ltorg",
+        ".size ISRDefault, . - ISRDefault",
+        ".popsection",
+        ".weak ISRWwdg",
+        ".thumb_set ISRWwdg, ISRDefault",
+        ".weak ISRPvd",
+        ".thumb_set ISRPvd, ISRDefault",
+        ".weak ISRTampStamp",
+        ".thumb_set ISRTampStamp, ISRDefault",
+        ".weak ISRRtcWkup",
+        ".thumb_set ISRRtcWkup, ISRDefault",
+        ".weak ISRRcc",
+        ".thumb_set ISRRcc, ISRDefault",
+        ".weak ISRExti0",
+        ".thumb_set ISRExti0, ISRDefault",
+        ".weak ISRExti1",
+        ".thumb_set ISRExti1, ISRDefault",
+        ".weak ISRExti2",
+        ".thumb_set ISRExti2, ISRDefault",
+        ".weak ISRExti3",
+        ".thumb_set ISRExti3, ISRDefault",
+        ".weak ISRExti4",
+        ".thumb_set ISRExti4, ISRDefault",
+        ".weak ISRDma1Stream0",
+        ".thumb_set ISRDma1Stream0, ISRDefault",
+        ".weak ISRDma1Stream1",
+        ".thumb_set ISRDma1Stream1, ISRDefault",
+        ".weak ISRDma1Stream2",
+        ".thumb_set ISRDma1Stream2, ISRDefault",
+        ".weak ISRDma1Stream3",
+        ".thumb_set ISRDma1Stream3, ISRDefault",
+        ".weak ISRDma1Stream4",
+        ".thumb_set ISRDma1Stream4, ISRDefault",
+        ".weak ISRDma1Stream5",
+        ".thumb_set ISRDma1Stream5, ISRDefault",
+        ".weak ISRDma1Stream6",
+        ".thumb_set ISRDma1Stream6, ISRDefault",
+        ".weak ISRAdc",
+        ".thumb_set ISRAdc, ISRDefault",
+        ".weak ISRCan1Tx",
+        ".thumb_set ISRCan1Tx, ISRDefault",
+        ".weak ISRCan1Rx0",
+        ".thumb_set ISRCan1Rx0, ISRDefault",
+        ".weak ISRCan1Rx1",
+        ".thumb_set ISRCan1Rx1, ISRDefault",
+        ".weak ISRCan1Sce",
+        ".thumb_set ISRCan1Sce, ISRDefault",
+        ".weak ISRExti9_5",
+        ".thumb_set ISRExti9_5, ISRDefault",
+        ".weak ISRTim1BrkTim9",
+        ".thumb_set ISRTim1BrkTim9, ISRDefault",
+        ".weak ISRTim1UpTim10",
+        ".thumb_set ISRTim1UpTim10, ISRDefault",
+        ".weak ISRTim1TrgComTim11",
+        ".thumb_set ISRTim1TrgComTim11, ISRDefault",
+        ".weak ISRTim1Cc",
+        ".thumb_set ISRTim1Cc, ISRDefault",
+        ".weak ISRTim2",
+        ".thumb_set ISRTim2, ISRDefault",
+        ".weak ISRTim3",
+        ".thumb_set ISRTim3, ISRDefault",
+        ".weak ISRTim4",
+        ".thumb_set ISRTim4, ISRDefault",
+        ".weak ISRI2C1Ev",
+        ".thumb_set ISRI2C1Ev, ISRDefault",
+        ".weak ISRI2C1Er",
+        ".thumb_set ISRI2C1Er, ISRDefault",
+        ".weak ISRI2C2Ev",
+        ".thumb_set ISRI2C2Ev, ISRDefault",
+        ".weak ISRI2C2Er",
+        ".thumb_set ISRI2C2Er, ISRDefault",
+        ".weak ISRSpi1",
+        ".thumb_set ISRSpi1, ISRDefault",
+        ".weak ISRSpi2",
+        ".thumb_set ISRSpi2, ISRDefault",
+        ".weak ISRUsart1",
+        ".thumb_set ISRUsart1, ISRDefault",
+        ".weak ISRUsart2",
+        ".thumb_set ISRUsart2, ISRDefault",
+        ".weak ISRUsart3",
+        ".thumb_set ISRUsart3, ISRDefault",
+        ".weak ISRExti15_10",
+        ".thumb_set ISRExti15_10, ISRDefault",
+        ".weak ISRRtcAlarm",
+        ".thumb_set ISRRtcAlarm, ISRDefault",
+        ".weak ISROtgFsWkup",
+        ".thumb_set ISROtgFsWkup, ISRDefault",
+        ".weak ISRTim8BrkTim12",
+        ".thumb_set ISRTim8BrkTim12, ISRDefault",
+        ".weak ISRTim8UpTim13",
+        ".thumb_set ISRTim8UpTim13, ISRDefault",
+        ".weak ISRTim8TrgComTim14",
+        ".thumb_set ISRTim8TrgComTim14, ISRDefault",
+        ".weak ISRTim8Cc",
+        ".thumb_set ISRTim8Cc, ISRDefault",
+        ".weak ISRDma1Stream7",
+        ".thumb_set ISRDma1Stream7, ISRDefault",
+        ".weak ISRFsmc",
+        ".thumb_set ISRFsmc, ISRDefault",
+        ".weak ISRSdio",
+        ".thumb_set ISRSdio, ISRDefault",
+        ".weak ISRTim5",
+        ".thumb_set ISRTim5, ISRDefault",
+        ".weak ISRSpi3",
+        ".thumb_set ISRSpi3, ISRDefault",
+        ".weak ISRUart4",
+        ".thumb_set ISRUart4, ISRDefault",
+        ".weak ISRUart5",
+        ".thumb_set ISRUart5, ISRDefault",
+        ".weak ISRTim6Dac",
+        ".thumb_set ISRTim6Dac, ISRDefault",
+        ".weak ISRTim7",
+        ".thumb_set ISRTim7, ISRDefault",
+        ".weak ISRDma2Stream0",
+        ".thumb_set ISRDma2Stream0, ISRDefault",
+        ".weak ISRDma2Stream1",
+        ".thumb_set ISRDma2Stream1, ISRDefault",
+        ".weak ISRDma2Stream2",
+        ".thumb_set ISRDma2Stream2, ISRDefault",
+        ".weak ISRDma2Stream3",
+        ".thumb_set ISRDma2Stream3, ISRDefault",
+        ".weak ISRDma2Stream4",
+        ".thumb_set ISRDma2Stream4, ISRDefault",
+        ".weak ISREth",
+        ".thumb_set ISREth, ISRDefault",
+        ".weak ISREthWkup",
+        ".thumb_set ISREthWkup, ISRDefault",
+        ".weak ISRCan2Tx",
+        ".thumb_set ISRCan2Tx, ISRDefault",
+        ".weak ISRCan2Rx0",
+        ".thumb_set ISRCan2Rx0, ISRDefault",
+        ".weak ISRCan2Rx1",
+        ".thumb_set ISRCan2Rx1, ISRDefault",
+        ".weak ISRCan2Sce",
+        ".thumb_set ISRCan2Sce, ISRDefault",
+        ".weak ISROtgFs",
+        ".thumb_set ISROtgFs, ISRDefault",
+        ".weak ISRDma2Stream5",
+        ".thumb_set ISRDma2Stream5, ISRDefault",
+        ".weak ISRDma2Stream6",
+        ".thumb_set ISRDma2Stream6, ISRDefault",
+        ".weak ISRDma2Stream7",
+        ".thumb_set ISRDma2Stream7, ISRDefault",
+        ".weak ISRUsart6",
+        ".thumb_set ISRUsart6, ISRDefault",
+        ".weak ISRI2C3Ev",
+        ".thumb_set ISRI2C3Ev, ISRDefault",
+        ".weak ISRI2C3Er",
+        ".thumb_set ISRI2C3Er, ISRDefault",
+        ".weak ISROtgHsEp1Out",
+        ".thumb_set ISROtgHsEp1Out, ISRDefault",
+        ".weak ISROtgHsEp1In",
+        ".thumb_set ISROtgHsEp1In, ISRDefault",
+        ".weak ISROtgHsWkup",
+        ".thumb_set ISROtgHsWkup, ISRDefault",
+        ".weak ISROtgHs",
+        ".thumb_set ISROtgHs, ISRDefault",
+        ".weak ISRDcmi",
+        ".thumb_set ISRDcmi, ISRDefault",
+        ".weak ISRCryp",
+        ".thumb_set ISRCryp, ISRDefault",
+        ".weak ISRHashRng",
+        ".thumb_set ISRHashRng, ISRDefault",
+        ".weak ISRFpu",
+        ".thumb_set ISRFpu, ISRDefault",
+    );
+
+    unsafe extern "C" {
+        fn ISRDefault();
+        fn ISRWwdg();
+        fn ISRPvd();
+        fn ISRTampStamp();
+        fn ISRRtcWkup();
+        fn ISRRcc();
+        fn ISRExti0();
+        fn ISRExti1();
+        fn ISRExti2();
+        fn ISRExti3();
+        fn ISRExti4();
+        fn ISRDma1Stream0();
+        fn ISRDma1Stream1();
+        fn ISRDma1Stream2();
+        fn ISRDma1Stream3();
+        fn ISRDma1Stream4();
+        fn ISRDma1Stream5();
+        fn ISRDma1Stream6();
+        fn ISRAdc();
+        fn ISRCan1Tx();
+        fn ISRCan1Rx0();
+        fn ISRCan1Rx1();
+        fn ISRCan1Sce();
+        fn ISRExti9_5();
+        fn ISRTim1BrkTim9();
+        fn ISRTim1UpTim10();
+        fn ISRTim1TrgComTim11();
+        fn ISRTim1Cc();
+        fn ISRTim2();
+        fn ISRTim3();
+        fn ISRTim4();
+        fn ISRI2C1Ev();
+        fn ISRI2C1Er();
+        fn ISRI2C2Ev();
+        fn ISRI2C2Er();
+        fn ISRSpi1();
+        fn ISRSpi2();
+        fn ISRUsart1();
+        fn ISRUsart2();
+        fn ISRUsart3();
+        fn ISRExti15_10();
+        fn ISRRtcAlarm();
+        fn ISROtgFsWkup();
+        fn ISRTim8BrkTim12();
+        fn ISRTim8UpTim13();
+        fn ISRTim8TrgComTim14();
+        fn ISRTim8Cc();
+        fn ISRDma1Stream7();
+        fn ISRFsmc();
+        fn ISRSdio();
+        fn ISRTim5();
+        fn ISRSpi3();
+        fn ISRUart4();
+        fn ISRUart5();
+        fn ISRTim6Dac();
+        fn ISRTim7();
+        fn ISRDma2Stream0();
+        fn ISRDma2Stream1();
+        fn ISRDma2Stream2();
+        fn ISRDma2Stream3();
+        fn ISRDma2Stream4();
+        fn ISREth();
+        fn ISREthWkup();
+        fn ISRCan2Tx();
+        fn ISRCan2Rx0();
+        fn ISRCan2Rx1();
+        fn ISRCan2Sce();
+        fn ISROtgFs();
+        fn ISRDma2Stream5();
+        fn ISRDma2Stream6();
+        fn ISRDma2Stream7();
+        fn ISRUsart6();
+        fn ISRI2C3Ev();
+        fn ISRI2C3Er();
+        fn ISROtgHsEp1Out();
+        fn ISROtgHsEp1In();
+        fn ISROtgHsWkup();
+        fn ISROtgHs();
+        fn ISRDcmi();
+        fn ISRCryp();
+        fn ISRHashRng();
+        fn ISRFpu();
+    }
+
+    #[unsafe(link_section = ".vector_table.interrupts")]
+    #[unsafe(no_mangle)]
+    #[used]
+    pub static __INTERRUPTS: [unsafe extern "C" fn(); 82] = [
+        ISRWwdg,            // 0
+        ISRPvd,             // 1
+        ISRTampStamp,       // 2
+        ISRRtcWkup,         // 3
+        ISRDefault,         // 4 is not in the SVD file
+        ISRRcc,             // 5
+        ISRExti0,           // 6
+        ISRExti1,           // 7
+        ISRExti2,           // 8
+        ISRExti3,           // 9
+        ISRExti4,           // 10
+        ISRDma1Stream0,     // 11
+        ISRDma1Stream1,     // 12
+        ISRDma1Stream2,     // 13
+        ISRDma1Stream3,     // 14
+        ISRDma1Stream4,     // 15
+        ISRDma1Stream5,     // 16
+        ISRDma1Stream6,     // 17
+        ISRAdc,             // 18
+        ISRCan1Tx,          // 19
+        ISRCan1Rx0,         // 20
+        ISRCan1Rx1,         // 21
+        ISRCan1Sce,         // 22
+        ISRExti9_5,         // 23
+        ISRTim1BrkTim9,     // 24
+        ISRTim1UpTim10,     // 25
+        ISRTim1TrgComTim11, // 26
+        ISRTim1Cc,          // 27
+        ISRTim2,            // 28
+        ISRTim3,            // 29
+        ISRTim4,            // 30
+        ISRI2C1Ev,          // 31
+        ISRI2C1Er,          // 32
+        ISRI2C2Ev,          // 33
+        ISRI2C2Er,          // 34
+        ISRSpi1,            // 35
+        ISRSpi2,            // 36
+        ISRUsart1,          // 37
+        ISRUsart2,          // 38
+        ISRUsart3,          // 39
+        ISRExti15_10,       // 40
+        ISRRtcAlarm,        // 41
+        ISROtgFsWkup,       // 42
+        ISRTim8BrkTim12,    // 43
+        ISRTim8UpTim13,     // 44
+        ISRTim8TrgComTim14, // 45
+        ISRTim8Cc,          // 46
+        ISRDma1Stream7,     // 47
+        ISRFsmc,            // 48
+        ISRSdio,            // 49
+        ISRTim5,            // 50
+        ISRSpi3,            // 51
+        ISRUart4,           // 52
+        ISRUart5,           // 53
+        ISRTim6Dac,         // 54
+        ISRTim7,            // 55
+        ISRDma2Stream0,     // 56
+        ISRDma2Stream1,     // 57
+        ISRDma2Stream2,     // 58
+        ISRDma2Stream3,     // 59
+        ISRDma2Stream4,     // 60
+        ISREth,             // 61
+        ISREthWkup,         // 62
+        ISRCan2Tx,          // 63
+        ISRCan2Rx0,         // 64
+        ISRCan2Rx1,         // 65
+        ISRCan2Sce,         // 66
+        ISROtgFs,           // 67
+        ISRDma2Stream5,     // 68
+        ISRDma2Stream6,     // 69
+        ISRDma2Stream7,     // 70
+        ISRUsart6,          // 71
+        ISRI2C3Ev,          // 72
+        ISRI2C3Er,          // 73
+        ISROtgHsEp1Out,     // 74
+        ISROtgHsEp1In,      // 75
+        ISROtgHsWkup,       // 76
+        ISROtgHs,           // 77
+        ISRDcmi,            // 78
+        ISRCryp,            // 79
+        ISRHashRng,         // 80
+        ISRFpu,             // 81
+    ];
+}
