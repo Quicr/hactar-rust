@@ -63,6 +63,10 @@ pub fn init(hse_clk_freq: u32) {
     // Wait for PLL to be ready
     while cpu::read!(RCC.cr[PLLRDY;1]) == 0 {}
 
+    // Flash needs one wait state above 24 MHz (RM0091 FLASH_ACR), and it must
+    // be set before switching to the faster clock.
+    cpu::write!(FLASH.acr[LATENCY;3], 0b001);
+
     // Select PLL as system clock source
     cpu::write!(RCC.cfgr[SW;2], 0b10); // PLL as system clock source
 
