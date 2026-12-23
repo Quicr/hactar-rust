@@ -26,7 +26,7 @@ use crate::semihost;
 use core::ptr;
 
 #[cfg(not(feature = "std"))]
-use hal::cpu::{self, FPU_CPACR, SCB_VTOR};
+use hal::cpu::{self, FPU_CPACR, SCB};
 
 #[cfg(not(feature = "std"))]
 use super::stack::STACK_PAINT_BYTE;
@@ -71,7 +71,7 @@ unsafe extern "C" {
 #[allow(static_mut_refs)]
 pub extern "C" fn Reset_Handler() -> ! {
     // set vector table to one at start of flash from mem405.x
-    hal::write!(SCB_VTOR.vtor, 0x0800_0000);
+    hal::write!(SCB.vtor, 0x0800_0000);
 
     // Enable floating point - see PM0214
     // CP is the 4 bit field giving full access to coprocessors 10 and 11

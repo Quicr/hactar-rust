@@ -5,6 +5,114 @@
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
 
+pub mod SCB {
+    pub mod cpuid {
+        pub const Revision: u8 = 0;
+        pub const PartNo: u8 = 4;
+        pub const Constant: u8 = 16;
+        pub const Variant: u8 = 20;
+        pub const Implementer: u8 = 24;
+    }
+    pub mod icsr {
+        pub const VECTACTIVE: u8 = 0;
+        pub const RETTOBASE: u8 = 11;
+        pub const VECTPENDING: u8 = 12;
+        pub const ISRPENDING: u8 = 22;
+        pub const PENDSTCLR: u8 = 25;
+        pub const PENDSTSET: u8 = 26;
+        pub const PENDSVCLR: u8 = 27;
+        pub const PENDSVSET: u8 = 28;
+        pub const NMIPENDSET: u8 = 31;
+    }
+    pub mod vtor {
+        pub const TBLOFF: u8 = 9;
+    }
+    pub mod aircr {
+        pub const VECTRESET: u8 = 0;
+        pub const VECTCLRACTIVE: u8 = 1;
+        pub const SYSRESETREQ: u8 = 2;
+        pub const PRIGROUP: u8 = 8;
+        pub const ENDIANESS: u8 = 15;
+        pub const VECTKEY: u8 = 16;
+    }
+    pub mod scr {
+        pub const SLEEPONEXIT: u8 = 1;
+        pub const SLEEPDEEP: u8 = 2;
+        pub const SEVONPEND: u8 = 4;
+    }
+    pub mod ccr {
+        pub const NONBASETHRDENA: u8 = 0;
+        pub const USERSETMPEND: u8 = 1;
+        pub const UNALIGN_TRP: u8 = 3;
+        pub const DIV_0_TRP: u8 = 4;
+        pub const BFHFNMIGN: u8 = 8;
+        pub const STKALIGN: u8 = 9;
+    }
+    pub mod shpr1 {
+        pub const PRI_4: u8 = 0;
+        pub const PRI_5: u8 = 8;
+        pub const PRI_6: u8 = 16;
+    }
+    pub mod shpr2 {
+        pub const PRI_11: u8 = 24;
+    }
+    pub mod shpr3 {
+        pub const PRI_14: u8 = 16;
+        pub const PRI_15: u8 = 24;
+    }
+    pub mod shcsr {
+        pub const MEMFAULTACT: u8 = 0;
+        pub const BUSFAULTACT: u8 = 1;
+        pub const USGFAULTACT: u8 = 3;
+        pub const SVCALLACT: u8 = 7;
+        pub const MONITORACT: u8 = 8;
+        pub const PENDSVACT: u8 = 10;
+        pub const SYSTICKACT: u8 = 11;
+        pub const USGFAULTPENDED: u8 = 12;
+        pub const MEMFAULTPENDED: u8 = 13;
+        pub const BUSFAULTPENDED: u8 = 14;
+        pub const SVCALLPENDED: u8 = 15;
+        pub const MEMFAULTENA: u8 = 16;
+        pub const BUSFAULTENA: u8 = 17;
+        pub const USGFAULTENA: u8 = 18;
+    }
+    pub mod cfsr {
+        pub const IACCVIOL: u8 = 0;
+        pub const DACCVIOL: u8 = 1;
+        pub const MUNSTKERR: u8 = 3;
+        pub const MSTKERR: u8 = 4;
+        pub const MLSPERR: u8 = 5;
+        pub const MMARVALID: u8 = 7;
+        pub const IBUSERR: u8 = 8;
+        pub const PRECISERR: u8 = 9;
+        pub const IMPRECISERR: u8 = 10;
+        pub const UNSTKERR: u8 = 11;
+        pub const STKERR: u8 = 12;
+        pub const LSPERR: u8 = 13;
+        pub const BFARVALID: u8 = 15;
+        pub const UNDEFINSTR: u8 = 16;
+        pub const INVSTATE: u8 = 17;
+        pub const INVPC: u8 = 18;
+        pub const NOCP: u8 = 19;
+        pub const UNALIGNED: u8 = 24;
+        pub const DIVBYZERO: u8 = 25;
+    }
+    pub mod hfsr {
+        pub const VECTTBL: u8 = 1;
+        pub const FORCED: u8 = 30;
+        pub const DEBUG_VT: u8 = 31;
+    }
+    pub mod mmfar {
+        pub const MMFAR: u8 = 0;
+    }
+    pub mod bfar {
+        pub const BFAR: u8 = 0;
+    }
+    pub mod afsr {
+        pub const IMPDEF: u8 = 0;
+    }
+}
+
 pub mod FPU_CPACR {
     pub mod cpacr {
         pub const CP: u8 = 20;
@@ -1738,8 +1846,23 @@ pub mod NVIC_STIR {
 }
 
 #[repr(C)]
-pub struct ScbVtorReg {
+pub struct ScbReg {
+    pub cpuid: u32,
+    pub icsr: u32,
     pub vtor: u32,
+    pub aircr: u32,
+    pub scr: u32,
+    pub ccr: u32,
+    pub shpr1: u32,
+    pub shpr2: u32,
+    pub shpr3: u32,
+    pub shcsr: u32,
+    pub cfsr: u32,
+    pub hfsr: u32,
+    reserved1: u32,
+    pub mmfar: u32,
+    pub bfar: u32,
+    pub afsr: u32,
 }
 
 #[repr(C)]
@@ -2187,11 +2310,11 @@ pub struct NvicReg {
 pub struct NvicStirReg {
     pub stir: u32,
 }
+
+pub const SCB: *mut ScbReg = 0xE000ED00 as *mut ScbReg;
 // Skipped peripheral: FPU
 
 pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
-
-pub const SCB_VTOR: *mut ScbVtorReg = 0xE000ED08 as *mut ScbVtorReg;
 // Skipped peripheral: RNG
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
