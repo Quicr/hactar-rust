@@ -19,6 +19,8 @@ pub enum Msg {
     /// The boolean value indicates whether the button is pressed (`true`) or released (`false`).
     PttButton(bool),
     AiButton(bool),
+    VolUpButton(bool),
+    VolDownButton(bool),
     Keyboard {
         key: char,
     },

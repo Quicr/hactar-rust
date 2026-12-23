@@ -34,6 +34,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 let _ = pressed;
                 debug!("AI button {} dispatched", pressed as u8);
             }
+            msg::Msg::VolUpButton(pressed) => {
+                let _ = pressed;
+                debug!("Volume up button {} dispatched", pressed as u8);
+            }
+            msg::Msg::VolDownButton(pressed) => {
+                let _ = pressed;
+                debug!("Volume down button {} dispatched", pressed as u8);
+            }
             msg::Msg::Keyboard { key } => {
                 debug!("Keyboard key press: {} dispatched", key as u8);
 

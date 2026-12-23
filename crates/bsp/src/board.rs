@@ -186,6 +186,14 @@ pub mod info {
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 13);
     pub const AI_BUTTON_PULL_UP: bool = false;
 
+    pub const HAS_VOL_UP_BUTTON: bool = false;
+    pub const VOL_UP_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOB, 10);
+    pub const VOL_UP_PULL_UP: bool = false;
+
+    pub const HAS_VOL_DOWN_BUTTON: bool = false;
+    pub const VOL_DOWN_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOD, 2);
+    pub const VOL_DOWN_PULL_UP: bool = false;
+
     pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
@@ -278,6 +286,14 @@ pub mod info {
     pub const HAS_AI_BUTTON: bool = false;
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 1);
     pub const AI_BUTTON_PULL_UP: bool = false;
+
+    pub const HAS_VOL_UP_BUTTON: bool = false;
+    pub const VOL_UP_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOB, 10);
+    pub const VOL_UP_PULL_UP: bool = false;
+
+    pub const HAS_VOL_DOWN_BUTTON: bool = false;
+    pub const VOL_DOWN_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOD, 2);
+    pub const VOL_DOWN_PULL_UP: bool = false;
 
     pub const HAS_CONSOLE: bool = true;
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);

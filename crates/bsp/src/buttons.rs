@@ -6,6 +6,8 @@
 //!
 //! - `read_ptt`: Reads the state of the PTT (Push-To-Talk) button.
 //! - `read_ai`: Reads the state of the AI button.
+//! - `read_vol_up`: Reads the state of the volume up button.
+//! - `read_vol_down`: Reads the state of the volume down button.
 //!
 
 extern crate hal;
@@ -15,6 +17,8 @@ use crate::board;
 pub struct Buttons {
     prev_ptt: bool,
     prev_ai: bool,
+    prev_vol_up: bool,
+    prev_vol_down: bool,
 }
 
 impl Buttons {
@@ -23,6 +27,8 @@ impl Buttons {
         Buttons {
             prev_ptt: false,
             prev_ai: false,
+            prev_vol_up: false,
+            prev_vol_down: false,
         }
     }
 
@@ -45,6 +51,22 @@ impl Buttons {
                 board::info::AI_BUTTON.pullup();
             } else {
                 board::info::AI_BUTTON.pulldown();
+            }
+        }
+
+        if board::info::HAS_VOL_UP_BUTTON {
+            board::info::VOL_UP_BUTTON.input_pulldown();
+
+            if board::info::VOL_UP_PULL_UP {
+                board::info::VOL_UP_BUTTON.pullup();
+            }
+        }
+
+        if board::info::HAS_VOL_DOWN_BUTTON {
+            board::info::VOL_DOWN_BUTTON.input_pulldown();
+
+            if board::info::VOL_DOWN_PULL_UP {
+                board::info::VOL_DOWN_BUTTON.pullup();
             }
         }
     }
@@ -127,6 +149,34 @@ impl Buttons {
             let state = board::info::AI_BUTTON.read() == board::info::AI_BUTTON_PULL_UP;
             let changed = state != self.prev_ai;
             self.prev_ai = state;
+            return (state, changed);
+        }
+        (false, false)
+    }
+
+    /// Reads the state of the volume up button (active high).
+    ///
+    /// Returns `(pressed, changed)`, where `changed` is true if the state
+    /// differs from the last read.
+    pub fn read_vol_up(&mut self) -> (bool, bool) {
+        if board::info::HAS_VOL_UP_BUTTON {
+            let state = board::info::VOL_UP_BUTTON.read();
+            let changed = state != self.prev_vol_up;
+            self.prev_vol_up = state;
+            return (state, changed);
+        }
+        (false, false)
+    }
+
+    /// Reads the state of the volume down button (active high).
+    ///
+    /// Returns `(pressed, changed)`, where `changed` is true if the state
+    /// differs from the last read.
+    pub fn read_vol_down(&mut self) -> (bool, bool) {
+        if board::info::HAS_VOL_DOWN_BUTTON {
+            let state = board::info::VOL_DOWN_BUTTON.read();
+            let changed = state != self.prev_vol_down;
+            self.prev_vol_down = state;
             return (state, changed);
         }
         (false, false)
