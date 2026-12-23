@@ -49,7 +49,7 @@ SECTIONS
       _ebss = .;
    } > RAM
 
-   .heap_start :
+   .heap_start (NOLOAD):
    {
     _heap_start = .;
     . = ALIGN(4);
