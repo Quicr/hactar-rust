@@ -70,7 +70,7 @@ pub fn init(hse_clk_freq: u32) {
     while cpu::read!(RCC.cfgr[SWS;2]) != 0b10 {}
 }
 
-// Configures MCO to output half the PLLCLK frequency.
+// Configures MCO to output a quarter of the 48 MHz PLLCLK frequency: 12 MHz.
 #[cfg(feature = "stm32f072")]
 #[inline(never)]
 pub fn configure_mco(pin: super::gpio::Pin, mco_freq: u32) {
@@ -80,7 +80,7 @@ pub fn configure_mco(pin: super::gpio::Pin, mco_freq: u32) {
 
     let pn = pin.1;
 
-    assert!(mco_freq == 24_000_000);
+    assert!(mco_freq == 12_000_000);
 
     // Enable GPIOA clock
     cpu::write!(RCC.ahbenr[IOPAEN;1], 1);
@@ -89,15 +89,13 @@ pub fn configure_mco(pin: super::gpio::Pin, mco_freq: u32) {
     cpu::write!(GPIOA.moder[pn*2;2], 0b10); // Set mode to alternate function
     cpu::write!(GPIOA.afrh[(pn-8)*4;4], 0); // Set AF0 for MCO
 
-    // Configure MCO to output PLLCLK/2
+    // Set the dividers before selecting the MCO source: RM0091 says to change
+    // the prescaler only while the MCO output is disabled, to avoid glitches.
+    cpu::write!(RCC.cfgr[PLLNODIV;1], 1); // PLL is NOT divided by 2
+    cpu::write!(RCC.cfgr[MCOPRE;3], 0b010); // Set MCO prescaler to divide by 4
+
+    // Output PLLCLK / 4 = 48 MHz / 4 = 12 MHz
     cpu::write!(RCC.cfgr[MCO;4], 0b0111); // Set MCO source to PLLCLK
-                                          //cpu::write!(RCC.cfgr[MCO;4], 0b0100); // Set MCO source to SYSCLK
-
-    cpu::write!(RCC.cfgr[PLLNODIV;1], 1); // PLL is NOT devided by 2
-
-    //cpu::write!(RCC.cfgr[MCOPRE;3], 0b000); // MCO No prescaler
-    cpu::write!(RCC.cfgr[MCOPRE;3], 0b001); // Set MCO prescaler to divide by 2
-                                            //cpu::write!(RCC.cfgr[MCOPRE;3], 0b011); // MCO prescaler set to divide by 8
 }
 
 #[cfg(feature = "stm32f072")]
