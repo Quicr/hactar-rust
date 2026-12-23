@@ -173,12 +173,6 @@ pub extern "C" fn Exception_Handler_SysTick() {
 
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
-pub extern "C" fn ISRTim1UpTim10() {
-    //hal::timer::handle_tim1_irq();
-}
-
-#[cfg(not(feature = "std"))]
-#[unsafe(no_mangle)]
 pub extern "C" fn ISRTim2() {
     hal::timer::handle_tim2_irq();
 }
