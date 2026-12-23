@@ -70,11 +70,11 @@ pub mod info {
 
     pub const HAS_PTT_BUTTON: bool = true;
     pub const PTT_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 0);
-    pub const PTT_BUTTON_PULL_UP: bool = true;
+    pub const PTT_BUTTON_PULL_UP: bool = false;
 
     pub const HAS_AI_BUTTON: bool = true;
     pub const AI_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOC, 1);
-    pub const AI_BUTTON_PULL_UP: bool = true;
+    pub const AI_BUTTON_PULL_UP: bool = false;
 
     pub const HAS_VOL_UP_BUTTON: bool = true;
     pub const VOL_UP_BUTTON: gpio::Pin = gpio::Pin(cpu::GPIOB, 10);
