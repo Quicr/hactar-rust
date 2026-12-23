@@ -1506,6 +1506,12 @@ pub mod TIM_GEN {
     }
 }
 
+pub mod FPU_CPACR {
+    pub mod cpacr {
+        pub const CP: u8 = 20;
+    }
+}
+
 pub mod FLASH {
     pub mod acr {
         pub const LATENCY: u8 = 0;
@@ -1941,6 +1947,11 @@ pub struct TimGenReg {
 }
 
 #[repr(C)]
+pub struct FpuCpacrReg {
+    pub cpacr: u32,
+}
+
+#[repr(C)]
 pub struct FlashReg {
     pub acr: u32,
     pub keyr: u32,
@@ -2260,6 +2271,8 @@ pub const TIM4: *mut TimGenReg = 0x40000800 as *mut TimGenReg;
 // Skipped peripheral: CAN2
 
 pub const FLASH: *mut FlashReg = 0x40023C00 as *mut FlashReg;
+
+pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
 // Skipped peripheral: EXTI
 // Skipped peripheral: OTG_HS_GLOBAL
 // Skipped peripheral: OTG_HS_HOST

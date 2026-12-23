@@ -26,6 +26,9 @@ use crate::semihost;
 use core::ptr;
 
 #[cfg(not(feature = "std"))]
+use hal::cpu::{self, FPU_CPACR};
+
+#[cfg(not(feature = "std"))]
 use super::stack::STACK_PAINT_BYTE;
 
 #[cfg(not(feature = "std"))]
@@ -67,6 +70,12 @@ unsafe extern "C" {
 #[inline(never)]
 #[allow(static_mut_refs)]
 pub extern "C" fn Reset_Handler() -> ! {
+    // Enable floating point - see PM0214
+    // CP is the 4 bit field giving full access to coprocessors 10 and 11
+    hal::write!(FPU_CPACR.cpacr[CP;4], 0b1111);
+    unsafe {
+        core::arch::asm!("dsb", "isb");
+    }
     unsafe {
         // initialize the BSS section with zeros
         let count = &_ebss as *const u8 as usize - &_sbss as *const u8 as usize;
