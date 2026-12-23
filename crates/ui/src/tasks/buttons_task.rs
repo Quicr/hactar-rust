@@ -38,6 +38,16 @@ impl Task for ButtonTask {
         if changed {
             sender.send(Msg::AiButton(state));
         }
+
+        let (state, changed) = bsp.buttons.read_vol_up();
+        if changed {
+            sender.send(Msg::VolUpButton(state));
+        }
+
+        let (state, changed) = bsp.buttons.read_vol_down();
+        if changed {
+            sender.send(Msg::VolDownButton(state));
+        }
     }
 
     /// Returns the information about the button task.

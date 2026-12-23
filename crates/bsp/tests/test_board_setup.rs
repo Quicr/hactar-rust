@@ -20,6 +20,8 @@ mod tests {
         assert_eq!(_changed, false);
 
         let (_state, _changed) = bsp.buttons.read_ai();
+        let (_state, _changed) = bsp.buttons.read_vol_up();
+        let (_state, _changed) = bsp.buttons.read_vol_down();
         let (_state, _changed) = bsp.buttons.read_ai();
         assert_eq!(_state, false);
         assert_eq!(_changed, false);
