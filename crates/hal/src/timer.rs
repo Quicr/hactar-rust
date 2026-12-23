@@ -78,12 +78,8 @@ pub fn init2() {
     // enable counter
     cpu::write!( TIM2.cr1[CEN;1], 1);
 
-    // enable interrupt in NVIC
-    const TIM2_IRQ_NUM: usize = 28;
-    const IRQ_INDEX: usize = TIM2_IRQ_NUM / 32;
-    const IRQ_BIT: usize = TIM2_IRQ_NUM % 32;
-
-    cpu::write!(NVIC.iser[IRQ_INDEX], 1 << IRQ_BIT);
+    // enable interrupt in NVIC: ISER0 covers interrupts 0 to 31
+    cpu::write!(NVIC.iser0, 1 << IRQ::TIM2);
 }
 
 #[cfg(feature = "stm32f405")]

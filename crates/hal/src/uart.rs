@@ -199,8 +199,8 @@ mod usart1_dma {
         cpu::write!(RCC.ahb1enr[DMA2EN;1], 1);
         let _ = cpu::read!(RCC.ahb1enr);
 
-        let irq = IRQ::DMA2_Stream7 as usize;
-        cpu::write!(NVIC.iser[irq / 32], 1 << (irq % 32));
+        // ISER2 covers interrupts 64 to 95
+        cpu::write!(NVIC.iser2, 1 << (IRQ::DMA2_Stream7 - 64));
 
         cpu::write!(USART1.cr3[DMAT;1], 1);
 
