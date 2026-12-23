@@ -1738,6 +1738,11 @@ pub mod NVIC_STIR {
 }
 
 #[repr(C)]
+pub struct ScbVtorReg {
+    pub vtor: u32,
+}
+
+#[repr(C)]
 pub struct FpuCpacrReg {
     pub cpacr: u32,
 }
@@ -2185,6 +2190,8 @@ pub struct NvicStirReg {
 // Skipped peripheral: FPU
 
 pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
+
+pub const SCB_VTOR: *mut ScbVtorReg = 0xE000ED08 as *mut ScbVtorReg;
 // Skipped peripheral: RNG
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
