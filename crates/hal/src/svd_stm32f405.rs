@@ -1553,6 +1553,184 @@ pub mod FLASH {
     }
 }
 
+pub mod NVIC {
+    pub mod iser0 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod iser1 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod iser2 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod icer0 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod icer1 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod icer2 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod ispr0 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod ispr1 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod ispr2 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod icpr0 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod icpr1 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod icpr2 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod iabr0 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod iabr1 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod iabr2 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod ipr0 {
+        pub const PRI_0: u8 = 4;
+        pub const PRI_1: u8 = 12;
+        pub const PRI_2: u8 = 20;
+        pub const PRI_3: u8 = 28;
+    }
+    pub mod ipr1 {
+        pub const PRI_4: u8 = 4;
+        pub const PRI_5: u8 = 12;
+        pub const PRI_6: u8 = 20;
+        pub const PRI_7: u8 = 28;
+    }
+    pub mod ipr2 {
+        pub const PRI_8: u8 = 4;
+        pub const PRI_9: u8 = 12;
+        pub const PRI_10: u8 = 20;
+        pub const PRI_11: u8 = 28;
+    }
+    pub mod ipr3 {
+        pub const PRI_12: u8 = 4;
+        pub const PRI_13: u8 = 12;
+        pub const PRI_14: u8 = 20;
+        pub const PRI_15: u8 = 28;
+    }
+    pub mod ipr4 {
+        pub const PRI_16: u8 = 4;
+        pub const PRI_17: u8 = 12;
+        pub const PRI_18: u8 = 20;
+        pub const PRI_19: u8 = 28;
+    }
+    pub mod ipr5 {
+        pub const PRI_20: u8 = 4;
+        pub const PRI_21: u8 = 12;
+        pub const PRI_22: u8 = 20;
+        pub const PRI_23: u8 = 28;
+    }
+    pub mod ipr6 {
+        pub const PRI_24: u8 = 4;
+        pub const PRI_25: u8 = 12;
+        pub const PRI_26: u8 = 20;
+        pub const PRI_27: u8 = 28;
+    }
+    pub mod ipr7 {
+        pub const PRI_28: u8 = 4;
+        pub const PRI_29: u8 = 12;
+        pub const PRI_30: u8 = 20;
+        pub const PRI_31: u8 = 28;
+    }
+    pub mod ipr8 {
+        pub const PRI_32: u8 = 4;
+        pub const PRI_33: u8 = 12;
+        pub const PRI_34: u8 = 20;
+        pub const PRI_35: u8 = 28;
+    }
+    pub mod ipr9 {
+        pub const PRI_36: u8 = 4;
+        pub const PRI_37: u8 = 12;
+        pub const PRI_38: u8 = 20;
+        pub const PRI_39: u8 = 28;
+    }
+    pub mod ipr10 {
+        pub const PRI_40: u8 = 4;
+        pub const PRI_41: u8 = 12;
+        pub const PRI_42: u8 = 20;
+        pub const PRI_43: u8 = 28;
+    }
+    pub mod ipr11 {
+        pub const PRI_44: u8 = 4;
+        pub const PRI_45: u8 = 12;
+        pub const PRI_46: u8 = 20;
+        pub const PRI_47: u8 = 28;
+    }
+    pub mod ipr12 {
+        pub const PRI_48: u8 = 4;
+        pub const PRI_49: u8 = 12;
+        pub const PRI_50: u8 = 20;
+        pub const PRI_51: u8 = 28;
+    }
+    pub mod ipr13 {
+        pub const PRI_52: u8 = 4;
+        pub const PRI_53: u8 = 12;
+        pub const PRI_54: u8 = 20;
+        pub const PRI_55: u8 = 28;
+    }
+    pub mod ipr14 {
+        pub const PRI_56: u8 = 4;
+        pub const PRI_57: u8 = 12;
+        pub const PRI_58: u8 = 20;
+        pub const PRI_59: u8 = 28;
+    }
+    pub mod ipr15 {
+        pub const PRI_60: u8 = 4;
+        pub const PRI_61: u8 = 12;
+        pub const PRI_62: u8 = 20;
+        pub const PRI_63: u8 = 28;
+    }
+    pub mod ipr16 {
+        pub const PRI_64: u8 = 4;
+        pub const PRI_65: u8 = 12;
+        pub const PRI_66: u8 = 20;
+        pub const PRI_67: u8 = 28;
+    }
+    pub mod ipr17 {
+        pub const PRI_68: u8 = 4;
+        pub const PRI_69: u8 = 12;
+        pub const PRI_70: u8 = 20;
+        pub const PRI_71: u8 = 28;
+    }
+    pub mod ipr18 {
+        pub const PRI_72: u8 = 4;
+        pub const PRI_73: u8 = 12;
+        pub const PRI_74: u8 = 20;
+        pub const PRI_75: u8 = 28;
+    }
+    pub mod ipr19 {
+        pub const PRI_76: u8 = 4;
+        pub const PRI_77: u8 = 12;
+        pub const PRI_78: u8 = 20;
+        pub const PRI_79: u8 = 28;
+    }
+    pub mod ipr20 {
+        pub const PRI_80: u8 = 4;
+        pub const PRI_81: u8 = 12;
+    }
+}
+
+pub mod NVIC_STIR {
+    pub mod stir {
+        pub const INTID: u8 = 0;
+    }
+}
+
 #[repr(C)]
 pub struct DbgReg {
     pub dbgmcu_idcode: u32,
@@ -1771,6 +1949,228 @@ pub struct FlashReg {
     pub cr: u32,
     pub optcr: u32,
 }
+
+#[repr(C)]
+pub struct NvicReg {
+    pub iser0: u32,
+    pub iser1: u32,
+    pub iser2: u32,
+    reserved1: u32,
+    reserved2: u32,
+    reserved3: u32,
+    reserved4: u32,
+    reserved5: u32,
+    reserved6: u32,
+    reserved7: u32,
+    reserved8: u32,
+    reserved9: u32,
+    reserved10: u32,
+    reserved11: u32,
+    reserved12: u32,
+    reserved13: u32,
+    reserved14: u32,
+    reserved15: u32,
+    reserved16: u32,
+    reserved17: u32,
+    reserved18: u32,
+    reserved19: u32,
+    reserved20: u32,
+    reserved21: u32,
+    reserved22: u32,
+    reserved23: u32,
+    reserved24: u32,
+    reserved25: u32,
+    reserved26: u32,
+    reserved27: u32,
+    reserved28: u32,
+    reserved29: u32,
+    pub icer0: u32,
+    pub icer1: u32,
+    pub icer2: u32,
+    reserved30: u32,
+    reserved31: u32,
+    reserved32: u32,
+    reserved33: u32,
+    reserved34: u32,
+    reserved35: u32,
+    reserved36: u32,
+    reserved37: u32,
+    reserved38: u32,
+    reserved39: u32,
+    reserved40: u32,
+    reserved41: u32,
+    reserved42: u32,
+    reserved43: u32,
+    reserved44: u32,
+    reserved45: u32,
+    reserved46: u32,
+    reserved47: u32,
+    reserved48: u32,
+    reserved49: u32,
+    reserved50: u32,
+    reserved51: u32,
+    reserved52: u32,
+    reserved53: u32,
+    reserved54: u32,
+    reserved55: u32,
+    reserved56: u32,
+    reserved57: u32,
+    reserved58: u32,
+    pub ispr0: u32,
+    pub ispr1: u32,
+    pub ispr2: u32,
+    reserved59: u32,
+    reserved60: u32,
+    reserved61: u32,
+    reserved62: u32,
+    reserved63: u32,
+    reserved64: u32,
+    reserved65: u32,
+    reserved66: u32,
+    reserved67: u32,
+    reserved68: u32,
+    reserved69: u32,
+    reserved70: u32,
+    reserved71: u32,
+    reserved72: u32,
+    reserved73: u32,
+    reserved74: u32,
+    reserved75: u32,
+    reserved76: u32,
+    reserved77: u32,
+    reserved78: u32,
+    reserved79: u32,
+    reserved80: u32,
+    reserved81: u32,
+    reserved82: u32,
+    reserved83: u32,
+    reserved84: u32,
+    reserved85: u32,
+    reserved86: u32,
+    reserved87: u32,
+    pub icpr0: u32,
+    pub icpr1: u32,
+    pub icpr2: u32,
+    reserved88: u32,
+    reserved89: u32,
+    reserved90: u32,
+    reserved91: u32,
+    reserved92: u32,
+    reserved93: u32,
+    reserved94: u32,
+    reserved95: u32,
+    reserved96: u32,
+    reserved97: u32,
+    reserved98: u32,
+    reserved99: u32,
+    reserved100: u32,
+    reserved101: u32,
+    reserved102: u32,
+    reserved103: u32,
+    reserved104: u32,
+    reserved105: u32,
+    reserved106: u32,
+    reserved107: u32,
+    reserved108: u32,
+    reserved109: u32,
+    reserved110: u32,
+    reserved111: u32,
+    reserved112: u32,
+    reserved113: u32,
+    reserved114: u32,
+    reserved115: u32,
+    reserved116: u32,
+    pub iabr0: u32,
+    pub iabr1: u32,
+    pub iabr2: u32,
+    reserved117: u32,
+    reserved118: u32,
+    reserved119: u32,
+    reserved120: u32,
+    reserved121: u32,
+    reserved122: u32,
+    reserved123: u32,
+    reserved124: u32,
+    reserved125: u32,
+    reserved126: u32,
+    reserved127: u32,
+    reserved128: u32,
+    reserved129: u32,
+    reserved130: u32,
+    reserved131: u32,
+    reserved132: u32,
+    reserved133: u32,
+    reserved134: u32,
+    reserved135: u32,
+    reserved136: u32,
+    reserved137: u32,
+    reserved138: u32,
+    reserved139: u32,
+    reserved140: u32,
+    reserved141: u32,
+    reserved142: u32,
+    reserved143: u32,
+    reserved144: u32,
+    reserved145: u32,
+    reserved146: u32,
+    reserved147: u32,
+    reserved148: u32,
+    reserved149: u32,
+    reserved150: u32,
+    reserved151: u32,
+    reserved152: u32,
+    reserved153: u32,
+    reserved154: u32,
+    reserved155: u32,
+    reserved156: u32,
+    reserved157: u32,
+    reserved158: u32,
+    reserved159: u32,
+    reserved160: u32,
+    reserved161: u32,
+    reserved162: u32,
+    reserved163: u32,
+    reserved164: u32,
+    reserved165: u32,
+    reserved166: u32,
+    reserved167: u32,
+    reserved168: u32,
+    reserved169: u32,
+    reserved170: u32,
+    reserved171: u32,
+    reserved172: u32,
+    reserved173: u32,
+    reserved174: u32,
+    reserved175: u32,
+    reserved176: u32,
+    reserved177: u32,
+    pub ipr0: u32,
+    pub ipr1: u32,
+    pub ipr2: u32,
+    pub ipr3: u32,
+    pub ipr4: u32,
+    pub ipr5: u32,
+    pub ipr6: u32,
+    pub ipr7: u32,
+    pub ipr8: u32,
+    pub ipr9: u32,
+    pub ipr10: u32,
+    pub ipr11: u32,
+    pub ipr12: u32,
+    pub ipr13: u32,
+    pub ipr14: u32,
+    pub ipr15: u32,
+    pub ipr16: u32,
+    pub ipr17: u32,
+    pub ipr18: u32,
+    pub ipr19: u32,
+    pub ipr20: u32,
+}
+
+#[repr(C)]
+pub struct NvicStirReg {
+    pub stir: u32,
+}
 // Skipped peripheral: RNG
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
@@ -1867,6 +2267,10 @@ pub const FLASH: *mut FlashReg = 0x40023C00 as *mut FlashReg;
 // Skipped peripheral: OTG_HS_PWRCLK
 // Skipped peripheral: HASH
 // Skipped peripheral: CRYP
+
+pub const NVIC: *mut NvicReg = 0xE000E100 as *mut NvicReg;
+
+pub const NVIC_STIR: *mut NvicStirReg = 0xE000EF00 as *mut NvicStirReg;
 
 pub mod IRQ {
     pub const DMA2_Stream0: u8 = 56;

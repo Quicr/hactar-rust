@@ -222,6 +222,69 @@ pub mod WWDG {
     }
 }
 
+pub mod NVIC {
+    pub mod iser {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod icer {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod ispr {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod icpr {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod ipr0 {
+        pub const PRI_00: u8 = 6;
+        pub const PRI_01: u8 = 14;
+        pub const PRI_02: u8 = 22;
+        pub const PRI_03: u8 = 30;
+    }
+    pub mod ipr1 {
+        pub const PRI_40: u8 = 6;
+        pub const PRI_41: u8 = 14;
+        pub const PRI_42: u8 = 22;
+        pub const PRI_43: u8 = 30;
+    }
+    pub mod ipr2 {
+        pub const PRI_80: u8 = 6;
+        pub const PRI_81: u8 = 14;
+        pub const PRI_82: u8 = 22;
+        pub const PRI_83: u8 = 30;
+    }
+    pub mod ipr3 {
+        pub const PRI_120: u8 = 6;
+        pub const PRI_121: u8 = 14;
+        pub const PRI_122: u8 = 22;
+        pub const PRI_123: u8 = 30;
+    }
+    pub mod ipr4 {
+        pub const PRI_160: u8 = 6;
+        pub const PRI_161: u8 = 14;
+        pub const PRI_162: u8 = 22;
+        pub const PRI_163: u8 = 30;
+    }
+    pub mod ipr5 {
+        pub const PRI_200: u8 = 6;
+        pub const PRI_201: u8 = 14;
+        pub const PRI_202: u8 = 22;
+        pub const PRI_203: u8 = 30;
+    }
+    pub mod ipr6 {
+        pub const PRI_240: u8 = 6;
+        pub const PRI_241: u8 = 14;
+        pub const PRI_242: u8 = 22;
+        pub const PRI_243: u8 = 30;
+    }
+    pub mod ipr7 {
+        pub const PRI_280: u8 = 6;
+        pub const PRI_281: u8 = 14;
+        pub const PRI_282: u8 = 22;
+        pub const PRI_283: u8 = 30;
+    }
+}
+
 pub mod RCC {
     pub mod cr {
         pub const HSION: u8 = 0;
@@ -636,6 +699,210 @@ pub struct WwdgReg {
 }
 
 #[repr(C)]
+pub struct NvicReg {
+    pub iser: u32,
+    reserved1: u32,
+    reserved2: u32,
+    reserved3: u32,
+    reserved4: u32,
+    reserved5: u32,
+    reserved6: u32,
+    reserved7: u32,
+    reserved8: u32,
+    reserved9: u32,
+    reserved10: u32,
+    reserved11: u32,
+    reserved12: u32,
+    reserved13: u32,
+    reserved14: u32,
+    reserved15: u32,
+    reserved16: u32,
+    reserved17: u32,
+    reserved18: u32,
+    reserved19: u32,
+    reserved20: u32,
+    reserved21: u32,
+    reserved22: u32,
+    reserved23: u32,
+    reserved24: u32,
+    reserved25: u32,
+    reserved26: u32,
+    reserved27: u32,
+    reserved28: u32,
+    reserved29: u32,
+    reserved30: u32,
+    reserved31: u32,
+    pub icer: u32,
+    reserved32: u32,
+    reserved33: u32,
+    reserved34: u32,
+    reserved35: u32,
+    reserved36: u32,
+    reserved37: u32,
+    reserved38: u32,
+    reserved39: u32,
+    reserved40: u32,
+    reserved41: u32,
+    reserved42: u32,
+    reserved43: u32,
+    reserved44: u32,
+    reserved45: u32,
+    reserved46: u32,
+    reserved47: u32,
+    reserved48: u32,
+    reserved49: u32,
+    reserved50: u32,
+    reserved51: u32,
+    reserved52: u32,
+    reserved53: u32,
+    reserved54: u32,
+    reserved55: u32,
+    reserved56: u32,
+    reserved57: u32,
+    reserved58: u32,
+    reserved59: u32,
+    reserved60: u32,
+    reserved61: u32,
+    reserved62: u32,
+    pub ispr: u32,
+    reserved63: u32,
+    reserved64: u32,
+    reserved65: u32,
+    reserved66: u32,
+    reserved67: u32,
+    reserved68: u32,
+    reserved69: u32,
+    reserved70: u32,
+    reserved71: u32,
+    reserved72: u32,
+    reserved73: u32,
+    reserved74: u32,
+    reserved75: u32,
+    reserved76: u32,
+    reserved77: u32,
+    reserved78: u32,
+    reserved79: u32,
+    reserved80: u32,
+    reserved81: u32,
+    reserved82: u32,
+    reserved83: u32,
+    reserved84: u32,
+    reserved85: u32,
+    reserved86: u32,
+    reserved87: u32,
+    reserved88: u32,
+    reserved89: u32,
+    reserved90: u32,
+    reserved91: u32,
+    reserved92: u32,
+    reserved93: u32,
+    pub icpr: u32,
+    reserved94: u32,
+    reserved95: u32,
+    reserved96: u32,
+    reserved97: u32,
+    reserved98: u32,
+    reserved99: u32,
+    reserved100: u32,
+    reserved101: u32,
+    reserved102: u32,
+    reserved103: u32,
+    reserved104: u32,
+    reserved105: u32,
+    reserved106: u32,
+    reserved107: u32,
+    reserved108: u32,
+    reserved109: u32,
+    reserved110: u32,
+    reserved111: u32,
+    reserved112: u32,
+    reserved113: u32,
+    reserved114: u32,
+    reserved115: u32,
+    reserved116: u32,
+    reserved117: u32,
+    reserved118: u32,
+    reserved119: u32,
+    reserved120: u32,
+    reserved121: u32,
+    reserved122: u32,
+    reserved123: u32,
+    reserved124: u32,
+    reserved125: u32,
+    reserved126: u32,
+    reserved127: u32,
+    reserved128: u32,
+    reserved129: u32,
+    reserved130: u32,
+    reserved131: u32,
+    reserved132: u32,
+    reserved133: u32,
+    reserved134: u32,
+    reserved135: u32,
+    reserved136: u32,
+    reserved137: u32,
+    reserved138: u32,
+    reserved139: u32,
+    reserved140: u32,
+    reserved141: u32,
+    reserved142: u32,
+    reserved143: u32,
+    reserved144: u32,
+    reserved145: u32,
+    reserved146: u32,
+    reserved147: u32,
+    reserved148: u32,
+    reserved149: u32,
+    reserved150: u32,
+    reserved151: u32,
+    reserved152: u32,
+    reserved153: u32,
+    reserved154: u32,
+    reserved155: u32,
+    reserved156: u32,
+    reserved157: u32,
+    reserved158: u32,
+    reserved159: u32,
+    reserved160: u32,
+    reserved161: u32,
+    reserved162: u32,
+    reserved163: u32,
+    reserved164: u32,
+    reserved165: u32,
+    reserved166: u32,
+    reserved167: u32,
+    reserved168: u32,
+    reserved169: u32,
+    reserved170: u32,
+    reserved171: u32,
+    reserved172: u32,
+    reserved173: u32,
+    reserved174: u32,
+    reserved175: u32,
+    reserved176: u32,
+    reserved177: u32,
+    reserved178: u32,
+    reserved179: u32,
+    reserved180: u32,
+    reserved181: u32,
+    reserved182: u32,
+    reserved183: u32,
+    reserved184: u32,
+    reserved185: u32,
+    reserved186: u32,
+    reserved187: u32,
+    reserved188: u32,
+    pub ipr0: u32,
+    pub ipr1: u32,
+    pub ipr2: u32,
+    pub ipr3: u32,
+    pub ipr4: u32,
+    pub ipr5: u32,
+    pub ipr6: u32,
+    pub ipr7: u32,
+}
+
+#[repr(C)]
 pub struct RccReg {
     pub cr: u32,
     pub cfgr: u32,
@@ -713,7 +980,8 @@ pub const WWDG: *mut WwdgReg = 0x40002C00 as *mut WwdgReg;
 // Skipped peripheral: TIM6
 // Skipped peripheral: TIM7
 // Skipped peripheral: EXTI
-// Skipped peripheral: NVIC
+
+pub const NVIC: *mut NvicReg = 0xE000E100 as *mut NvicReg;
 // Skipped peripheral: DMA1
 
 pub const RCC: *mut RccReg = 0x40021000 as *mut RccReg;
