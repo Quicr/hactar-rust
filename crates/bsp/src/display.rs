@@ -412,10 +412,8 @@ mod ili9341 {
         //command_data(Command::DisplayFunctionCtrl, &[0x0A, 0xA2]); // perhaps  0x08, 0x82, 0x27 ???
         command_data(Command::DisplayFunctionCtrl, &[0x08, 0x82, 0x27, 0x01]);
 
-        // TODO takes 2 parameters: STS bit 8, then STS bits 7:0. Only the first is
-        // sent, and just its bit 0 is used, so 0x02 does not select line 2; that
-        // would be 0x00, 0x02.
-        command_data(Command::SetTearScanline, &[0x02]);
+        // 0x00, 0x02: STS = 2, assert the TE output at scan line 2
+        command_data(Command::SetTearScanline, &[0x00, 0x02]);
 
         // 0x00: 3G_enb = 0, 3 gamma control off. The datasheet shows bit 1 as
         //       always 1, which would make this 0x02 (the default).
