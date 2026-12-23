@@ -5,6 +5,120 @@
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
 
+pub mod SCB {
+    pub mod cpuid {
+        pub const Revision: u8 = 0;
+        pub const PartNo: u8 = 4;
+        pub const Constant: u8 = 16;
+        pub const Variant: u8 = 20;
+        pub const Implementer: u8 = 24;
+    }
+    pub mod icsr {
+        pub const VECTACTIVE: u8 = 0;
+        pub const RETTOBASE: u8 = 11;
+        pub const VECTPENDING: u8 = 12;
+        pub const ISRPENDING: u8 = 22;
+        pub const PENDSTCLR: u8 = 25;
+        pub const PENDSTSET: u8 = 26;
+        pub const PENDSVCLR: u8 = 27;
+        pub const PENDSVSET: u8 = 28;
+        pub const NMIPENDSET: u8 = 31;
+    }
+    pub mod vtor {
+        pub const TBLOFF: u8 = 9;
+    }
+    pub mod aircr {
+        pub const VECTRESET: u8 = 0;
+        pub const VECTCLRACTIVE: u8 = 1;
+        pub const SYSRESETREQ: u8 = 2;
+        pub const PRIGROUP: u8 = 8;
+        pub const ENDIANESS: u8 = 15;
+        pub const VECTKEY: u8 = 16;
+    }
+    pub mod scr {
+        pub const SLEEPONEXIT: u8 = 1;
+        pub const SLEEPDEEP: u8 = 2;
+        pub const SEVONPEND: u8 = 4;
+    }
+    pub mod ccr {
+        pub const NONBASETHRDENA: u8 = 0;
+        pub const USERSETMPEND: u8 = 1;
+        pub const UNALIGN_TRP: u8 = 3;
+        pub const DIV_0_TRP: u8 = 4;
+        pub const BFHFNMIGN: u8 = 8;
+        pub const STKALIGN: u8 = 9;
+    }
+    pub mod shpr1 {
+        pub const PRI_4: u8 = 0;
+        pub const PRI_5: u8 = 8;
+        pub const PRI_6: u8 = 16;
+    }
+    pub mod shpr2 {
+        pub const PRI_11: u8 = 24;
+    }
+    pub mod shpr3 {
+        pub const PRI_14: u8 = 16;
+        pub const PRI_15: u8 = 24;
+    }
+    pub mod shcsr {
+        pub const MEMFAULTACT: u8 = 0;
+        pub const BUSFAULTACT: u8 = 1;
+        pub const USGFAULTACT: u8 = 3;
+        pub const SVCALLACT: u8 = 7;
+        pub const MONITORACT: u8 = 8;
+        pub const PENDSVACT: u8 = 10;
+        pub const SYSTICKACT: u8 = 11;
+        pub const USGFAULTPENDED: u8 = 12;
+        pub const MEMFAULTPENDED: u8 = 13;
+        pub const BUSFAULTPENDED: u8 = 14;
+        pub const SVCALLPENDED: u8 = 15;
+        pub const MEMFAULTENA: u8 = 16;
+        pub const BUSFAULTENA: u8 = 17;
+        pub const USGFAULTENA: u8 = 18;
+    }
+    pub mod cfsr {
+        pub const IACCVIOL: u8 = 0;
+        pub const DACCVIOL: u8 = 1;
+        pub const MUNSTKERR: u8 = 3;
+        pub const MSTKERR: u8 = 4;
+        pub const MLSPERR: u8 = 5;
+        pub const MMARVALID: u8 = 7;
+        pub const IBUSERR: u8 = 8;
+        pub const PRECISERR: u8 = 9;
+        pub const IMPRECISERR: u8 = 10;
+        pub const UNSTKERR: u8 = 11;
+        pub const STKERR: u8 = 12;
+        pub const LSPERR: u8 = 13;
+        pub const BFARVALID: u8 = 15;
+        pub const UNDEFINSTR: u8 = 16;
+        pub const INVSTATE: u8 = 17;
+        pub const INVPC: u8 = 18;
+        pub const NOCP: u8 = 19;
+        pub const UNALIGNED: u8 = 24;
+        pub const DIVBYZERO: u8 = 25;
+    }
+    pub mod hfsr {
+        pub const VECTTBL: u8 = 1;
+        pub const FORCED: u8 = 30;
+        pub const DEBUG_VT: u8 = 31;
+    }
+    pub mod mmfar {
+        pub const MMFAR: u8 = 0;
+    }
+    pub mod bfar {
+        pub const BFAR: u8 = 0;
+    }
+    pub mod afsr {
+        pub const IMPDEF: u8 = 0;
+    }
+}
+
+pub mod FPU_CPACR {
+    pub mod cpacr {
+        pub const CP: u8 = 20;
+    }
+}
+
 pub mod DBG {
     pub mod dbgmcu_idcode {
         pub const DEV_ID: u8 = 0;
@@ -1553,6 +1667,209 @@ pub mod FLASH {
     }
 }
 
+pub mod NVIC {
+    pub mod iser0 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod iser1 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod iser2 {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod icer0 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod icer1 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod icer2 {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod ispr0 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod ispr1 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod ispr2 {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod icpr0 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod icpr1 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod icpr2 {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod iabr0 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod iabr1 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod iabr2 {
+        pub const ACTIVE: u8 = 0;
+    }
+    pub mod ipr0 {
+        pub const PRI_0: u8 = 4;
+        pub const PRI_1: u8 = 12;
+        pub const PRI_2: u8 = 20;
+        pub const PRI_3: u8 = 28;
+    }
+    pub mod ipr1 {
+        pub const PRI_4: u8 = 4;
+        pub const PRI_5: u8 = 12;
+        pub const PRI_6: u8 = 20;
+        pub const PRI_7: u8 = 28;
+    }
+    pub mod ipr2 {
+        pub const PRI_8: u8 = 4;
+        pub const PRI_9: u8 = 12;
+        pub const PRI_10: u8 = 20;
+        pub const PRI_11: u8 = 28;
+    }
+    pub mod ipr3 {
+        pub const PRI_12: u8 = 4;
+        pub const PRI_13: u8 = 12;
+        pub const PRI_14: u8 = 20;
+        pub const PRI_15: u8 = 28;
+    }
+    pub mod ipr4 {
+        pub const PRI_16: u8 = 4;
+        pub const PRI_17: u8 = 12;
+        pub const PRI_18: u8 = 20;
+        pub const PRI_19: u8 = 28;
+    }
+    pub mod ipr5 {
+        pub const PRI_20: u8 = 4;
+        pub const PRI_21: u8 = 12;
+        pub const PRI_22: u8 = 20;
+        pub const PRI_23: u8 = 28;
+    }
+    pub mod ipr6 {
+        pub const PRI_24: u8 = 4;
+        pub const PRI_25: u8 = 12;
+        pub const PRI_26: u8 = 20;
+        pub const PRI_27: u8 = 28;
+    }
+    pub mod ipr7 {
+        pub const PRI_28: u8 = 4;
+        pub const PRI_29: u8 = 12;
+        pub const PRI_30: u8 = 20;
+        pub const PRI_31: u8 = 28;
+    }
+    pub mod ipr8 {
+        pub const PRI_32: u8 = 4;
+        pub const PRI_33: u8 = 12;
+        pub const PRI_34: u8 = 20;
+        pub const PRI_35: u8 = 28;
+    }
+    pub mod ipr9 {
+        pub const PRI_36: u8 = 4;
+        pub const PRI_37: u8 = 12;
+        pub const PRI_38: u8 = 20;
+        pub const PRI_39: u8 = 28;
+    }
+    pub mod ipr10 {
+        pub const PRI_40: u8 = 4;
+        pub const PRI_41: u8 = 12;
+        pub const PRI_42: u8 = 20;
+        pub const PRI_43: u8 = 28;
+    }
+    pub mod ipr11 {
+        pub const PRI_44: u8 = 4;
+        pub const PRI_45: u8 = 12;
+        pub const PRI_46: u8 = 20;
+        pub const PRI_47: u8 = 28;
+    }
+    pub mod ipr12 {
+        pub const PRI_48: u8 = 4;
+        pub const PRI_49: u8 = 12;
+        pub const PRI_50: u8 = 20;
+        pub const PRI_51: u8 = 28;
+    }
+    pub mod ipr13 {
+        pub const PRI_52: u8 = 4;
+        pub const PRI_53: u8 = 12;
+        pub const PRI_54: u8 = 20;
+        pub const PRI_55: u8 = 28;
+    }
+    pub mod ipr14 {
+        pub const PRI_56: u8 = 4;
+        pub const PRI_57: u8 = 12;
+        pub const PRI_58: u8 = 20;
+        pub const PRI_59: u8 = 28;
+    }
+    pub mod ipr15 {
+        pub const PRI_60: u8 = 4;
+        pub const PRI_61: u8 = 12;
+        pub const PRI_62: u8 = 20;
+        pub const PRI_63: u8 = 28;
+    }
+    pub mod ipr16 {
+        pub const PRI_64: u8 = 4;
+        pub const PRI_65: u8 = 12;
+        pub const PRI_66: u8 = 20;
+        pub const PRI_67: u8 = 28;
+    }
+    pub mod ipr17 {
+        pub const PRI_68: u8 = 4;
+        pub const PRI_69: u8 = 12;
+        pub const PRI_70: u8 = 20;
+        pub const PRI_71: u8 = 28;
+    }
+    pub mod ipr18 {
+        pub const PRI_72: u8 = 4;
+        pub const PRI_73: u8 = 12;
+        pub const PRI_74: u8 = 20;
+        pub const PRI_75: u8 = 28;
+    }
+    pub mod ipr19 {
+        pub const PRI_76: u8 = 4;
+        pub const PRI_77: u8 = 12;
+        pub const PRI_78: u8 = 20;
+        pub const PRI_79: u8 = 28;
+    }
+    pub mod ipr20 {
+        pub const PRI_80: u8 = 4;
+        pub const PRI_81: u8 = 12;
+    }
+}
+
+pub mod NVIC_STIR {
+    pub mod stir {
+        pub const INTID: u8 = 0;
+    }
+}
+
+#[repr(C)]
+pub struct ScbReg {
+    pub cpuid: u32,
+    pub icsr: u32,
+    pub vtor: u32,
+    pub aircr: u32,
+    pub scr: u32,
+    pub ccr: u32,
+    pub shpr1: u32,
+    pub shpr2: u32,
+    pub shpr3: u32,
+    pub shcsr: u32,
+    pub cfsr: u32,
+    pub hfsr: u32,
+    reserved1: u32,
+    pub mmfar: u32,
+    pub bfar: u32,
+    pub afsr: u32,
+}
+
+#[repr(C)]
+pub struct FpuCpacrReg {
+    pub cpacr: u32,
+}
+
 #[repr(C)]
 pub struct DbgReg {
     pub dbgmcu_idcode: u32,
@@ -1771,6 +2088,233 @@ pub struct FlashReg {
     pub cr: u32,
     pub optcr: u32,
 }
+
+#[repr(C)]
+pub struct NvicReg {
+    pub iser0: u32,
+    pub iser1: u32,
+    pub iser2: u32,
+    reserved1: u32,
+    reserved2: u32,
+    reserved3: u32,
+    reserved4: u32,
+    reserved5: u32,
+    reserved6: u32,
+    reserved7: u32,
+    reserved8: u32,
+    reserved9: u32,
+    reserved10: u32,
+    reserved11: u32,
+    reserved12: u32,
+    reserved13: u32,
+    reserved14: u32,
+    reserved15: u32,
+    reserved16: u32,
+    reserved17: u32,
+    reserved18: u32,
+    reserved19: u32,
+    reserved20: u32,
+    reserved21: u32,
+    reserved22: u32,
+    reserved23: u32,
+    reserved24: u32,
+    reserved25: u32,
+    reserved26: u32,
+    reserved27: u32,
+    reserved28: u32,
+    reserved29: u32,
+    pub icer0: u32,
+    pub icer1: u32,
+    pub icer2: u32,
+    reserved30: u32,
+    reserved31: u32,
+    reserved32: u32,
+    reserved33: u32,
+    reserved34: u32,
+    reserved35: u32,
+    reserved36: u32,
+    reserved37: u32,
+    reserved38: u32,
+    reserved39: u32,
+    reserved40: u32,
+    reserved41: u32,
+    reserved42: u32,
+    reserved43: u32,
+    reserved44: u32,
+    reserved45: u32,
+    reserved46: u32,
+    reserved47: u32,
+    reserved48: u32,
+    reserved49: u32,
+    reserved50: u32,
+    reserved51: u32,
+    reserved52: u32,
+    reserved53: u32,
+    reserved54: u32,
+    reserved55: u32,
+    reserved56: u32,
+    reserved57: u32,
+    reserved58: u32,
+    pub ispr0: u32,
+    pub ispr1: u32,
+    pub ispr2: u32,
+    reserved59: u32,
+    reserved60: u32,
+    reserved61: u32,
+    reserved62: u32,
+    reserved63: u32,
+    reserved64: u32,
+    reserved65: u32,
+    reserved66: u32,
+    reserved67: u32,
+    reserved68: u32,
+    reserved69: u32,
+    reserved70: u32,
+    reserved71: u32,
+    reserved72: u32,
+    reserved73: u32,
+    reserved74: u32,
+    reserved75: u32,
+    reserved76: u32,
+    reserved77: u32,
+    reserved78: u32,
+    reserved79: u32,
+    reserved80: u32,
+    reserved81: u32,
+    reserved82: u32,
+    reserved83: u32,
+    reserved84: u32,
+    reserved85: u32,
+    reserved86: u32,
+    reserved87: u32,
+    pub icpr0: u32,
+    pub icpr1: u32,
+    pub icpr2: u32,
+    reserved88: u32,
+    reserved89: u32,
+    reserved90: u32,
+    reserved91: u32,
+    reserved92: u32,
+    reserved93: u32,
+    reserved94: u32,
+    reserved95: u32,
+    reserved96: u32,
+    reserved97: u32,
+    reserved98: u32,
+    reserved99: u32,
+    reserved100: u32,
+    reserved101: u32,
+    reserved102: u32,
+    reserved103: u32,
+    reserved104: u32,
+    reserved105: u32,
+    reserved106: u32,
+    reserved107: u32,
+    reserved108: u32,
+    reserved109: u32,
+    reserved110: u32,
+    reserved111: u32,
+    reserved112: u32,
+    reserved113: u32,
+    reserved114: u32,
+    reserved115: u32,
+    reserved116: u32,
+    pub iabr0: u32,
+    pub iabr1: u32,
+    pub iabr2: u32,
+    reserved117: u32,
+    reserved118: u32,
+    reserved119: u32,
+    reserved120: u32,
+    reserved121: u32,
+    reserved122: u32,
+    reserved123: u32,
+    reserved124: u32,
+    reserved125: u32,
+    reserved126: u32,
+    reserved127: u32,
+    reserved128: u32,
+    reserved129: u32,
+    reserved130: u32,
+    reserved131: u32,
+    reserved132: u32,
+    reserved133: u32,
+    reserved134: u32,
+    reserved135: u32,
+    reserved136: u32,
+    reserved137: u32,
+    reserved138: u32,
+    reserved139: u32,
+    reserved140: u32,
+    reserved141: u32,
+    reserved142: u32,
+    reserved143: u32,
+    reserved144: u32,
+    reserved145: u32,
+    reserved146: u32,
+    reserved147: u32,
+    reserved148: u32,
+    reserved149: u32,
+    reserved150: u32,
+    reserved151: u32,
+    reserved152: u32,
+    reserved153: u32,
+    reserved154: u32,
+    reserved155: u32,
+    reserved156: u32,
+    reserved157: u32,
+    reserved158: u32,
+    reserved159: u32,
+    reserved160: u32,
+    reserved161: u32,
+    reserved162: u32,
+    reserved163: u32,
+    reserved164: u32,
+    reserved165: u32,
+    reserved166: u32,
+    reserved167: u32,
+    reserved168: u32,
+    reserved169: u32,
+    reserved170: u32,
+    reserved171: u32,
+    reserved172: u32,
+    reserved173: u32,
+    reserved174: u32,
+    reserved175: u32,
+    reserved176: u32,
+    reserved177: u32,
+    pub ipr0: u32,
+    pub ipr1: u32,
+    pub ipr2: u32,
+    pub ipr3: u32,
+    pub ipr4: u32,
+    pub ipr5: u32,
+    pub ipr6: u32,
+    pub ipr7: u32,
+    pub ipr8: u32,
+    pub ipr9: u32,
+    pub ipr10: u32,
+    pub ipr11: u32,
+    pub ipr12: u32,
+    pub ipr13: u32,
+    pub ipr14: u32,
+    pub ipr15: u32,
+    pub ipr16: u32,
+    pub ipr17: u32,
+    pub ipr18: u32,
+    pub ipr19: u32,
+    pub ipr20: u32,
+}
+
+#[repr(C)]
+pub struct NvicStirReg {
+    pub stir: u32,
+}
+
+pub const SCB: *mut ScbReg = 0xE000ED00 as *mut ScbReg;
+// Skipped peripheral: FPU
+
+pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
 // Skipped peripheral: RNG
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
@@ -1867,3 +2411,394 @@ pub const FLASH: *mut FlashReg = 0x40023C00 as *mut FlashReg;
 // Skipped peripheral: OTG_HS_PWRCLK
 // Skipped peripheral: HASH
 // Skipped peripheral: CRYP
+
+pub const NVIC: *mut NvicReg = 0xE000E100 as *mut NvicReg;
+
+pub const NVIC_STIR: *mut NvicStirReg = 0xE000EF00 as *mut NvicStirReg;
+
+pub mod IRQ {
+    pub const DMA2_Stream0: u8 = 56;
+    pub const DMA2_Stream1: u8 = 57;
+    pub const DMA2_Stream2: u8 = 58;
+    pub const DMA2_Stream3: u8 = 59;
+    pub const DMA2_Stream4: u8 = 60;
+    pub const DMA2_Stream5: u8 = 68;
+    pub const DMA2_Stream6: u8 = 69;
+    pub const DMA2_Stream7: u8 = 70;
+    pub const DMA1_Stream0: u8 = 11;
+    pub const DMA1_Stream1: u8 = 12;
+    pub const DMA1_Stream2: u8 = 13;
+    pub const DMA1_Stream3: u8 = 14;
+    pub const DMA1_Stream4: u8 = 15;
+    pub const DMA1_Stream5: u8 = 16;
+    pub const DMA1_Stream6: u8 = 17;
+    pub const DMA1_Stream7: u8 = 47;
+    pub const SPI1: u8 = 35;
+    pub const USART1: u8 = 37;
+    pub const USART2: u8 = 38;
+    pub const TIM1_BRK_TIM9: u8 = 24;
+    pub const TIM1_UP_TIM10: u8 = 25;
+    pub const TIM1_TRG_COM_TIM11: u8 = 26;
+    pub const TIM1_CC: u8 = 27;
+    pub const TIM2: u8 = 28;
+}
+
+/// Interrupt vector table, starting at interrupt 0.
+///
+/// Each handler is a weak symbol that goes to ISRDefault. To handle an interrupt,
+/// define a function with the same name in a different crate from this file:
+///
+/// ```ignore
+/// #[unsafe(no_mangle)]
+/// pub extern "C" fn ISRFpu() {}
+/// ```
+#[cfg(all(target_arch = "arm", target_os = "none", feature = "stm32f405"))]
+pub mod ISR {
+    core::arch::global_asm!(
+        ".pushsection .text.ISRDefault,\"ax\",%progbits",
+        ".global ISRDefault",
+        ".type ISRDefault,%function",
+        ".thumb_func",
+        "ISRDefault:",
+        "ldr r0, =Default_Handler",
+        "bx r0",
+        ".ltorg",
+        ".size ISRDefault, . - ISRDefault",
+        ".popsection",
+        ".weak ISRWwdg",
+        ".thumb_set ISRWwdg, ISRDefault",
+        ".weak ISRPvd",
+        ".thumb_set ISRPvd, ISRDefault",
+        ".weak ISRTampStamp",
+        ".thumb_set ISRTampStamp, ISRDefault",
+        ".weak ISRRtcWkup",
+        ".thumb_set ISRRtcWkup, ISRDefault",
+        ".weak ISRRcc",
+        ".thumb_set ISRRcc, ISRDefault",
+        ".weak ISRExti0",
+        ".thumb_set ISRExti0, ISRDefault",
+        ".weak ISRExti1",
+        ".thumb_set ISRExti1, ISRDefault",
+        ".weak ISRExti2",
+        ".thumb_set ISRExti2, ISRDefault",
+        ".weak ISRExti3",
+        ".thumb_set ISRExti3, ISRDefault",
+        ".weak ISRExti4",
+        ".thumb_set ISRExti4, ISRDefault",
+        ".weak ISRDma1Stream0",
+        ".thumb_set ISRDma1Stream0, ISRDefault",
+        ".weak ISRDma1Stream1",
+        ".thumb_set ISRDma1Stream1, ISRDefault",
+        ".weak ISRDma1Stream2",
+        ".thumb_set ISRDma1Stream2, ISRDefault",
+        ".weak ISRDma1Stream3",
+        ".thumb_set ISRDma1Stream3, ISRDefault",
+        ".weak ISRDma1Stream4",
+        ".thumb_set ISRDma1Stream4, ISRDefault",
+        ".weak ISRDma1Stream5",
+        ".thumb_set ISRDma1Stream5, ISRDefault",
+        ".weak ISRDma1Stream6",
+        ".thumb_set ISRDma1Stream6, ISRDefault",
+        ".weak ISRAdc",
+        ".thumb_set ISRAdc, ISRDefault",
+        ".weak ISRCan1Tx",
+        ".thumb_set ISRCan1Tx, ISRDefault",
+        ".weak ISRCan1Rx0",
+        ".thumb_set ISRCan1Rx0, ISRDefault",
+        ".weak ISRCan1Rx1",
+        ".thumb_set ISRCan1Rx1, ISRDefault",
+        ".weak ISRCan1Sce",
+        ".thumb_set ISRCan1Sce, ISRDefault",
+        ".weak ISRExti9_5",
+        ".thumb_set ISRExti9_5, ISRDefault",
+        ".weak ISRTim1BrkTim9",
+        ".thumb_set ISRTim1BrkTim9, ISRDefault",
+        ".weak ISRTim1UpTim10",
+        ".thumb_set ISRTim1UpTim10, ISRDefault",
+        ".weak ISRTim1TrgComTim11",
+        ".thumb_set ISRTim1TrgComTim11, ISRDefault",
+        ".weak ISRTim1Cc",
+        ".thumb_set ISRTim1Cc, ISRDefault",
+        ".weak ISRTim2",
+        ".thumb_set ISRTim2, ISRDefault",
+        ".weak ISRTim3",
+        ".thumb_set ISRTim3, ISRDefault",
+        ".weak ISRTim4",
+        ".thumb_set ISRTim4, ISRDefault",
+        ".weak ISRI2C1Ev",
+        ".thumb_set ISRI2C1Ev, ISRDefault",
+        ".weak ISRI2C1Er",
+        ".thumb_set ISRI2C1Er, ISRDefault",
+        ".weak ISRI2C2Ev",
+        ".thumb_set ISRI2C2Ev, ISRDefault",
+        ".weak ISRI2C2Er",
+        ".thumb_set ISRI2C2Er, ISRDefault",
+        ".weak ISRSpi1",
+        ".thumb_set ISRSpi1, ISRDefault",
+        ".weak ISRSpi2",
+        ".thumb_set ISRSpi2, ISRDefault",
+        ".weak ISRUsart1",
+        ".thumb_set ISRUsart1, ISRDefault",
+        ".weak ISRUsart2",
+        ".thumb_set ISRUsart2, ISRDefault",
+        ".weak ISRUsart3",
+        ".thumb_set ISRUsart3, ISRDefault",
+        ".weak ISRExti15_10",
+        ".thumb_set ISRExti15_10, ISRDefault",
+        ".weak ISRRtcAlarm",
+        ".thumb_set ISRRtcAlarm, ISRDefault",
+        ".weak ISROtgFsWkup",
+        ".thumb_set ISROtgFsWkup, ISRDefault",
+        ".weak ISRTim8BrkTim12",
+        ".thumb_set ISRTim8BrkTim12, ISRDefault",
+        ".weak ISRTim8UpTim13",
+        ".thumb_set ISRTim8UpTim13, ISRDefault",
+        ".weak ISRTim8TrgComTim14",
+        ".thumb_set ISRTim8TrgComTim14, ISRDefault",
+        ".weak ISRTim8Cc",
+        ".thumb_set ISRTim8Cc, ISRDefault",
+        ".weak ISRDma1Stream7",
+        ".thumb_set ISRDma1Stream7, ISRDefault",
+        ".weak ISRFsmc",
+        ".thumb_set ISRFsmc, ISRDefault",
+        ".weak ISRSdio",
+        ".thumb_set ISRSdio, ISRDefault",
+        ".weak ISRTim5",
+        ".thumb_set ISRTim5, ISRDefault",
+        ".weak ISRSpi3",
+        ".thumb_set ISRSpi3, ISRDefault",
+        ".weak ISRUart4",
+        ".thumb_set ISRUart4, ISRDefault",
+        ".weak ISRUart5",
+        ".thumb_set ISRUart5, ISRDefault",
+        ".weak ISRTim6Dac",
+        ".thumb_set ISRTim6Dac, ISRDefault",
+        ".weak ISRTim7",
+        ".thumb_set ISRTim7, ISRDefault",
+        ".weak ISRDma2Stream0",
+        ".thumb_set ISRDma2Stream0, ISRDefault",
+        ".weak ISRDma2Stream1",
+        ".thumb_set ISRDma2Stream1, ISRDefault",
+        ".weak ISRDma2Stream2",
+        ".thumb_set ISRDma2Stream2, ISRDefault",
+        ".weak ISRDma2Stream3",
+        ".thumb_set ISRDma2Stream3, ISRDefault",
+        ".weak ISRDma2Stream4",
+        ".thumb_set ISRDma2Stream4, ISRDefault",
+        ".weak ISREth",
+        ".thumb_set ISREth, ISRDefault",
+        ".weak ISREthWkup",
+        ".thumb_set ISREthWkup, ISRDefault",
+        ".weak ISRCan2Tx",
+        ".thumb_set ISRCan2Tx, ISRDefault",
+        ".weak ISRCan2Rx0",
+        ".thumb_set ISRCan2Rx0, ISRDefault",
+        ".weak ISRCan2Rx1",
+        ".thumb_set ISRCan2Rx1, ISRDefault",
+        ".weak ISRCan2Sce",
+        ".thumb_set ISRCan2Sce, ISRDefault",
+        ".weak ISROtgFs",
+        ".thumb_set ISROtgFs, ISRDefault",
+        ".weak ISRDma2Stream5",
+        ".thumb_set ISRDma2Stream5, ISRDefault",
+        ".weak ISRDma2Stream6",
+        ".thumb_set ISRDma2Stream6, ISRDefault",
+        ".weak ISRDma2Stream7",
+        ".thumb_set ISRDma2Stream7, ISRDefault",
+        ".weak ISRUsart6",
+        ".thumb_set ISRUsart6, ISRDefault",
+        ".weak ISRI2C3Ev",
+        ".thumb_set ISRI2C3Ev, ISRDefault",
+        ".weak ISRI2C3Er",
+        ".thumb_set ISRI2C3Er, ISRDefault",
+        ".weak ISROtgHsEp1Out",
+        ".thumb_set ISROtgHsEp1Out, ISRDefault",
+        ".weak ISROtgHsEp1In",
+        ".thumb_set ISROtgHsEp1In, ISRDefault",
+        ".weak ISROtgHsWkup",
+        ".thumb_set ISROtgHsWkup, ISRDefault",
+        ".weak ISROtgHs",
+        ".thumb_set ISROtgHs, ISRDefault",
+        ".weak ISRDcmi",
+        ".thumb_set ISRDcmi, ISRDefault",
+        ".weak ISRCryp",
+        ".thumb_set ISRCryp, ISRDefault",
+        ".weak ISRHashRng",
+        ".thumb_set ISRHashRng, ISRDefault",
+        ".weak ISRFpu",
+        ".thumb_set ISRFpu, ISRDefault",
+    );
+
+    unsafe extern "C" {
+        fn ISRDefault();
+        fn ISRWwdg();
+        fn ISRPvd();
+        fn ISRTampStamp();
+        fn ISRRtcWkup();
+        fn ISRRcc();
+        fn ISRExti0();
+        fn ISRExti1();
+        fn ISRExti2();
+        fn ISRExti3();
+        fn ISRExti4();
+        fn ISRDma1Stream0();
+        fn ISRDma1Stream1();
+        fn ISRDma1Stream2();
+        fn ISRDma1Stream3();
+        fn ISRDma1Stream4();
+        fn ISRDma1Stream5();
+        fn ISRDma1Stream6();
+        fn ISRAdc();
+        fn ISRCan1Tx();
+        fn ISRCan1Rx0();
+        fn ISRCan1Rx1();
+        fn ISRCan1Sce();
+        fn ISRExti9_5();
+        fn ISRTim1BrkTim9();
+        fn ISRTim1UpTim10();
+        fn ISRTim1TrgComTim11();
+        fn ISRTim1Cc();
+        fn ISRTim2();
+        fn ISRTim3();
+        fn ISRTim4();
+        fn ISRI2C1Ev();
+        fn ISRI2C1Er();
+        fn ISRI2C2Ev();
+        fn ISRI2C2Er();
+        fn ISRSpi1();
+        fn ISRSpi2();
+        fn ISRUsart1();
+        fn ISRUsart2();
+        fn ISRUsart3();
+        fn ISRExti15_10();
+        fn ISRRtcAlarm();
+        fn ISROtgFsWkup();
+        fn ISRTim8BrkTim12();
+        fn ISRTim8UpTim13();
+        fn ISRTim8TrgComTim14();
+        fn ISRTim8Cc();
+        fn ISRDma1Stream7();
+        fn ISRFsmc();
+        fn ISRSdio();
+        fn ISRTim5();
+        fn ISRSpi3();
+        fn ISRUart4();
+        fn ISRUart5();
+        fn ISRTim6Dac();
+        fn ISRTim7();
+        fn ISRDma2Stream0();
+        fn ISRDma2Stream1();
+        fn ISRDma2Stream2();
+        fn ISRDma2Stream3();
+        fn ISRDma2Stream4();
+        fn ISREth();
+        fn ISREthWkup();
+        fn ISRCan2Tx();
+        fn ISRCan2Rx0();
+        fn ISRCan2Rx1();
+        fn ISRCan2Sce();
+        fn ISROtgFs();
+        fn ISRDma2Stream5();
+        fn ISRDma2Stream6();
+        fn ISRDma2Stream7();
+        fn ISRUsart6();
+        fn ISRI2C3Ev();
+        fn ISRI2C3Er();
+        fn ISROtgHsEp1Out();
+        fn ISROtgHsEp1In();
+        fn ISROtgHsWkup();
+        fn ISROtgHs();
+        fn ISRDcmi();
+        fn ISRCryp();
+        fn ISRHashRng();
+        fn ISRFpu();
+    }
+
+    #[unsafe(link_section = ".vector_table.interrupts")]
+    #[unsafe(no_mangle)]
+    #[used]
+    pub static __INTERRUPTS: [unsafe extern "C" fn(); 82] = [
+        ISRWwdg,            // 0
+        ISRPvd,             // 1
+        ISRTampStamp,       // 2
+        ISRRtcWkup,         // 3
+        ISRDefault,         // 4 is not in the SVD file
+        ISRRcc,             // 5
+        ISRExti0,           // 6
+        ISRExti1,           // 7
+        ISRExti2,           // 8
+        ISRExti3,           // 9
+        ISRExti4,           // 10
+        ISRDma1Stream0,     // 11
+        ISRDma1Stream1,     // 12
+        ISRDma1Stream2,     // 13
+        ISRDma1Stream3,     // 14
+        ISRDma1Stream4,     // 15
+        ISRDma1Stream5,     // 16
+        ISRDma1Stream6,     // 17
+        ISRAdc,             // 18
+        ISRCan1Tx,          // 19
+        ISRCan1Rx0,         // 20
+        ISRCan1Rx1,         // 21
+        ISRCan1Sce,         // 22
+        ISRExti9_5,         // 23
+        ISRTim1BrkTim9,     // 24
+        ISRTim1UpTim10,     // 25
+        ISRTim1TrgComTim11, // 26
+        ISRTim1Cc,          // 27
+        ISRTim2,            // 28
+        ISRTim3,            // 29
+        ISRTim4,            // 30
+        ISRI2C1Ev,          // 31
+        ISRI2C1Er,          // 32
+        ISRI2C2Ev,          // 33
+        ISRI2C2Er,          // 34
+        ISRSpi1,            // 35
+        ISRSpi2,            // 36
+        ISRUsart1,          // 37
+        ISRUsart2,          // 38
+        ISRUsart3,          // 39
+        ISRExti15_10,       // 40
+        ISRRtcAlarm,        // 41
+        ISROtgFsWkup,       // 42
+        ISRTim8BrkTim12,    // 43
+        ISRTim8UpTim13,     // 44
+        ISRTim8TrgComTim14, // 45
+        ISRTim8Cc,          // 46
+        ISRDma1Stream7,     // 47
+        ISRFsmc,            // 48
+        ISRSdio,            // 49
+        ISRTim5,            // 50
+        ISRSpi3,            // 51
+        ISRUart4,           // 52
+        ISRUart5,           // 53
+        ISRTim6Dac,         // 54
+        ISRTim7,            // 55
+        ISRDma2Stream0,     // 56
+        ISRDma2Stream1,     // 57
+        ISRDma2Stream2,     // 58
+        ISRDma2Stream3,     // 59
+        ISRDma2Stream4,     // 60
+        ISREth,             // 61
+        ISREthWkup,         // 62
+        ISRCan2Tx,          // 63
+        ISRCan2Rx0,         // 64
+        ISRCan2Rx1,         // 65
+        ISRCan2Sce,         // 66
+        ISROtgFs,           // 67
+        ISRDma2Stream5,     // 68
+        ISRDma2Stream6,     // 69
+        ISRDma2Stream7,     // 70
+        ISRUsart6,          // 71
+        ISRI2C3Ev,          // 72
+        ISRI2C3Er,          // 73
+        ISROtgHsEp1Out,     // 74
+        ISROtgHsEp1In,      // 75
+        ISROtgHsWkup,       // 76
+        ISROtgHs,           // 77
+        ISRDcmi,            // 78
+        ISRCryp,            // 79
+        ISRHashRng,         // 80
+        ISRFpu,             // 81
+    ];
+}

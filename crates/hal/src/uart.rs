@@ -104,6 +104,7 @@ pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     cpu::write!(USART2.cr1[RE;1], 1); // Receiver enable
 }
 
+
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
@@ -148,220 +149,99 @@ pub fn write1(c: u8) {
 }
 
 #[cfg(any(feature = "std", not(feature = "stm32f405")))]
-pub fn write1_dma(_data: &[u8]) {}
+pub fn write1_dma(_data: &[u8]) {
+    panic!("Not implemented");
+}
 
-//use core::ptr;
+/// USART1 transmit through DMA2 stream 7, channel 4 (RM0090 table 43).
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+mod usart1_dma {
+    use super::*;
+    use core::sync::atomic::{AtomicU8, Ordering, fence};
 
-#[cfg(not(feature = "std"))]
-#[cfg(feature = "stm32f405")]
-pub unsafe fn write1_dma(data: &[u8]) {
-    let baud_rate: u32 = 115200;
+    const CHANNEL: u32 = 4;
+    const STREAM7_FLAGS: u32 = (1 << DMA2::hifcr::CTCIF7)
+        | (1 << DMA2::hifcr::CHTIF7)
+        | (1 << DMA2::hifcr::CTEIF7)
+        | (1 << DMA2::hifcr::CDMEIF7)
+        | (1 << DMA2::hifcr::CFEIF7);
 
-    // checked
-    const USART1_BASE: u32 = 0x40011000;
-    const DMA2_BASE: u32 = 0x40026400;
-    const RCC_BASE: u32 = 0x40023800;
+    const BUSY: u8 = 0;
+    const DONE: u8 = 1;
+    const ERROR: u8 = 2;
 
-    // checked
-    const USART1_DR: u32 = USART1_BASE + 0x04;
-    const USART1_CR1: u32 = USART1_BASE + 0x0C;
-    const USART1_CR3: u32 = USART1_BASE + 0x14;
-    const USART1_BRR: u32 = USART1_BASE + 0x08;
-    //const USART1_SR: u32 = USART1_BASE + 0x00;
+    /// How the current transfer is going. `write1_dma` sets BUSY and the
+    /// interrupt handler, which alone clears the DMA flags, sets the result.
+    static STATE: AtomicU8 = AtomicU8::new(DONE);
 
-    // checked wrong
-    const DMA2_S7CR: u32 = DMA2_BASE + 0xb8; //0xA0; // b8
-    const DMA2_S7NDTR: u32 = DMA2_BASE + 0xbc; //0xA4; //bc
-    const DMA2_S7PAR: u32 = DMA2_BASE + 0xc0; //0xA8; //C0
-    const DMA2_S7M0AR: u32 = DMA2_BASE + 0xc4; // 0xAC; //C4
-    const DMA2_HISR: u32 = DMA2_BASE + 0x04; // OK
-    const DMA2_HIFCR: u32 = DMA2_BASE + 0x0C; // OK
+    #[unsafe(no_mangle)]
+    #[cfg(not(feature = "std"))]
+    #[cfg(feature = "stm32f405")]
+    #[inline(never)]
+    pub extern "C" fn ISRDma2Stream7() {
+        let error = cpu::read!(DMA2.hisr[TEIF7;1]) != 0;
+        let complete = cpu::read!(DMA2.hisr[TCIF7;1]) != 0;
+        if error || complete {
+            cpu::write!(DMA2.hifcr, STREAM7_FLAGS);
+            STATE.store(if error { ERROR } else { DONE }, Ordering::Release);
+        }
+    }
 
-    // checked
-    const RCC_AHB1ENR: u32 = RCC_BASE + 0x30;
-    const RCC_APB2ENR: u32 = RCC_BASE + 0x44;
+    /// Sends `data` on USART1 using DMA, and returns once the last byte has
+    /// been handed to the UART. Call `init1` first.
+    ///
+    /// Do not call this from an interrupt handler: it waits for the DMA
+    /// interrupt, which could then never run. `data` must not be in CCM RAM,
+    /// which the DMA can not reach.
+    #[inline(never)]
+    pub fn write1_dma(data: &[u8]) {
+        // turn on the DMA2 clock, and read back so it is running before use
+        cpu::write!(RCC.ahb1enr[DMA2EN;1], 1);
+        let _ = cpu::read!(RCC.ahb1enr);
 
-    // checked
-    const DMA2EN: u32 = 1 << 22;
-    const USART1EN: u32 = 1 << 4;
+        // ISER2 covers interrupts 64 to 95
+        cpu::write!(NVIC.iser2, 1 << (IRQ::DMA2_Stream7 - 64));
 
-    // checked
-    const NVIC_ISER2: u32 = 0xE000E100 + 0x8;
-    const DMA2_STREAM7_IRQ: u32 = 70;
+        cpu::write!(USART1.cr3[DMAT;1], 1);
 
-    // TODO - this code probably does not work and was work
-    // in progress to test the code in write1_dma_save does not work
+        // the transfer counter is only 16 bits
+        for chunk in data.chunks(u16::MAX as usize) {
+            // a stream can only be set up while it is disabled
+            cpu::write!(DMA2.s7cr, 0);
+            while cpu::read!(DMA2.s7cr[EN;1]) != 0 {}
+            cpu::write!(DMA2.hifcr, STREAM7_FLAGS);
 
-    unsafe {
-        // Enable DMA2 and USART1 clocks
-        ptr::write_volatile(RCC_AHB1ENR as *mut u32, DMA2EN);
-        ptr::write_volatile(RCC_APB2ENR as *mut u32, USART1EN);
+            cpu::write!(DMA2.s7par, unsafe { ptr::addr_of!((*USART1).dr) } as u32);
+            cpu::write!(DMA2.s7m0ar, chunk.as_ptr() as u32);
+            cpu::write!(DMA2.s7ndtr, chunk.len() as u32);
 
-        // Configure USART1
-        let apb_freq: u32 = 84_000_000;
-        let usart_div: u32 = apb_freq / baud_rate;
-        ptr::write_volatile(USART1_BRR as *mut u32, usart_div);
-        // odd parity | transmit enable | transmit enable
-        ptr::write_volatile(USART1_CR1 as *mut u32, 0x2000 | 0x8 | 0x4); // Enable USART, TX, RX
-        ptr::write_volatile(
-            USART1_CR3 as *mut u32,
-            0x40, // DMAT dma transmition mode
-        ); // Enable DMA transmission
+            // bytes, memory to peripheral, stop at the end (not circular)
+            let cr: u32 = (CHANNEL << DMA2::s7cr::CHSEL)
+                | (1 << DMA2::s7cr::MINC)
+                | (0b01 << DMA2::s7cr::DIR)
+                | (1 << DMA2::s7cr::TCIE)
+                | (1 << DMA2::s7cr::TEIE);
+            cpu::write!(DMA2.s7cr, cr);
 
-        // Configure DMA2 Stream 7
-        ptr::write_volatile(DMA2_S7CR as *mut u32, 0); // Disable stream
-        while ptr::read_volatile(DMA2_S7CR as *mut u32) & 1 != 0 {} // Wait until disabled
+            STATE.store(BUSY, Ordering::Relaxed);
+            // `data` and STATE must be in RAM before the DMA starts
+            fence(Ordering::SeqCst);
+            cpu::write!(DMA2.s7cr, cr | (1 << DMA2::s7cr::EN));
 
-        ptr::write_volatile(DMA2_S7PAR as *mut u32, USART1_DR);
-        ptr::write_volatile(DMA2_S7M0AR as *mut u32, data.as_ptr() as u32);
-        ptr::write_volatile(DMA2_S7NDTR as *mut u32, data.len() as u32);
-
-        // Configure DMA stream settings
-        let dma_cr = (4 << 25) // channel 4
-            | (1 << 10) // MINC Memory increment
-            | (1 << 8) //  Circular mode enabled
-            | (1 << 6) // 0x01 this is memory to pher[herial
-            | (1 << 4) // TCIE - transfer complete interupt
-            ;
-        // Channel 4, memory increment, memory-to-peripheral
-        ptr::write_volatile(DMA2_S7CR as *mut u32, dma_cr);
-
-        // Enable DMA2 Stream 7
-        ptr::write_volatile(DMA2_S7CR as *mut u32, dma_cr | 1);
-
-        // Enable DMA2 Stream 7 interrupt in NVIC
-        ptr::write_volatile(NVIC_ISER2 as *mut u32, 1 << (DMA2_STREAM7_IRQ - 64));
-
-        // Wait for transfer to complete
-        while ptr::read_volatile(DMA2_HISR as *mut u32) & (1 << 27) == 0
-        // FIEF5 0x40 seems wrong
-        {
-            if ptr::read_volatile(DMA2_HISR as *mut u32) & (0b1101 << 22) != 0
-            // x0B == 11 = 8+2+1 = TEIF4 | DMEIF4 | FEIF4 - seems wrong
-            {
+            while STATE.load(Ordering::Acquire) == BUSY {
+                core::hint::spin_loop();
+            }
+            if STATE.load(Ordering::Acquire) == ERROR {
                 panic!("DMA transfer error");
             }
         }
-        // clear transfer complete flag
-        ptr::write_volatile(
-            DMA2_HIFCR as *mut u32,
-            1 << 27, // 0x40 seems wrong
-        );
+
+        cpu::write!(USART1.cr3[DMAT;1], 0);
     }
 }
 
-#[cfg(not(feature = "std"))]
-#[cfg(feature = "stm32f405")]
-pub fn write1_dma_save(data: &[u8]) {
-
-    // TODO - this code probably does not work
-
-
-    // TODO
-    // DMA for USART1_TX
-    // Uses DMA 2, Channel 4, Stream 7
-    // See page 311 of RM0090
-
-    // Enable DMA2 clocks
-    cpu::write!( RCC.ahb1enr[DMA2EN;1], 1);
-
-    cpu::write!(DMA2.s7cr, 0); // Disable DMA2 Stream 7 while configuring
-    while cpu::read!(DMA2.s7cr[EN;1]) != 0 {} // Wait until the stream is disabled
-
-    cpu::write!( USART1.cr1[UE;1], 0b0 ); // Disable USART1
-
-    // Enable USART1 DMA transmission
-    cpu::write!(USART1.cr3[DMAT;1], 1); // Enable DMA transmission
-    cpu::write!(USART1.sr[TC;1], 1); // Clear the transfer complete flag
-
-    cpu::write!( USART1.cr1[UE;1], 0b1 ); // enable USART1
-
-    // Setup DMA transfer from memory to USART1
-    let dest: u32 = unsafe { core::ptr::addr_of!((*USART1).dr) as u32 };
-    let len: u32 = data.len() as u32;
-    let src: u32 = data.as_ptr() as u32;
-
-    assert!(dest == 0x4001_1000 + 0x04); // USART1->DR
-    assert!(len == 4);
-
-    cpu::write!(DMA2.s7ndtr, len);
-    cpu::write!(DMA2.s7par, dest);
-    cpu::write!(DMA2.s7m0ar, src);
-
-    //  Configure DMA channel: memory-to-peripheral, increment memory, enable transfer complete interrupt
-    cpu::write!( DMA2.s7cr[CHSEL;3], 0b100); // Using Channel #4 (CHSEL is 3 bits)
-
-    cpu::write!( DMA2.s7cr[DBM;1], 0b0 ); // Disable double buffer mode
-
-    cpu::write!( DMA2.s7cr[PL;2], 0b10 ); // Set priority level to low
-
-    cpu::write!( DMA2.s7cr[MSIZE;2], 0b00); // Set peripheral size to 1 byte
-    cpu::write!( DMA2.s7cr[PSIZE;2], 0b00); // Set peripheral size to 1 byte
-    cpu::write!( DMA2.s7cr[PINC;1], 0b0); // Disable peripheral increment mode
-    cpu::write!( DMA2.s7cr[MINC;1], 0b1); // Enable memory increment mode
-
-    cpu::write!( DMA2.s7cr[CIRC;1], 0b0); // Disable circular mode
-    cpu::write!( DMA2.s7cr[DIR;2], 0b01); // Set direction as memory to peripheral
-
-    cpu::write!( DMA2.s7cr[PFCTRL;1], 0b0); // disable peripheral flow controller
-
-    cpu::write!( DMA2.hifcr[CDMEIF7;1], 0b1); // clear the old direct transfer error flag
-    cpu::write!( DMA2.hifcr[CTEIF7;1], 0b1); // clear the old transfer error flag
-    cpu::write!( DMA2.hifcr[CFEIF7;1], 0b1); // clear the old FIFO error flag
-    cpu::write!( DMA2.hifcr[CTCIF7;1], 0b1); // clear the old transfer complete flag
-
-    cpu::write!( DMA2.s7cr[TCIE;1], 0b1); // Enable transfer complete interrupt
-    cpu::write!( DMA2.s7cr[TEIE;1], 0b1); // Enable transfer error interrupt
-    cpu::write!( DMA2.s7cr[DMEIE;1], 0b1); // Enable transfer error interrupt
-
-    // DMA2 Stream7 global interrupt = 70 // from SVD file
-    // NVIC interrupt enable
-    let itr = 70;
-    cpu::write!(NVIC.iser[itr / 32], 1 << (itr % 32)); // Enable DMA2 Stream 7 interrupt
-    let pri_loc = itr * 4;
-    let pri = 0b0011;
-    cpu::write!(NVIC.ipr[pri_loc / 32], pri << (pri_loc % 32)); // Enable DMA2 Stream 7 interrupt
-
-    // Clear prior events flags
-
-    // Enable DMA2 Stream 7
-    cpu::write!(DMA2.s7cr[EN;1], 1);
-
-    if true {
-        // Check if the transfer complete flag is set
-        while cpu::read!(DMA2.hisr[TCIF7;1]) == 0 {
-            if cpu::read!( DMA2.hisr[TEIF7; 1]) == 0b1 {
-                panic!("DMA transfer error interrupt");
-            }
-            if cpu::read!( DMA2.hisr[FEIF7; 1]) == 0b1 {
-                panic!("DMA transfer FIFO error interrupt");
-            }
-            if cpu::read!( DMA2.hisr[DMEIF7; 1]) == 0b1 {
-                panic!("DMA transfer direct mode error interrupt");
-            }
-        }
-
-        // Clear the transfer complete flag
-        cpu::write!(DMA2.hifcr[CTCIF7;1], 1);
-    }
-}
-
-#[cfg(not(feature = "std"))]
-#[cfg(feature = "stm32f405")]
-#[inline(never)]
-pub fn dma_uart1_irq() {
-    if cpu::read!( DMA2.hisr[TEIF7; 1]) == 0b1 {
-        panic!("DMA transfer error interrupt");
-    }
-    if cpu::read!( DMA2.hisr[TCIF7; 1]) == 0b1 {
-        // Clear the transfer complete flag
-        cpu::write!( DMA2.hifcr[CTCIF7; 1], 0b1);
-
-        // TODO
-    } else {
-        panic!("DMA transfer complete flag not set");
-    }
-}
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+pub use usart1_dma::write1_dma;
 
 #[cfg(feature = "stm32f072")]
 pub fn write1(c: u8) {

@@ -9,7 +9,6 @@
 //!
 //! - `FlashReg`: Represents the Flash memory interface registers.
 //! - `RccReg`: Represents the Reset and Clock Control registers.
-//! - `NVICReg`: Represents the Nested Vectored Interrupt Controller registers.
 //! - `GpioReg`: Represents the General-Purpose Input/Output registers.
 //! - `UsartReg`: Represents the Universal Synchronous/Asynchronous Receiver/Transmitter registers.
 //! - `TimAdvReg`: Represents the Advanced Control Timer registers.
@@ -19,7 +18,7 @@
 //!
 //! - `FLASH`: Base address for the Flash registers.
 //! - `RCC`: Base address for the RCC registers.
-//! - `NVIC`: Base address for the NVIC registers.
+//! - `NVIC`: Base address for the NVIC registers (from the SVD tables).
 //! - `GPIOA`, `GPIOB`, `GPIOC`: Base addresses for the GPIO registers.
 //! - `USART1`: Base address for the USART1 registers.
 //! - `TIM1`, `TIM2`: Base addresses for the TIM1 and TIM2 registers.
@@ -62,21 +61,6 @@ extern crate std;
 use std::collections::HashMap;
 #[cfg(feature = "std")]
 use std::sync::Mutex;
-
-#[cfg(feature = "stm32f405")]
-#[repr(C)]
-pub struct NVICReg {
-    pub iser: [u32; 8], // Interrupt Set-Enable Registers
-    pub icer: [u32; 8], // Interrupt Clear-Enable Registers
-    pub ispr: [u32; 8], // Interrupt Set-Pending Registers
-    pub icpr: [u32; 8], // Interrupt Clear-Pending Registers
-    pub iabr: [u32; 8], // Interrupt Active Bit Registers
-    pub ipr: [u32; 60], // Interrupt Priority Registers
-    pub stir: u32,      // Software Trigger Interrupt Register
-}
-
-#[cfg(feature = "stm32f405")]
-pub const NVIC: *mut NVICReg = 0xE000_E100 as *mut NVICReg;
 
 #[inline(always)]
 //#[inline(never)]

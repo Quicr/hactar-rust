@@ -222,6 +222,69 @@ pub mod WWDG {
     }
 }
 
+pub mod NVIC {
+    pub mod iser {
+        pub const SETENA: u8 = 0;
+    }
+    pub mod icer {
+        pub const CLRENA: u8 = 0;
+    }
+    pub mod ispr {
+        pub const SETPEND: u8 = 0;
+    }
+    pub mod icpr {
+        pub const CLRPEND: u8 = 0;
+    }
+    pub mod ipr0 {
+        pub const PRI_00: u8 = 6;
+        pub const PRI_01: u8 = 14;
+        pub const PRI_02: u8 = 22;
+        pub const PRI_03: u8 = 30;
+    }
+    pub mod ipr1 {
+        pub const PRI_40: u8 = 6;
+        pub const PRI_41: u8 = 14;
+        pub const PRI_42: u8 = 22;
+        pub const PRI_43: u8 = 30;
+    }
+    pub mod ipr2 {
+        pub const PRI_80: u8 = 6;
+        pub const PRI_81: u8 = 14;
+        pub const PRI_82: u8 = 22;
+        pub const PRI_83: u8 = 30;
+    }
+    pub mod ipr3 {
+        pub const PRI_120: u8 = 6;
+        pub const PRI_121: u8 = 14;
+        pub const PRI_122: u8 = 22;
+        pub const PRI_123: u8 = 30;
+    }
+    pub mod ipr4 {
+        pub const PRI_160: u8 = 6;
+        pub const PRI_161: u8 = 14;
+        pub const PRI_162: u8 = 22;
+        pub const PRI_163: u8 = 30;
+    }
+    pub mod ipr5 {
+        pub const PRI_200: u8 = 6;
+        pub const PRI_201: u8 = 14;
+        pub const PRI_202: u8 = 22;
+        pub const PRI_203: u8 = 30;
+    }
+    pub mod ipr6 {
+        pub const PRI_240: u8 = 6;
+        pub const PRI_241: u8 = 14;
+        pub const PRI_242: u8 = 22;
+        pub const PRI_243: u8 = 30;
+    }
+    pub mod ipr7 {
+        pub const PRI_280: u8 = 6;
+        pub const PRI_281: u8 = 14;
+        pub const PRI_282: u8 = 22;
+        pub const PRI_283: u8 = 30;
+    }
+}
+
 pub mod RCC {
     pub mod cr {
         pub const HSION: u8 = 0;
@@ -636,6 +699,210 @@ pub struct WwdgReg {
 }
 
 #[repr(C)]
+pub struct NvicReg {
+    pub iser: u32,
+    reserved1: u32,
+    reserved2: u32,
+    reserved3: u32,
+    reserved4: u32,
+    reserved5: u32,
+    reserved6: u32,
+    reserved7: u32,
+    reserved8: u32,
+    reserved9: u32,
+    reserved10: u32,
+    reserved11: u32,
+    reserved12: u32,
+    reserved13: u32,
+    reserved14: u32,
+    reserved15: u32,
+    reserved16: u32,
+    reserved17: u32,
+    reserved18: u32,
+    reserved19: u32,
+    reserved20: u32,
+    reserved21: u32,
+    reserved22: u32,
+    reserved23: u32,
+    reserved24: u32,
+    reserved25: u32,
+    reserved26: u32,
+    reserved27: u32,
+    reserved28: u32,
+    reserved29: u32,
+    reserved30: u32,
+    reserved31: u32,
+    pub icer: u32,
+    reserved32: u32,
+    reserved33: u32,
+    reserved34: u32,
+    reserved35: u32,
+    reserved36: u32,
+    reserved37: u32,
+    reserved38: u32,
+    reserved39: u32,
+    reserved40: u32,
+    reserved41: u32,
+    reserved42: u32,
+    reserved43: u32,
+    reserved44: u32,
+    reserved45: u32,
+    reserved46: u32,
+    reserved47: u32,
+    reserved48: u32,
+    reserved49: u32,
+    reserved50: u32,
+    reserved51: u32,
+    reserved52: u32,
+    reserved53: u32,
+    reserved54: u32,
+    reserved55: u32,
+    reserved56: u32,
+    reserved57: u32,
+    reserved58: u32,
+    reserved59: u32,
+    reserved60: u32,
+    reserved61: u32,
+    reserved62: u32,
+    pub ispr: u32,
+    reserved63: u32,
+    reserved64: u32,
+    reserved65: u32,
+    reserved66: u32,
+    reserved67: u32,
+    reserved68: u32,
+    reserved69: u32,
+    reserved70: u32,
+    reserved71: u32,
+    reserved72: u32,
+    reserved73: u32,
+    reserved74: u32,
+    reserved75: u32,
+    reserved76: u32,
+    reserved77: u32,
+    reserved78: u32,
+    reserved79: u32,
+    reserved80: u32,
+    reserved81: u32,
+    reserved82: u32,
+    reserved83: u32,
+    reserved84: u32,
+    reserved85: u32,
+    reserved86: u32,
+    reserved87: u32,
+    reserved88: u32,
+    reserved89: u32,
+    reserved90: u32,
+    reserved91: u32,
+    reserved92: u32,
+    reserved93: u32,
+    pub icpr: u32,
+    reserved94: u32,
+    reserved95: u32,
+    reserved96: u32,
+    reserved97: u32,
+    reserved98: u32,
+    reserved99: u32,
+    reserved100: u32,
+    reserved101: u32,
+    reserved102: u32,
+    reserved103: u32,
+    reserved104: u32,
+    reserved105: u32,
+    reserved106: u32,
+    reserved107: u32,
+    reserved108: u32,
+    reserved109: u32,
+    reserved110: u32,
+    reserved111: u32,
+    reserved112: u32,
+    reserved113: u32,
+    reserved114: u32,
+    reserved115: u32,
+    reserved116: u32,
+    reserved117: u32,
+    reserved118: u32,
+    reserved119: u32,
+    reserved120: u32,
+    reserved121: u32,
+    reserved122: u32,
+    reserved123: u32,
+    reserved124: u32,
+    reserved125: u32,
+    reserved126: u32,
+    reserved127: u32,
+    reserved128: u32,
+    reserved129: u32,
+    reserved130: u32,
+    reserved131: u32,
+    reserved132: u32,
+    reserved133: u32,
+    reserved134: u32,
+    reserved135: u32,
+    reserved136: u32,
+    reserved137: u32,
+    reserved138: u32,
+    reserved139: u32,
+    reserved140: u32,
+    reserved141: u32,
+    reserved142: u32,
+    reserved143: u32,
+    reserved144: u32,
+    reserved145: u32,
+    reserved146: u32,
+    reserved147: u32,
+    reserved148: u32,
+    reserved149: u32,
+    reserved150: u32,
+    reserved151: u32,
+    reserved152: u32,
+    reserved153: u32,
+    reserved154: u32,
+    reserved155: u32,
+    reserved156: u32,
+    reserved157: u32,
+    reserved158: u32,
+    reserved159: u32,
+    reserved160: u32,
+    reserved161: u32,
+    reserved162: u32,
+    reserved163: u32,
+    reserved164: u32,
+    reserved165: u32,
+    reserved166: u32,
+    reserved167: u32,
+    reserved168: u32,
+    reserved169: u32,
+    reserved170: u32,
+    reserved171: u32,
+    reserved172: u32,
+    reserved173: u32,
+    reserved174: u32,
+    reserved175: u32,
+    reserved176: u32,
+    reserved177: u32,
+    reserved178: u32,
+    reserved179: u32,
+    reserved180: u32,
+    reserved181: u32,
+    reserved182: u32,
+    reserved183: u32,
+    reserved184: u32,
+    reserved185: u32,
+    reserved186: u32,
+    reserved187: u32,
+    reserved188: u32,
+    pub ipr0: u32,
+    pub ipr1: u32,
+    pub ipr2: u32,
+    pub ipr3: u32,
+    pub ipr4: u32,
+    pub ipr5: u32,
+    pub ipr6: u32,
+    pub ipr7: u32,
+}
+
+#[repr(C)]
 pub struct RccReg {
     pub cr: u32,
     pub cfgr: u32,
@@ -713,7 +980,8 @@ pub const WWDG: *mut WwdgReg = 0x40002C00 as *mut WwdgReg;
 // Skipped peripheral: TIM6
 // Skipped peripheral: TIM7
 // Skipped peripheral: EXTI
-// Skipped peripheral: NVIC
+
+pub const NVIC: *mut NvicReg = 0xE000E100 as *mut NvicReg;
 // Skipped peripheral: DMA1
 
 pub const RCC: *mut RccReg = 0x40021000 as *mut RccReg;
@@ -738,3 +1006,160 @@ pub const DBGMCU: *mut DbgmcuReg = 0x40015800 as *mut DbgmcuReg;
 // Skipped peripheral: USB
 // Skipped peripheral: CRS
 // Skipped peripheral: CAN
+
+/// Interrupt vector table, starting at interrupt 0.
+///
+/// Each handler is a weak symbol that goes to ISRDefault. To handle an interrupt,
+/// define a function with the same name in a different crate from this file:
+///
+/// ```ignore
+/// #[unsafe(no_mangle)]
+/// pub extern "C" fn ISRUsb() {}
+/// ```
+#[cfg(all(target_arch = "arm", target_os = "none", feature = "stm32f072"))]
+pub mod ISR {
+    core::arch::global_asm!(
+        ".pushsection .text.ISRDefault,\"ax\",%progbits",
+        ".global ISRDefault",
+        ".type ISRDefault,%function",
+        ".thumb_func",
+        "ISRDefault:",
+        "ldr r0, =Default_Handler",
+        "bx r0",
+        ".ltorg",
+        ".size ISRDefault, . - ISRDefault",
+        ".popsection",
+        ".weak ISRWwdg",
+        ".thumb_set ISRWwdg, ISRDefault",
+        ".weak ISRPvd",
+        ".thumb_set ISRPvd, ISRDefault",
+        ".weak ISRRtc",
+        ".thumb_set ISRRtc, ISRDefault",
+        ".weak ISRFlash",
+        ".thumb_set ISRFlash, ISRDefault",
+        ".weak ISRRccCrs",
+        ".thumb_set ISRRccCrs, ISRDefault",
+        ".weak ISRExti0_1",
+        ".thumb_set ISRExti0_1, ISRDefault",
+        ".weak ISRExti2_3",
+        ".thumb_set ISRExti2_3, ISRDefault",
+        ".weak ISRExti4_15",
+        ".thumb_set ISRExti4_15, ISRDefault",
+        ".weak ISRTsc",
+        ".thumb_set ISRTsc, ISRDefault",
+        ".weak ISRDma1Ch1",
+        ".thumb_set ISRDma1Ch1, ISRDefault",
+        ".weak ISRAdcComp",
+        ".thumb_set ISRAdcComp, ISRDefault",
+        ".weak ISRTim1BrkUpTrgCom",
+        ".thumb_set ISRTim1BrkUpTrgCom, ISRDefault",
+        ".weak ISRTim1Cc",
+        ".thumb_set ISRTim1Cc, ISRDefault",
+        ".weak ISRTim2",
+        ".thumb_set ISRTim2, ISRDefault",
+        ".weak ISRTim3",
+        ".thumb_set ISRTim3, ISRDefault",
+        ".weak ISRTim6Dac",
+        ".thumb_set ISRTim6Dac, ISRDefault",
+        ".weak ISRTim7",
+        ".thumb_set ISRTim7, ISRDefault",
+        ".weak ISRTim14",
+        ".thumb_set ISRTim14, ISRDefault",
+        ".weak ISRTim15",
+        ".thumb_set ISRTim15, ISRDefault",
+        ".weak ISRTim16",
+        ".thumb_set ISRTim16, ISRDefault",
+        ".weak ISRTim17",
+        ".thumb_set ISRTim17, ISRDefault",
+        ".weak ISRI2C1",
+        ".thumb_set ISRI2C1, ISRDefault",
+        ".weak ISRI2C2",
+        ".thumb_set ISRI2C2, ISRDefault",
+        ".weak ISRSpi1",
+        ".thumb_set ISRSpi1, ISRDefault",
+        ".weak ISRSpi2",
+        ".thumb_set ISRSpi2, ISRDefault",
+        ".weak ISRUsart1",
+        ".thumb_set ISRUsart1, ISRDefault",
+        ".weak ISRUsart2",
+        ".thumb_set ISRUsart2, ISRDefault",
+        ".weak ISRUsart3_4",
+        ".thumb_set ISRUsart3_4, ISRDefault",
+        ".weak ISRCecCan",
+        ".thumb_set ISRCecCan, ISRDefault",
+        ".weak ISRUsb",
+        ".thumb_set ISRUsb, ISRDefault",
+    );
+
+    unsafe extern "C" {
+        fn ISRDefault();
+        fn ISRWwdg();
+        fn ISRPvd();
+        fn ISRRtc();
+        fn ISRFlash();
+        fn ISRRccCrs();
+        fn ISRExti0_1();
+        fn ISRExti2_3();
+        fn ISRExti4_15();
+        fn ISRTsc();
+        fn ISRDma1Ch1();
+        fn ISRAdcComp();
+        fn ISRTim1BrkUpTrgCom();
+        fn ISRTim1Cc();
+        fn ISRTim2();
+        fn ISRTim3();
+        fn ISRTim6Dac();
+        fn ISRTim7();
+        fn ISRTim14();
+        fn ISRTim15();
+        fn ISRTim16();
+        fn ISRTim17();
+        fn ISRI2C1();
+        fn ISRI2C2();
+        fn ISRSpi1();
+        fn ISRSpi2();
+        fn ISRUsart1();
+        fn ISRUsart2();
+        fn ISRUsart3_4();
+        fn ISRCecCan();
+        fn ISRUsb();
+    }
+
+    #[unsafe(link_section = ".vector_table.interrupts")]
+    #[unsafe(no_mangle)]
+    #[used]
+    pub static __INTERRUPTS: [unsafe extern "C" fn(); 32] = [
+        ISRWwdg,            // 0
+        ISRPvd,             // 1
+        ISRRtc,             // 2
+        ISRFlash,           // 3
+        ISRRccCrs,          // 4
+        ISRExti0_1,         // 5
+        ISRExti2_3,         // 6
+        ISRExti4_15,        // 7
+        ISRTsc,             // 8
+        ISRDma1Ch1,         // 9
+        ISRDefault,         // 10 is not in the SVD file
+        ISRDefault,         // 11 is not in the SVD file
+        ISRAdcComp,         // 12
+        ISRTim1BrkUpTrgCom, // 13
+        ISRTim1Cc,          // 14
+        ISRTim2,            // 15
+        ISRTim3,            // 16
+        ISRTim6Dac,         // 17
+        ISRTim7,            // 18
+        ISRTim14,           // 19
+        ISRTim15,           // 20
+        ISRTim16,           // 21
+        ISRTim17,           // 22
+        ISRI2C1,            // 23
+        ISRI2C2,            // 24
+        ISRSpi1,            // 25
+        ISRSpi2,            // 26
+        ISRUsart1,          // 27
+        ISRUsart2,          // 28
+        ISRUsart3_4,        // 29
+        ISRCecCan,          // 30
+        ISRUsb,             // 31
+    ];
+}
