@@ -335,8 +335,9 @@ mod ili9341 {
 
         // 0x00: fixed value
         // 0xC1: PCEQ = 1, power saving on; DRV_ena = 0, no extra VCOM drive;
-        //       power control = 0. The datasheet says VGH/VGL only follow the
-        //       PowerCtrl2 table when power control is 3 (0xD9).
+        //       power control = 0. Do not set it to 3 (0xD9), which makes VGH/VGL
+        //       follow the PowerCtrl2 table: with VCI at 3.3 V every setting there
+        //       nominally exceeds the 28 V limit on VGH - VGL (8.3.17, p179).
         // 0x30: DC_ena = 1, ESD discharge path on; DRV_vml = 0; DRV_vmh = 0,
         //       over drive width 1 op_clk
         command_data(Command::PowerCtrlB, &[0x00, 0xC1, 0x30]);
@@ -346,8 +347,9 @@ mod ili9341 {
         //command_data(Command::PowerCtrl1, &[0x1D]); // or 0x23 ???
         command_data(Command::PowerCtrl1, &[0x23]);
 
-        // 0x10: BT = 0, DDVDH = 2 x VCI, VGH = 7 x VCI, VGL = -4 x VCI. Bit 4 has
-        //       no documented function.
+        // 0x10: BT = 0, DDVDH = 2 x VCI, VGH = 7 x VCI, VGL = -4 x VCI. VGH/VGL
+        //       only follow this when PowerCtrlB power control is 3, which it is
+        //       not. Bit 4 has no documented function.
         // Alternative 0x12: BT = 2, as above but VGH = 6 x VCI
         //command_data(Command::PowerCtrl2, &[0x12]); // or 0x10 ???
         command_data(Command::PowerCtrl2, &[0x10]);
@@ -415,9 +417,8 @@ mod ili9341 {
         // 0x00, 0x02: STS = 2, assert the TE output at scan line 2
         command_data(Command::SetTearScanline, &[0x00, 0x02]);
 
-        // 0x00: 3G_enb = 0, 3 gamma control off. The datasheet shows bit 1 as
-        //       always 1, which would make this 0x02 (the default).
-        command_data(Command::Enable3GammaCtrl, &[0x00]);
+        // 0x02: 3G_enb = 0, 3 gamma control off; bit 1 is always 1 (the default)
+        command_data(Command::Enable3GammaCtrl, &[0x02]);
 
         // 0x01: gamma curve 1 (gamma 2.2), the only one defined
         command_data(Command::GammaSet, &[0x01]);
