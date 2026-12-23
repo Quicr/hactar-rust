@@ -5,7 +5,7 @@ Bare rust project for STM32
 Read the [Architecture.md](Architecture.md) document for more
 information.
 
-# Instalations
+# Installations
 
 ```sh
 rustup update
@@ -32,28 +32,23 @@ make
 ```
 
 
-# Running on Board
+# Running UI on Board
 
-Connect up the stlink to board.
+Connect up the stlink to board. Note the first version of dev board 
+has stlink clk and data pins swaped. 
 
 ```sh
-make flash
+make flash-ev19
 ```
 
-or 
+In a separate window, on a mac, can monitor USB console with the ctl 
+program from the link repo
 
 ```sh
-cd crates/ui; cargo flash --chip STM32F405RG --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
-````
-
-
-In a separate window, on a mac, can monitor USB console with
-
-```sh
-screen /dev/tty.usbserial<SOOMETHING> 115200
+cargo run -- monitor ui 
 ```
 
-To exit screen, type ^A^\
+To exit screen, hit ESC
 
 
 # Running with GDB
@@ -70,24 +65,10 @@ and leave running. Then in another window do
 cd crates/ui; cargo run --bin ui --no-default-features --features bsp/board-hactar19,hal/stm32f405 --target=thumbv7em-none-eabihf
 ```
 
-or for the MGMT chip
+# MGMT Chip
 
-from in the main directory, start
-
-```sh
-openocd -f crates/mgmt/openocd.cfg
-```
-
-```shell
-cd crates/mgmt; cargo run --bin mgmt  --no-default-features --features hal/stm32f072 --target=thumbv6m-none-eabi
-```
-this will bring you to gdb prompt where you can type "c" to continue.
-
-Can flash the mgmt chip with (make sure openocd is not running)
-
-```shell
-cd crates/mgmt; cargo flash --chip STM32F072CB --bin mgmt --no-default-features --features hal/stm32f072 --target=thumbv6m-none-eabi --release
-```
+Do not use the MGMT code in this repo yet. Use mgmt code from link 
+repo. 
 
 
 

@@ -59,7 +59,7 @@ pub mod info {
 
     pub const CLOCK_HSE_FREQ: u32 = 12_000_000; // External HSE clock on PH0
 
-    pub const NUM_DEBUG_PINS: usize = 1;
+    pub const NUM_DEBUG_PINS: usize = 0;
     pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOD, 2); // Unused placeholder
 
     // The BSP drives the active-low RGB LEDs as GPIO outputs.
