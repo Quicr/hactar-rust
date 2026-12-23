@@ -54,12 +54,14 @@ pub fn exit(ret: i32) -> ! {
     #[allow(unused_variables)]
     let arg_ptr: *const Args = &args;
 
+    // The registers are named in the operands so the compiler knows they are
+    // used. Loading them with `mov` inside the asm let it pick r0 to hold
+    // arg_ptr, which the first `mov` then overwrote.
     unsafe {
         asm!(
-        "mov r0, #0x20", // from https://github.com/ARM-software/abi-aa/blob/main/semihosting/semihosting.rst#66sys_exit_extended-0x20
-        "mov r1, {0}",
         "bkpt #0xAB", // from https://github.com/ARM-software/abi-aa/blob/main/semihosting/semihosting.rst#4the-semihosting-interface
-        in(reg) arg_ptr,
+        inout("r0") 0x20 => _, // from https://github.com/ARM-software/abi-aa/blob/main/semihosting/semihosting.rst#66sys_exit_extended-0x20
+        in("r1") arg_ptr,
         );
     }
     loop {}

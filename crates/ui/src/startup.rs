@@ -51,7 +51,7 @@ fn panic(_panic: &PanicInfo) -> ! {
     led::set(Color::Red);
     loop {
         #[cfg(feature = "exit")]
-        crate::semihost::exit(0);
+        crate::semihost::exit(1);
     }
 }
 
@@ -104,12 +104,8 @@ pub extern "C" fn Reset_Handler() -> ! {
 #[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler() {
     led::set(Color::Red);
-    semihost::exit_no_status();
-    #[allow(unreachable_code)]
-    loop {
-        #[cfg(feature = "exit")]
-        crate::semihost::exit(0);
-    }
+    // a fault or an unexpected interrupt is a failure
+    semihost::exit(1);
 }
 
 #[cfg(feature = "std")]
