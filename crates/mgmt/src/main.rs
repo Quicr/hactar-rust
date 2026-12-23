@@ -35,14 +35,21 @@ fn main() {
 
     pub const MCLK: gpio::Pin = gpio::Pin(cpu::GPIOA, 8);
 
-    pub const MCLK_FREQ: u32 = 24_000_000;
+    // Must match CLOCK_HSE_FREQ for board-hactar19 in crates/bsp/src/board.rs
+    pub const MCLK_FREQ: u32 = 12_000_000;
     pub const CLOCK_HSE_FREQ: u32 = 16_000_000;
 
     hal::init(CLOCK_HSE_FREQ);
 
-    hal::uart::init1(115_200, CONSOLE_TX, CONSOLE_RX);
+    // Must match CONSOLE_BAUD for board-hactar19 in crates/bsp/src/board.rs.
+    // The USB console runs at the same speed because bytes are forwarded one at
+    // a time with no buffer, so a slower console would lose data from the UI.
+    const UI_BAUD: u64 = 1_000_000;
+    const CONSOLE_BAUD: u64 = UI_BAUD;
 
-    hal::uart::init2(115200, UI_RX, UI_TX);
+    hal::uart::init1(CONSOLE_BAUD, CONSOLE_TX, CONSOLE_RX);
+
+    hal::uart::init2(UI_BAUD, UI_RX, UI_TX);
 
     hal::watch_dog::init();
 
@@ -82,15 +89,17 @@ fn main() {
     UI_NRST.low();
     NET_NRST.low();
 
-    // The length of the reset pulse is however long this message takes to
-    // print: 16 bytes at 115200 baud is about 1.4 ms, far longer than either
-    // chip needs (well under 0.1 ms). If you shorten the message or make
-    // the UART non-blocking, add an explicit delay here instead.
     {
         let str = "MGMT: Starting\r\n";
         for c in str.bytes() {
             hal::uart::write1(c);
         }
+    }
+
+    // Hold reset for at least 1 ms, far longer than either chip needs (well
+    // under 0.1 ms). Each pass takes at least one cycle of the 48 MHz clock.
+    for _ in 0..48_000 {
+        core::hint::spin_loop();
     }
 
     // take chips out of reset: the pins let go and the pull-ups bring NRST
