@@ -30,6 +30,9 @@ const TEXTEDIT_TASK_INFO: TaskInfo = TaskInfo {
     mem_budget_bytes: 300,
 };
 
+/// Code sent by the keyboard for the backspace key.
+const BACKSPACE: char = '\x08';
+
 pub fn recv(
     msg: &Msg,
     sender: &mut crate::mpsc::Sender<Msg>,
@@ -56,15 +59,22 @@ pub fn recv(
                 let text_msg = Msg::PrintClearInputMsg {};
                 sender.send(text_msg);
             } else {
-                if data.buffer.len() < data.buffer.capacity() {
-                    let k = *key as u8;
-                    data.buffer.push(k);
-
-                    let text_msg = Msg::PrintInputMsg {
-                        text: data.buffer.clone(),
-                    };
-                    sender.send(text_msg);
+                if key == &BACKSPACE {
+                    if data.buffer.is_empty() {
+                        return;
+                    }
+                    data.buffer.pop();
+                } else if key.is_ascii_control() || data.buffer.len() >= data.buffer.capacity() {
+                    // not text (such as the MIC and speaker keys), or no room left
+                    return;
+                } else {
+                    data.buffer.push(*key as u8);
                 }
+
+                let text_msg = Msg::PrintInputMsg {
+                    text: data.buffer.clone(),
+                };
+                sender.send(text_msg);
             }
         }
         _ => {
