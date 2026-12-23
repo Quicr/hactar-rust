@@ -5,6 +5,12 @@
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
 
+pub mod FPU_CPACR {
+    pub mod cpacr {
+        pub const CP: u8 = 20;
+    }
+}
+
 pub mod DBG {
     pub mod dbgmcu_idcode {
         pub const DEV_ID: u8 = 0;
@@ -1506,12 +1512,6 @@ pub mod TIM_GEN {
     }
 }
 
-pub mod FPU_CPACR {
-    pub mod cpacr {
-        pub const CP: u8 = 20;
-    }
-}
-
 pub mod FLASH {
     pub mod acr {
         pub const LATENCY: u8 = 0;
@@ -1738,6 +1738,11 @@ pub mod NVIC_STIR {
 }
 
 #[repr(C)]
+pub struct FpuCpacrReg {
+    pub cpacr: u32,
+}
+
+#[repr(C)]
 pub struct DbgReg {
     pub dbgmcu_idcode: u32,
     pub dbgmcu_cr: u32,
@@ -1944,11 +1949,6 @@ pub struct TimGenReg {
     pub dcr: u32,
     pub dmar: u32,
     pub or: u32,
-}
-
-#[repr(C)]
-pub struct FpuCpacrReg {
-    pub cpacr: u32,
 }
 
 #[repr(C)]
@@ -2182,6 +2182,9 @@ pub struct NvicReg {
 pub struct NvicStirReg {
     pub stir: u32,
 }
+// Skipped peripheral: FPU
+
+pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
 // Skipped peripheral: RNG
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
@@ -2271,8 +2274,6 @@ pub const TIM4: *mut TimGenReg = 0x40000800 as *mut TimGenReg;
 // Skipped peripheral: CAN2
 
 pub const FLASH: *mut FlashReg = 0x40023C00 as *mut FlashReg;
-
-pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
 // Skipped peripheral: EXTI
 // Skipped peripheral: OTG_HS_GLOBAL
 // Skipped peripheral: OTG_HS_HOST
