@@ -210,6 +210,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::UsbConnected(connected) => {
                 let _ = connected;
                 debug!("USB connected {} dispatched", connected as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
 
             _ => {}

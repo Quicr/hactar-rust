@@ -65,6 +65,8 @@ impl Data {
             Msg::PttButton(pressed) => self.ptt_on = *pressed,
             Msg::AiButton(pressed) => self.ai_on = *pressed,
             Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
+            // USB power is what charges the battery
+            Msg::UsbConnected(connected) => self.charging = *connected,
             Msg::TxtMsgIn { .. } => self.have_message = true,
             Msg::Keyboard { key } => {
                 // any key press means the user has seen the message
@@ -205,6 +207,15 @@ mod tests {
         for (percent, low) in [(0, true), (19, true), (20, false), (100, false)] {
             data.update(&Msg::BatteryLevel { percent });
             assert_eq!(data.battery_low, low, "{} percent", percent);
+        }
+    }
+
+    #[test]
+    fn test_usb_connected() {
+        let mut data = Data::new();
+        for connected in [true, false] {
+            data.update(&Msg::UsbConnected(connected));
+            assert_eq!(data.charging, connected);
         }
     }
 

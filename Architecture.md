@@ -119,14 +119,13 @@ flowchart LR
 ### Management Data Flow
 
 The MgmtLink task passes on messages from the MGMT CPU. It answers a
-`MgmtPing` itself. The Status task uses `BatteryLevel`. No task uses
-`UsbConnected` yet.
+`MgmtPing` itself. The Status task uses `BatteryLevel` and `UsbConnected`.
 
 ```mermaid
 flowchart LR
     A[MgmtLink] -->|MgmtPing| A
     A -->|BatteryLevel| B[Status]
-    A -->|UsbConnected| C[TBD]
+    A -->|UsbConnected| B
 ```
 
 ### Status Data Flow
@@ -139,6 +138,7 @@ flowchart LR
     A[Buttons] -->|PttButton| B[Status]
     A -->|AiButton| B
     C[MgmtLink] -->|BatteryLevel| B
+    C -->|UsbConnected| B
     D[Crypto] -->|TxtMsgIn| B
     E[Keyboard] -->|Keypress| B
 ```
