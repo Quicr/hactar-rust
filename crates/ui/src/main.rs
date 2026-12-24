@@ -153,6 +153,15 @@ fn main() {
     }
 
     // fib::fib_test();
+
+    let hardware_version = task_mgr.bsp.info.get_hardware_revision();
+    let device_id = task_mgr.bsp.info.get_device_id();
+    if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
+        info!("Hardware version {}, device ID {}", hardware_version, device_id);
+    } else {
+        info!("Hardware version and device ID not available");
+    }
+
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
 

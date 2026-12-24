@@ -27,7 +27,7 @@ const TEXTEDIT_TASK_INFO: TaskInfo = TaskInfo {
     name: b"TextEdit",
     run_every_us: 100_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 300,
+    mem_budget_bytes: 500,
 };
 
 /// Code sent by the keyboard for the backspace key.
