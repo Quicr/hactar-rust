@@ -9,22 +9,27 @@ use nstd::debug;
 /// Structure representing the MgmtLink task.
 pub struct MgmtLinkTask {}
 
-/// Received bytes are left in the UART until there are at least this many.
-const MIN_READ_BYTES: usize = 10;
-
-/// The most bytes read from the UART in one run.
-const MAX_READ_BYTES: usize = 30;
+/// The max size od data in a TLV from MGMT
+const MAX_RX_DATA: usize = 16;
 
 pub struct Data {
     /// Bytes read from the UART. Statically allocated as part of `TaskData`.
-    rx_buf: [u8; MAX_READ_BYTES],
+    rx_sync: [u8; 4], //
+    rx_tag: [u8;2],
+    rx_len: [u8;4],
+    have_heder: bool,
+    rx_data: [u8;  MAX_RX_DATA],
 }
 
 impl Data {
     /// Creates a new `Data` instance with an empty buffer.
     pub const fn new() -> Self {
         Data {
-            rx_buf: [0; MAX_READ_BYTES],
+            rx_sync: [0; 4],
+            rx_tag: [0; 2],
+            rx_len: [0; 4],
+            have_heder: false,
+            rx_data: [0;  MAX_RX_DATA],
         }
     }
 }
@@ -64,6 +69,50 @@ impl Task for MgmtLinkTask {
         task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
+        // read any messages from the MGMT CPU
+        let available = uart::available1();
+        if ( available >= 10 ) && ( task_data.mgmtlink.have_heder == false ) {
+            // read 4 bytes in sync
+            let received = &mut task_data.mgmtlink.rx_sync;
+            for byte in received.iter_mut() {
+                *byte = uart::read1();
+            }
+            debug!("MgmtLink received sync {}", task_data.mgmtlink.rx_sync );
+
+            // read 2 bytes into tag
+            let received = &mut task_data.mgmtlink.rx_tag;
+            for byte in received.iter_mut() {
+                *byte = uart::read1();
+            }
+
+            // read 4 bytes into len
+            let received = &mut task_data.mgmtlink.rx_len;
+            for byte in received.iter_mut() {
+                *byte = uart::read1();
+            }
+
+            let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
+            let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
+
+            debug!("MgmtLink received Tag {} len={}", tag, len );
+            task_data.mgmtlink.have_heder = true;
+        }
+
+        if task_data.mgmtlink.have_heder {
+            let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
+            let available = uart::available1();
+            if  available >= len  as usize {
+                let received = &mut task_data.mgmtlink.rx_data[0..len as usize];
+                for byte in received.iter_mut() {
+                    *byte = uart::read1();
+                }
+
+                debug!("MgmtLink received value of size {}", len );
+                task_data.mgmtlink.have_heder = false;
+
+                // TODO - process the received data
+            }
+        }
         match bsp.mgmtlink.receive() {
             MgmtLinkMessage::InPing => sender.send(Msg::MgmtPing),
             MgmtLinkMessage::InBatteryLevel { percent } => {
@@ -75,15 +124,6 @@ impl Task for MgmtLinkTask {
             MgmtLinkMessage::None | MgmtLinkMessage::OutPong => {}
         }
 
-        let available = uart::available1();
-        if available >= MIN_READ_BYTES {
-            let len = available.min(MAX_READ_BYTES);
-            let received = &mut task_data.mgmtlink.rx_buf[..len];
-            for byte in received.iter_mut() {
-                *byte = uart::read1();
-            }
-            debug!("MgmtLink received {} bytes: {}", len, &received[..]);
-        }
     }
 
     /// Returns the information about the MgmtLink task.
