@@ -90,7 +90,14 @@ fn main() {
     NET_NRST.low();
 
     {
-        let str = "MGMT: Starting\r\n";
+        let str = concat!(
+            "MGMT: Starting\r\n",
+            "MGMT: Version ",
+            env!("CARGO_PKG_VERSION"),
+            " (",
+            env!("GIT_VERSION"),
+            ")\r\n"
+        );
         for c in str.bytes() {
             hal::uart::write1(c);
         }

@@ -32,6 +32,8 @@ pub use msg::Msg;
 use nstd::debug;
 //use crate::tasks::text_edit_task;
 
+const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_VERSION"), ")");
+
 #[cfg(not(feature = "std"))]
 #[unsafe(export_name = "main")]
 #[inline(never)]
@@ -94,7 +96,7 @@ fn main() {
 
     led::set(Color::Blue);
 
-    info!("Starting");
+    info!("Starting version {}", VERSION.as_bytes());
 
     #[cfg(feature = "std")]
     print_memory_sizes();
