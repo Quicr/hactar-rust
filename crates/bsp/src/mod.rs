@@ -124,6 +124,8 @@ impl BSP {
         // setup console early so other modules can use it
         self.console.init();
 
+        self.netlink.init();
+
         self.led.init();
 
         self.debug.init();
