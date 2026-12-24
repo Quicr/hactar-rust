@@ -4,10 +4,13 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use bsp::mgmtlink::MgmtLinkMessage;
 use hal::uart;
-use nstd::debug;
+use nstd::{debug, error};
 
 /// Structure representing the MgmtLink task.
 pub struct MgmtLinkTask {}
+
+/// Every TLV from MGMT starts with this.
+const SYNC_WORD: [u8; 4] = *b"LINK";
 
 /// The max size od data in a TLV from MGMT
 const MAX_RX_DATA: usize = 16;
@@ -79,23 +82,30 @@ impl Task for MgmtLinkTask {
             }
             debug!("MgmtLink received sync {}", task_data.mgmtlink.rx_sync );
 
-            // read 2 bytes into tag
-            let received = &mut task_data.mgmtlink.rx_tag;
-            for byte in received.iter_mut() {
-                *byte = uart::read1();
+            if task_data.mgmtlink.rx_sync != SYNC_WORD {
+                // Lost our place in the stream, so drop everything received so
+                // far and look for a header again in the next bytes to arrive.
+                error!("MgmtLink bad sync word, flushing receive buffer");
+                uart::flush_rx1();
+            } else {
+                // read 2 bytes into tag
+                let received = &mut task_data.mgmtlink.rx_tag;
+                for byte in received.iter_mut() {
+                    *byte = uart::read1();
+                }
+
+                // read 4 bytes into len
+                let received = &mut task_data.mgmtlink.rx_len;
+                for byte in received.iter_mut() {
+                    *byte = uart::read1();
+                }
+
+                let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
+                let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
+
+                debug!("MgmtLink received Tag {} len={}", tag, len );
+                task_data.mgmtlink.have_heder = true;
             }
-
-            // read 4 bytes into len
-            let received = &mut task_data.mgmtlink.rx_len;
-            for byte in received.iter_mut() {
-                *byte = uart::read1();
-            }
-
-            let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
-            let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
-
-            debug!("MgmtLink received Tag {} len={}", tag, len );
-            task_data.mgmtlink.have_heder = true;
         }
 
         if task_data.mgmtlink.have_heder {
