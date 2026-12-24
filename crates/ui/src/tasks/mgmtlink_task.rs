@@ -32,6 +32,8 @@ const TAG_GET_SFRAME_KEY: u16 = 0x24; // no data
 const TAG_SET_SFRAME_KEY: u16 = 0x25; // SFRAME_KEY_SIZE bytes
 const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
 const TAG_USB_CONNECTED: u16 = 60; // 1 byte, 0 or 1
+const TAG_GET_DEVICE_ID: u16 = 0x3D; // no data
+const TAG_SET_DEVICE_ID: u16 = 0x3E; // 4 bytes, big endian u32
 
 /// Tags of the TLVs sent to MGMT.
 const TAG_PONG: u16 = 0x30; // the data from the ping
@@ -39,6 +41,7 @@ const TAG_VERSION: u16 = 0x32; // 4 bytes, little endian u32
 const TAG_SFRAME_KEY: u16 = 0x33; // SFRAME_KEY_SIZE bytes
 const TAG_ACK: u16 = 0x34; // no data
 const TAG_ERROR: u16 = 0x35; // text
+const TAG_DEVICE_ID: u16 = 0x42; // 4 bytes, big endian u32
 
 // The UART has to be able to hold a whole TLV, as the header and the value are
 // each only read once all of their bytes have arrived.
@@ -62,6 +65,10 @@ enum MgmtLinkMessage {
     /// SFrame key, the reply to a get SFrame key request.
     OutSframeKey {
         key: [u8; SFRAME_KEY_SIZE],
+    },
+    /// Device ID, the reply to a get device ID request.
+    OutDeviceId {
+        device_id: u32,
     },
     /// A request that has no other reply was done.
     OutAck,
@@ -130,6 +137,9 @@ fn send(message: MgmtLinkMessage) {
             write_tlv(TAG_VERSION, &u32::from(version).to_le_bytes());
         }
         MgmtLinkMessage::OutSframeKey { key } => write_tlv(TAG_SFRAME_KEY, &key),
+        MgmtLinkMessage::OutDeviceId { device_id } => {
+            write_tlv(TAG_DEVICE_ID, &device_id.to_be_bytes());
+        }
         MgmtLinkMessage::OutAck => write_tlv(TAG_ACK, &[]),
         MgmtLinkMessage::OutError { reason } => write_tlv(TAG_ERROR, reason),
         MgmtLinkMessage::OutPong { data } => write_tlv(TAG_PONG, &data.data[..data.len()]),
@@ -229,7 +239,28 @@ fn parse_tlv(
             info!("MgmtLink set SFrame key");
             MgmtLinkMessage::OutAck
         }
-        (TAG_GET_VERSION | TAG_SET_VERSION | TAG_GET_SFRAME_KEY | TAG_SET_SFRAME_KEY, _) => {
+        (TAG_GET_DEVICE_ID, &[]) => match info.get_device_id() {
+            Ok(device_id) => MgmtLinkMessage::OutDeviceId { device_id },
+            Err(_) => {
+                error!("MgmtLink could not read device ID from EEPROM");
+                MgmtLinkMessage::OutError { reason: b"eeprom" }
+            }
+        },
+        (TAG_SET_DEVICE_ID, &[a, b, c, d]) => {
+            // big endian, so the EEPROM holds the bytes in the order received
+            let device_id = u32::from_be_bytes([a, b, c, d]);
+            if info.set_device_id(device_id).is_err() {
+                error!("MgmtLink could not write device ID to EEPROM");
+                return MgmtLinkMessage::OutError { reason: b"eeprom" };
+            }
+            info!("MgmtLink set device ID {}", device_id);
+            MgmtLinkMessage::OutAck
+        }
+        (
+            TAG_GET_VERSION | TAG_SET_VERSION | TAG_GET_SFRAME_KEY | TAG_SET_SFRAME_KEY
+            | TAG_GET_DEVICE_ID | TAG_SET_DEVICE_ID,
+            _,
+        ) => {
             error!("MgmtLink invalid length for tag={} len={}", tag, len);
             MgmtLinkMessage::OutError { reason: b"length" }
         }
@@ -381,6 +412,13 @@ mod tests {
         assert!(parse(0x25, &[7; 15]) == failed(b"length"));
         assert!(parse(0x25, &[]) == failed(b"length"));
 
+        assert!(parse(0x3D, &[]) == failed(b"eeprom"));
+        assert!(parse(0x3D, &[1]) == failed(b"length"));
+        assert!(parse(0x3E, &[1, 2, 3, 4]) == failed(b"eeprom"));
+        assert!(parse(0x3E, &[1, 2, 3]) == failed(b"length"));
+        assert!(parse(0x3E, &[1, 2, 3, 4, 5]) == failed(b"length"));
+        assert!(parse(0x3E, &[]) == failed(b"length"));
+
         assert!(parse(999, &[1]) == sent(Msg::None));
 
         // a length that does not fit in the buffer must not panic
@@ -398,6 +436,7 @@ mod tests {
         send(MgmtLinkMessage::OutPong { data: Vec::new(0) });
         send(MgmtLinkMessage::OutVersion { version: 19 });
         send(MgmtLinkMessage::OutSframeKey { key: [7; 16] });
+        send(MgmtLinkMessage::OutDeviceId { device_id: 7 });
         send(MgmtLinkMessage::OutAck);
         send(MgmtLinkMessage::OutError { reason: b"eeprom" });
     }
