@@ -36,6 +36,7 @@ block-beta
         RenderTask
         NetLinkTask
         MgmtLinkTask
+        StatusTask
         MetricsTask
       PttTask
       CodecTask
@@ -118,13 +119,28 @@ flowchart LR
 ### Management Data Flow
 
 The MgmtLink task passes on messages from the MGMT CPU. It answers a
-`MgmtPing` itself. No task uses `BatteryLevel` or `UsbConnected` yet.
+`MgmtPing` itself. The Status task uses `BatteryLevel` and `UsbConnected`.
 
 ```mermaid
 flowchart LR
     A[MgmtLink] -->|MgmtPing| A
-    A -->|BatteryLevel| B[TBD]
+    A -->|BatteryLevel| B[Status]
     A -->|UsbConnected| B
+```
+
+### Status Data Flow
+
+The Status task keeps track of the status of the device and sets the LED
+to show it.
+
+```mermaid
+flowchart LR
+    A[Buttons] -->|PttButton| B[Status]
+    A -->|AiButton| B
+    C[MgmtLink] -->|BatteryLevel| B
+    C -->|UsbConnected| B
+    D[Crypto] -->|TxtMsgIn| B
+    E[Keyboard] -->|Keypress| B
 ```
 
 ### Group Selection Data Flow

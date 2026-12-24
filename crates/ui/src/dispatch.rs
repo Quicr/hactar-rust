@@ -29,10 +29,26 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::PttButton(pressed) => {
                 let _ = pressed;
                 debug!("PTT button {} dispatched", pressed as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::AiButton(pressed) => {
                 let _ = pressed;
                 debug!("AI button {} dispatched", pressed as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::VolUpButton(pressed) => {
                 let _ = pressed;
@@ -46,6 +62,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 debug!("Keyboard key press: {} dispatched", key as u8);
 
                 tasks::text_edit_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+
+                tasks::status_task::recv(
                     &msg,
                     &mut task_mgr.sender,
                     &mut task_mgr.bsp,
@@ -151,6 +175,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.data,
                     &mut task_mgr.metrics,
                 );
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::MgmtPing => {
                 debug!("MgmtPing dispatched");
@@ -166,10 +198,26 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::BatteryLevel { percent } => {
                 let _ = percent;
                 debug!("Battery level {} dispatched", percent);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::UsbConnected(connected) => {
                 let _ = connected;
                 debug!("USB connected {} dispatched", connected as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
 
             _ => {}
