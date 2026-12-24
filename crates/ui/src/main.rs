@@ -32,6 +32,8 @@ pub use msg::Msg;
 use nstd::debug;
 //use crate::tasks::text_edit_task;
 
+const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_VERSION"), ")");
+
 #[cfg(not(feature = "std"))]
 #[unsafe(export_name = "main")]
 #[inline(never)]
@@ -94,8 +96,6 @@ fn main() {
 
     led::set(Color::Blue);
 
-    info!("Starting");
-
     #[cfg(feature = "std")]
     print_memory_sizes();
 
@@ -143,6 +143,19 @@ fn main() {
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
+    info!("Starting version {}", VERSION.as_bytes());
+
+    let hardware_version = task_mgr.bsp.info.get_hardware_version();
+    let device_id = task_mgr.bsp.info.get_device_id();
+    if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
+        info!(
+            "Hardware version {}, device ID {}",
+            hardware_version, device_id
+        );
+    } else {
+        info!("Hardware version and device ID not available");
+    }
+    
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
         _ = stack_current;
@@ -160,16 +173,6 @@ fn main() {
     // _ = task_mgr.bsp.info.set_device_id(1);
     // _ = task_mgr.bsp.info.set_hardware_version(19);
 
-    let hardware_version = task_mgr.bsp.info.get_hardware_version();
-    let device_id = task_mgr.bsp.info.get_device_id();
-    if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
-        info!(
-            "Hardware version {}, device ID {}",
-            hardware_version, device_id
-        );
-    } else {
-        info!("Hardware version and device ID not available");
-    }
 
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
