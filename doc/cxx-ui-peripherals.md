@@ -325,6 +325,7 @@ Sources: [`MX_TIM3_Init()`](https://github.com/quicr/hactar/blob/main/firmware/u
 - PWM mode: **PWM1**, polarity **high**, pulse **0**, fast mode **disabled**.
 - Timer update rate: **5 kHz**; one-pulse mode **disabled** (proposed).
 
+
 ## 9. Timer assignments — proposed
 
 Sources: [`MX_TIM2_Init()` through `MX_TIM6_Init()`](https://github.com/quicr/hactar/blob/main/firmware/ui/Core/Src/main.c#L365)
