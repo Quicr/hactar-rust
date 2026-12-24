@@ -8,6 +8,9 @@
 //! - `init1`: Initializes the USART1 peripheral with the specified baud rate.
 //! - `write1`: Sends a byte of data through the USART1 interface.
 //!
+//! On the STM32F405, `write1` puts the byte in a transmit ring buffer and the USART1 interrupt sends it.
+//! On the STM32F072, `write1` waits for the USART and sends the byte itself.
+//!
 //! ## Usage
 //!
 //! The `init1` function should be called during system startup to configure the USART1 peripheral. The `write1` function
@@ -139,14 +142,68 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     cpu::write!( USART1.cr1[TE;1], 1); // transmit enable
     cpu::write!( USART1.cr1[RE;1], 1); // receive enable
     cpu::write!( USART1.cr1[UE;1], 1); // uart enable
+
+    // enable interrupt in NVIC: ISER1 covers interrupts 32 to 63
+    cpu::write!(NVIC.iser1, 1 << (IRQ::USART1 - 32));
 }
 
-#[cfg(feature = "stm32f405")]
+// The simulator has no interrupts to drain a ring buffer, so just write the register.
+#[cfg(all(feature = "std", feature = "stm32f405"))]
 pub fn write1(c: u8) {
-    #[cfg(not(feature = "std"))]
-    while (cpu::read!(USART1.sr[TXE;1]) == 0) {}
     cpu::write!(USART1.dr[DR;8], c as u32);
 }
+
+/// USART1 transmit using the transmit register empty (TXE) interrupt.
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+mod usart1_tx {
+    use super::*;
+    use core::sync::atomic::{Ordering, fence};
+    use nstd::ring::RingBuffer;
+
+    /// Bytes waiting to be transmitted on USART1. `write1` is the only
+    /// producer and `ISRUsart1` is the only consumer.
+    pub(super) static USART1_TX_RING: RingBuffer<32> = RingBuffer::new();
+
+    /// Runs each time USART1 is ready for another byte, and sends the next one
+    /// from the ring buffer. Turns its own interrupt off when there are no more.
+    #[unsafe(no_mangle)]
+    #[inline(never)]
+    pub extern "C" fn ISRUsart1() {
+        if cpu::read!(USART1.sr[TXE;1]) == 0 {
+            return;
+        }
+        match USART1_TX_RING.pop_front() {
+            // writing the data register clears TXE
+            Some(c) => {
+                cpu::write!(USART1.dr, c as u32);
+            }
+            // TXE stays set while idle, so the interrupt would fire forever
+            None => {
+                cpu::write!(USART1.cr1[TXEIE;1], 0);
+            }
+        }
+    }
+
+    /// Queues a byte to be sent on USART1 by the interrupt handler. Only waits
+    /// if the ring buffer is full. Call `init1` first.
+    ///
+    /// Do not call this from an interrupt handler or with interrupts disabled:
+    /// the ring buffer allows only one producer, and when it is full this waits
+    /// for the USART1 interrupt to make space.
+    pub fn write1(c: u8) {
+        while USART1_TX_RING.push_back(c).is_err() {
+            core::hint::spin_loop();
+        }
+        // the byte must be in the ring buffer before the interrupt looks for it
+        fence(Ordering::SeqCst);
+        // If the interrupt handler runs in the middle of this update and turns
+        // TXEIE off, this turns it back on. That only costs one extra interrupt.
+        cpu::write!(USART1.cr1[TXEIE;1], 1);
+    }
+}
+
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+pub use usart1_tx::write1;
 
 #[cfg(any(feature = "std", not(feature = "stm32f405")))]
 pub fn write1_dma(_data: &[u8]) {
@@ -195,6 +252,11 @@ mod usart1_dma {
     /// which the DMA can not reach.
     #[inline(never)]
     pub fn write1_dma(data: &[u8]) {
+        // let bytes queued by `write1` go first, so the two do not get mixed
+        while !usart1_tx::USART1_TX_RING.is_empty() {
+            core::hint::spin_loop();
+        }
+
         // turn on the DMA2 clock, and read back so it is running before use
         cpu::write!(RCC.ahb1enr[DMA2EN;1], 1);
         let _ = cpu::read!(RCC.ahb1enr);
