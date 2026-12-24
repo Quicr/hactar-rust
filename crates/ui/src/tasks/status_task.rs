@@ -268,29 +268,38 @@ mod tests {
     }
 
     #[test]
-    fn test_toggle_keys() {
-        let mut data = Data::new();
-        for (key, color) in [
-            ('w', Color::Purple),
-            ('m', Color::Purple),
-            ('a', Color::Blue), // only shown when the user tries to use the AI
-        ] {
-            data.update(&Msg::Keyboard { key });
-            assert_eq!(data.wifi_ok, key != 'w');
-            assert_eq!(data.moq_ok, key != 'm');
-            assert_eq!(data.ai_ok, key != 'a');
-            assert!(data.color(true) == color);
+    fn test_status_colors() {
+        // the color in the on part, and in the off part, of a blink
+        fn colors(set: fn(&mut Data)) -> (Color, Color) {
+            let mut data = Data::new();
+            set(&mut data);
+            (data.color(true), data.color(false))
+        }
 
+        assert!(colors(|_| {}) == (Color::Blue, Color::Blue));
+        assert!(colors(|d| d.hardware_ok = false) == (Color::Red, Color::Black));
+        assert!(colors(|d| d.software_ok = false) == (Color::Red, Color::Red));
+        assert!(colors(|d| d.wifi_ok = false) == (Color::Purple, Color::Black));
+        assert!(colors(|d| d.moq_ok = false) == (Color::Purple, Color::Purple));
+        assert!(colors(|d| d.charging = true) == (Color::Yellow, Color::Yellow));
+        assert!(colors(|d| d.battery_low = true) == (Color::Yellow, Color::Black));
+    }
+
+    #[test]
+    fn test_typing_does_not_change_status() {
+        let mut data = Data::new();
+        for key in ['w', 'a', 'm', 'h', 's', 'c', 'b'] {
             data.update(&Msg::Keyboard { key });
-            assert!(data.wifi_ok && data.moq_ok && data.ai_ok);
             assert!(data.color(true) == Color::Blue);
+            assert!(data.color(false) == Color::Blue);
+            assert!(data.ai_ok);
         }
     }
 
     #[test]
     fn test_ai_not_working() {
         let mut data = Data::new();
-        data.update(&Msg::Keyboard { key: 'a' });
+        data.ai_ok = false;
         assert!(data.color(true) == Color::Blue);
 
         data.update(&Msg::AiButton(true));
