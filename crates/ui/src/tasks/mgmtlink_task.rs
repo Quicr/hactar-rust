@@ -2,14 +2,14 @@ use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
-use bsp::mgmtlink::MgmtLinkMessage;
 use hal::uart;
-use nstd::{debug, error};
+use nstd::vec::Vec;
+use nstd::{debug, error, info, warn};
 
 /// Structure representing the MgmtLink task.
 pub struct MgmtLinkTask {}
 
-/// Every TLV from MGMT starts with this.
+/// Every TLV to or from MGMT starts with this.
 const SYNC_WORD: [u8; 4] = *b"LINK";
 
 /// The max size od data in a TLV from MGMT
@@ -18,12 +18,55 @@ const MAX_RX_DATA: usize = 16;
 /// Size of the sync, tag and length at the start of a TLV from MGMT
 const RX_HEADER_SIZE: usize = 10;
 
+/// Tags of the TLVs from MGMT.
+const TAG_PING: u16 = 0x20; // any data
+const TAG_GET_VERSION: u16 = 34; // no data
+const TAG_SET_VERSION: u16 = 35; // 4 bytes, little endian u32
+const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
+const TAG_USB_CONNECTED: u16 = 60; // 1 byte, 0 or 1
+
+/// Tags of the TLVs sent to MGMT.
+const TAG_PONG: u16 = 0x30; // the data from the ping
+const TAG_VERSION: u16 = 0x32; // 4 bytes, little endian u32
+const TAG_ACK: u16 = 0x34; // no data
+const TAG_ERROR: u16 = 0x35; // text
+
 // The UART has to be able to hold a whole TLV, as the header and the value are
 // each only read once all of their bytes have arrived.
 const _: () = assert!(
     uart::rx_capacity1() >= RX_HEADER_SIZE + MAX_RX_DATA,
     "USART1 receive ring buffer is too small for a TLV with MAX_RX_DATA bytes"
 );
+
+/// Enum representing different types of MgmtLink messages.
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum MgmtLinkMessage {
+    None,
+    /// MGMT CPU is checking that the UI CPU is alive. Answer with `OutPong`.
+    InPing,
+    /// Battery charge as a number between 0 and 100.
+    InBatteryLevel {
+        percent: u8,
+    },
+    /// USB power was connected (`true`) or removed (`false`).
+    InUsbConnected {
+        connected: bool,
+    },
+    /// Reply to a ping, with the same data as the ping.
+    OutPong {
+        data: Vec<u8, MAX_RX_DATA>,
+    },
+    /// Hardware version, the reply to a get version request.
+    OutVersion {
+        version: u16,
+    },
+    /// A request that has no other reply was done.
+    OutAck,
+    /// A request failed, with a short text that says why.
+    OutError {
+        reason: &'static [u8],
+    },
+}
 
 pub struct Data {
     /// Bytes read from the UART. Statically allocated as part of `TaskData`.
@@ -58,7 +101,7 @@ const MGMTLINK_TASK_INFO: TaskInfo = TaskInfo {
 pub fn recv(
     msg: &Msg,
     _sender: &mut crate::mpsc::Sender<Msg>,
-    bsp: &mut bsp::BSP,
+    _bsp: &mut bsp::BSP,
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
 ) {
@@ -66,9 +109,123 @@ pub fn recv(
 
     match msg {
         Msg::MgmtPing => {
-            bsp.mgmtlink.send(MgmtLinkMessage::OutPong);
+            // this message has no data to send back
+            send(MgmtLinkMessage::OutPong { data: Vec::new(0) });
         }
         _ => {}
+    }
+}
+
+/// Queue a message to be sent to MGMT CPU
+///
+/// The UART to the MGMT CPU is shared with the console, so do not call this
+/// from an interrupt handler: it could end up in the middle of a log line.
+fn send(message: MgmtLinkMessage) {
+    match message {
+        MgmtLinkMessage::OutVersion { version } => {
+            // little endian, unlike the tag and length, as that is what ctl uses
+            write_tlv(TAG_VERSION, &u32::from(version).to_le_bytes());
+        }
+        MgmtLinkMessage::OutAck => write_tlv(TAG_ACK, &[]),
+        MgmtLinkMessage::OutError { reason } => write_tlv(TAG_ERROR, reason),
+        MgmtLinkMessage::OutPong { data } => write_tlv(TAG_PONG, &data.data[..data.len()]),
+        MgmtLinkMessage::None
+        | MgmtLinkMessage::InPing
+        | MgmtLinkMessage::InBatteryLevel { .. }
+        | MgmtLinkMessage::InUsbConnected { .. } => {}
+    }
+}
+
+/// Writes one TLV to the UART: sync word, tag, length and then the value.
+fn write_tlv(tag: u16, value: &[u8]) {
+    let tag = tag.to_be_bytes();
+    let len = (value.len() as u32).to_be_bytes();
+    for part in [&SYNC_WORD[..], &tag, &len, value] {
+        for byte in part {
+            uart::write1(*byte);
+        }
+    }
+}
+
+/// Check if there is a message from MGMT CPU and if so return it.
+/// If there is no message, return `MgmtLinkMessage::None`.
+fn receive() -> MgmtLinkMessage {
+    // TODO read messages from the UART
+    MgmtLinkMessage::None
+}
+
+/// Parse one complete TLV received from the MGMT CPU and pass it on to the
+/// other tasks. A TLV with the wrong length or an invalid value is dropped.
+///
+/// Returns the reply to send to the MGMT CPU, or `MgmtLinkMessage::None` if
+/// there is none.
+///
+/// Only the first `len` bytes of `rx_data` belong to this TLV, the rest is left
+/// over from earlier ones.
+fn parse_tlv(
+    tag: u16,
+    len: u32,
+    rx_data: &[u8; MAX_RX_DATA],
+    sender: &mut crate::mpsc::Sender<Msg>,
+    info: &bsp::info::Info,
+) -> MgmtLinkMessage {
+    let Some(value) = rx_data.get(..len as usize) else {
+        error!("MgmtLink tag={} has bad length {}", tag, len);
+        return MgmtLinkMessage::None;
+    };
+
+    // The slice patterns also check that the length is right for the tag.
+    match (tag, value) {
+        (TAG_PING, _) => {
+            // MGMT checks that it gets the same data back
+            let mut data = Vec::new(0);
+            for byte in value {
+                data.push(*byte);
+            }
+            MgmtLinkMessage::OutPong { data }
+        }
+        (TAG_BATTERY_LEVEL, &[percent]) if percent <= 100 => {
+            sender.send(Msg::BatteryLevel { percent });
+            MgmtLinkMessage::None
+        }
+        (TAG_USB_CONNECTED, &[connected]) if connected <= 1 => {
+            sender.send(Msg::UsbConnected(connected == 1));
+            MgmtLinkMessage::None
+        }
+        (TAG_GET_VERSION, &[]) => match info.get_hardware_version() {
+            Ok(version) => MgmtLinkMessage::OutVersion { version },
+            Err(_) => {
+                error!("MgmtLink could not read hardware version from EEPROM");
+                MgmtLinkMessage::OutError { reason: b"eeprom" }
+            }
+        },
+        (TAG_SET_VERSION, &[a, b, c, d]) => {
+            // little endian, unlike the tag and length, as that is what ctl uses
+            let version = u32::from_le_bytes([a, b, c, d]);
+            // The EEPROM only has space for a u16
+            let Ok(version) = u16::try_from(version) else {
+                error!("MgmtLink hardware version {} is too big", version);
+                return MgmtLinkMessage::OutError { reason: b"version" };
+            };
+            if info.set_hardware_version(version).is_err() {
+                error!("MgmtLink could not write hardware version to EEPROM");
+                return MgmtLinkMessage::OutError { reason: b"eeprom" };
+            }
+            info!("MgmtLink set hardware version {}", version);
+            MgmtLinkMessage::OutAck
+        }
+        (TAG_GET_VERSION | TAG_SET_VERSION, _) => {
+            error!("MgmtLink invalid length for tag={} len={}", tag, len);
+            MgmtLinkMessage::OutError { reason: b"length" }
+        }
+        (TAG_BATTERY_LEVEL | TAG_USB_CONNECTED, _) => {
+            error!("MgmtLink invalid data for tag={} len={}", tag, len);
+            MgmtLinkMessage::None
+        }
+        _ => {
+            warn!("MgmtLink unknown tag={} len={}", tag, len);
+            MgmtLinkMessage::None
+        }
     }
 }
 
@@ -139,10 +296,12 @@ impl Task for MgmtLinkTask {
                 debug!("MgmtLink received tag={} len={}", tag, len );
                 task_data.mgmtlink.have_heder = false;
 
-                // TODO - process the received data
+                let reply =
+                    parse_tlv(tag, len, &task_data.mgmtlink.rx_data, sender, &bsp.info);
+                send(reply);
             }
         }
-        match bsp.mgmtlink.receive() {
+        match receive() {
             MgmtLinkMessage::InPing => sender.send(Msg::MgmtPing),
             MgmtLinkMessage::InBatteryLevel { percent } => {
                 sender.send(Msg::BatteryLevel { percent })
@@ -150,7 +309,11 @@ impl Task for MgmtLinkTask {
             MgmtLinkMessage::InUsbConnected { connected } => {
                 sender.send(Msg::UsbConnected(connected))
             }
-            MgmtLinkMessage::None | MgmtLinkMessage::OutPong => {}
+            MgmtLinkMessage::None
+            | MgmtLinkMessage::OutPong { .. }
+            | MgmtLinkMessage::OutVersion { .. }
+            | MgmtLinkMessage::OutAck
+            | MgmtLinkMessage::OutError { .. } => {}
         }
 
     }
@@ -158,5 +321,78 @@ impl Task for MgmtLinkTask {
     /// Returns the information about the MgmtLink task.
     fn info(&self) -> &'static TaskInfo {
         &MGMTLINK_TASK_INFO
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::channel::mpsc;
+
+    #[test]
+    fn test_parse_tlv() {
+        let (mut sender, receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let info = bsp::info::Info::new();
+
+        // Returns the message sent to the other tasks and the reply to MGMT.
+        let mut parse = |tag: u16, value: &[u8]| {
+            // bytes after the value are left over from earlier TLVs
+            let mut rx_data = [0xFF; MAX_RX_DATA];
+            rx_data[..value.len()].copy_from_slice(value);
+            let reply = parse_tlv(tag, value.len() as u32, &rx_data, &mut sender, &info);
+            let msg = receiver.recv();
+            assert!(receiver.recv() == Msg::None);
+            (msg, reply)
+        };
+        let sent = |msg: Msg| (msg, MgmtLinkMessage::None);
+        let failed = |reason: &'static [u8]| (Msg::None, MgmtLinkMessage::OutError { reason });
+
+        // the reply to a ping has the same data, and nothing from earlier TLVs
+        for ping in [&b""[..], b"hello", &[7; MAX_RX_DATA]] {
+            let (msg, reply) = parse(0x20, ping);
+            assert!(msg == Msg::None);
+            let MgmtLinkMessage::OutPong { data } = reply else {
+                panic!("no pong");
+            };
+            assert_eq!(&data.data[..data.len()], ping);
+        }
+
+        assert!(parse(59, &[0]) == sent(Msg::BatteryLevel { percent: 0 }));
+        assert!(parse(59, &[100]) == sent(Msg::BatteryLevel { percent: 100 }));
+        assert!(parse(59, &[101]) == sent(Msg::None));
+        assert!(parse(59, &[]) == sent(Msg::None));
+        assert!(parse(59, &[1, 2]) == sent(Msg::None));
+
+        assert!(parse(60, &[0]) == sent(Msg::UsbConnected(false)));
+        assert!(parse(60, &[1]) == sent(Msg::UsbConnected(true)));
+        assert!(parse(60, &[2]) == sent(Msg::None));
+        assert!(parse(60, &[]) == sent(Msg::None));
+
+        // The simulator has no EEPROM, so valid requests get as far as that.
+        assert!(parse(34, &[]) == failed(b"eeprom"));
+        assert!(parse(34, &[1]) == failed(b"length"));
+        assert!(parse(35, &[19, 0, 0, 0]) == failed(b"eeprom"));
+        assert!(parse(35, &[0xFF, 0xFF, 0, 0]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 1, 0]) == failed(b"version"));
+        assert!(parse(35, &[0, 19]) == failed(b"length"));
+
+        assert!(parse(999, &[1]) == sent(Msg::None));
+
+        // a length that does not fit in the buffer must not panic
+        let too_long = MAX_RX_DATA as u32 + 1;
+        let reply = parse_tlv(59, too_long, &[0; MAX_RX_DATA], &mut sender, &info);
+        assert!(reply == MgmtLinkMessage::None);
+        assert!(receiver.recv() == Msg::None);
+
+        mpsc::init(); // clean up after test
+    }
+
+    #[test]
+    fn test_send_replies() {
+        // make sure that sending does not panic
+        send(MgmtLinkMessage::OutPong { data: Vec::new(0) });
+        send(MgmtLinkMessage::OutVersion { version: 19 });
+        send(MgmtLinkMessage::OutAck);
+        send(MgmtLinkMessage::OutError { reason: b"eeprom" });
     }
 }
