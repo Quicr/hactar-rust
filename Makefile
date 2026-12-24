@@ -22,8 +22,11 @@ build-sim:
 	cargo run --bin ui --features bsp/board-sim,ui/std,ui/exit
 
 
-flash-ev19:
+flash-ev19-dev:
 	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --features bsp/board-hactar19 --target=thumbv7em-none-eabihf
+
+flash-ev19:
+	cd crates/ui ; cargo flash --chip STM32F405RG --release --bin ui --features bsp/board-hactar19 --target=thumbv7em-none-eabihf
 
 flash-A:
 	cd crates/ui ; cargo flash --chip STM32F405RG --bin ui --features bsp/board-blinkA --target=thumbv7em-none-eabihf

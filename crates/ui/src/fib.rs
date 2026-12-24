@@ -14,10 +14,14 @@ use nstd::log::info;
 /// Function to test performance using the Fibonacci calculation.
 #[allow(dead_code)]
 pub fn fib_test() {
-    // fib*34) getting 1.630 s on bsp
-    // fib(34) getting 0.798 s on rel. Now getting 764 mS - no idea what changed
+    // Old test data from Jan 2025
+    //   fib*34) getting 1.630 s on dev
+    //   fib(34) getting 0.798 s on rel. Now getting 764 mS - no idea what changed
+    // Test data from Dec 24, 2025 on EV19
+    //      dev build fib(34): 1663 mS
+    //  release build fib(34): 797 mS
 
-    bsp::led::set(Color::Blue);
+    bsp::led::set(Color::Teal);
 
     debug::set(0, true);
     let start_time = hal::timer::current_time();
@@ -25,7 +29,7 @@ pub fn fib_test() {
     let end_time = hal::timer::current_time();
     debug::set(0, false);
 
-    led::set(Color::Green);
+    led::set(Color::Blue);
 
     let duration = end_time.sub(start_time);
     let duration_ms = (duration.as_u64()) / 1000; // convert to mS

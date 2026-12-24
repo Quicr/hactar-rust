@@ -108,10 +108,6 @@ fn main() {
 
     data.junk_data[0] = 1;
 
-    //let mut data2 = tasks::TaskData {
-    //    text_edit: tasks::text_edit_task::Data::new(),
-    //};
-
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
     let chat_task = tasks::chat_task::ChatTask {};
@@ -138,8 +134,10 @@ fn main() {
     let text_edit_task = tasks::text_edit_task::TextEditTask {};
     task_mgr.add_task(&text_edit_task);
 
+
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
+
 
     // Keep this last. Stack usage is only reset at the start of each pass over
     // the tasks, so the stack used to print the metrics would be counted
@@ -147,7 +145,6 @@ fn main() {
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
-    led::set(Color::Green);
 
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
@@ -155,7 +152,10 @@ fn main() {
         debug!("Starting stack usage {} bytes of {}", stack_usage, stack_reserved);
     }
 
-    // fib::fib_test();
+    if false {
+        // Run quick performance test - historic results are in fib.rs file
+        fib::fib_test();
+    }
 
     // _ = task_mgr.bsp.info.set_device_id(1);
     // _ = task_mgr.bsp.info.set_hardware_version(19);
@@ -273,7 +273,5 @@ mod tests {
         if true {
             info!("test stack usage: {} bytes", stack_usage);
         }
-
-        led::set(Color::Green);
     }
 }
