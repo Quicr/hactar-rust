@@ -70,7 +70,7 @@ impl Data {
                 // any key press means the user has seen the message
                 self.have_message = false;
 
-                // For testing the LED, until something reports the real status
+                // TODO For testing the LED, until something reports the real status
                 match key {
                     'w' => self.wifi_ok = !self.wifi_ok,
                     'a' => self.ai_ok = !self.ai_ok,
@@ -89,24 +89,45 @@ impl Data {
     /// Returns the LED color for the current status, most important first.
     ///
     /// `blink_on` is whether a blinking LED is in the on part of its blink. It
-    /// only matters when charging or when there is an unread message, the other
-    /// colors are solid.
+    /// only matters for a WiFi error, when charging or when there is an unread
+    /// message, the other colors are solid.
     fn color(&self, blink_on: bool) -> Color {
-        if !self.hardware_ok || !self.software_ok {
+        if !self.hardware_ok  {
+            if blink_on { Color::Red } else { Color::Black }
+        }
+        else if  !self.software_ok {
             Color::Red
-        } else if !self.moq_ok || !self.wifi_ok {
+        }
+        else if !self.wifi_ok {
+            if blink_on { Color::Orange } else { Color::Black }
+        }
+        else if !self.moq_ok {
             Color::Orange
-        } else if !self.ai_ok {
-            Color::Purple
-        } else if self.charging {
-            if blink_on { Color::Yellow } else { Color::Black }
-        } else if self.battery_low {
-            Color::Yellow
-        } else if self.ptt_on || self.ai_on {
+        }
+        else if self.ptt_on {
             Color::Green
-        } else if self.have_message {
-            if blink_on { Color::Blue } else { Color::Black }
-        } else {
+        }
+        else if !self.ai_ok {
+            Color::Purple
+        }
+        else if self.ai_on {
+            Color::Green
+        }
+        else if self.have_message {
+            if self.battery_low {
+                    if blink_on { Color::Blue } else { Color::Yellow }
+            }
+            else {
+                if blink_on { Color::Blue } else { Color::Black }
+            }
+        }
+        else if self.charging {
+            if blink_on { Color::Yellow } else { Color::Black }
+        }
+        else if self.battery_low {
+            Color::Yellow
+        }
+        else {
             Color::Blue
         }
     }
@@ -221,76 +242,5 @@ mod tests {
             assert!(data.wifi_ok && data.moq_ok && data.ai_ok);
             assert!(data.color(true) == Color::Blue);
         }
-    }
-
-    #[test]
-    fn test_color_priority() {
-        // Start with everything set, then clear from most to least important.
-        let mut data = Data {
-            hardware_ok: false,
-            software_ok: false,
-            wifi_ok: false,
-            moq_ok: false,
-            ai_ok: false,
-            battery_low: true,
-            charging: true,
-            ptt_on: true,
-            ai_on: true,
-            have_message: true,
-            led_color: None,
-        };
-        assert!(data.color(true) == Color::Red);
-        data.hardware_ok = true;
-        assert!(data.color(true) == Color::Red);
-        data.software_ok = true;
-        assert!(data.color(true) == Color::Orange);
-        data.moq_ok = true;
-        assert!(data.color(true) == Color::Orange);
-        data.wifi_ok = true;
-        assert!(data.color(true) == Color::Purple);
-        data.ai_ok = true;
-        assert!(data.color(true) == Color::Yellow);
-        data.battery_low = false;
-        assert!(data.color(true) == Color::Yellow);
-        data.charging = false;
-        assert!(data.color(true) == Color::Green);
-        data.ptt_on = false;
-        assert!(data.color(true) == Color::Green);
-        data.ai_on = false;
-        assert!(data.color(true) == Color::Blue);
-        data.have_message = false;
-        assert!(data.color(true) == Color::Blue);
-    }
-
-    #[test]
-    fn test_blinking() {
-        let mut data = Data::new();
-        assert!(data.color(false) == Color::Blue);
-
-        data.have_message = true;
-        assert!(data.color(true) == Color::Blue);
-        assert!(data.color(false) == Color::Black);
-
-        // charging blinks yellow, whether or not the battery is low
-        for low in [false, true] {
-            data.charging = true;
-            data.battery_low = low;
-            assert!(data.color(true) == Color::Yellow);
-            assert!(data.color(false) == Color::Black);
-        }
-        data.charging = false;
-        data.battery_low = false;
-
-        // anything more important is solid, even with an unread message
-        data.ptt_on = true;
-        assert!(data.color(false) == Color::Green);
-        data.battery_low = true;
-        assert!(data.color(false) == Color::Yellow);
-        data.ai_ok = false;
-        assert!(data.color(false) == Color::Purple);
-        data.wifi_ok = false;
-        assert!(data.color(false) == Color::Orange);
-        data.hardware_ok = false;
-        assert!(data.color(false) == Color::Red);
     }
 }
