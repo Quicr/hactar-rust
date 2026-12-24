@@ -89,8 +89,14 @@ impl Data {
     /// Returns the LED color for the current status, most important first.
     ///
     /// `blink_on` is whether a blinking LED is in the on part of its blink. It
-    /// only matters for a WiFi error, when charging or when there is an unread
-    /// message, the other colors are solid.
+    /// only matters for the colors that blink:
+    ///
+    /// * hardware error: red
+    /// * WiFi error: orange
+    /// * unread message: blue, alternating with yellow if the battery is low
+    /// * charging: yellow
+    ///
+    /// All other colors are solid.
     fn color(&self, blink_on: bool) -> Color {
         if !self.hardware_ok  {
             if blink_on { Color::Red } else { Color::Black }
