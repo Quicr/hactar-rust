@@ -154,7 +154,10 @@ fn main() {
 
     // fib::fib_test();
 
-    let hardware_version = task_mgr.bsp.info.get_hardware_revision();
+    // _ = task_mgr.bsp.info.set_device_id(1);
+    // _ = task_mgr.bsp.info.set_hardware_version(19);
+
+    let hardware_version = task_mgr.bsp.info.get_hardware_version();
     let device_id = task_mgr.bsp.info.get_device_id();
     if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
         info!("Hardware version {}, device ID {}", hardware_version, device_id);

@@ -3,8 +3,8 @@
 //! This module provides functionality for retrieving and setting various information
 //! about the device from the EEPROM.
 //!
-//! It includes methods for  getting device ID, secret key, extra random value,
-//! and hardware revision, as well as setting the secret key.
+//! It includes methods for getting and setting the device ID, secret key, extra
+//! random value, and hardware version.
 //!
 //!
 //! ## Functions
@@ -12,10 +12,13 @@
 //! - `init`: Checks that the EEPROM is connected, and formats it if it is blank.
 //! - `format`: Erases all the fields and marks the EEPROM as formatted.
 //! - `get_device_id`: Retrieves the device ID.
+//! - `set_device_id`: Sets the device ID.
 //! - `get_secret_key`: Retrieves the secret key.
-//! - `get_extra_random`: Retrieves some extra static random value stored in EEPROM.
 //! - `set_secret_key`: Sets the secret key.
-//! - `get_hardware_revision`: Retrieves the hardware revision.
+//! - `get_extra_random`: Retrieves some extra static random value stored in EEPROM.
+//! - `set_extra_random`: Sets the extra static random value.
+//! - `get_hardware_version`: Retrieves the hardware version.
+//! - `set_hardware_version`: Sets the hardware version.
 //!
 //! ## EEPROM Layout
 //!
@@ -37,7 +40,8 @@ extern crate std;
 
 use crate::board;
 use hal::i2c;
-use nstd::log::debug;
+use nstd::error;
+use nstd::log::{warn};
 
 const CONFIG_FORMAT_OFFSET: usize = 0;
 const HARDWARE_VERSION_OFFSET: usize = 1;
@@ -69,18 +73,16 @@ impl crate::info::Info {
 
         let mut config_format = [0u8; 1];
         match m24c02::read(CONFIG_FORMAT_OFFSET, &mut config_format) {
-            Ok(()) => debug!("M24C02 EEPROM connected, config format {}", config_format[0]),
-            Err(i2c::Error::Nack) => debug!("M24C02 EEPROM not found: no acknowledge"),
-            Err(i2c::Error::Bus) => debug!("M24C02 EEPROM check failed: I2C bus error"),
-            Err(i2c::Error::Timeout) => debug!("M24C02 EEPROM check failed: I2C timeout"),
+            Ok(()) => () ,
+            Err(i2c::Error::Nack) => error!("M24C02 EEPROM not found: no acknowledge"),
+            Err(i2c::Error::Bus) => error!("M24C02 EEPROM check failed: I2C bus error"),
+            Err(i2c::Error::Timeout) => error!("M24C02 EEPROM check failed: I2C timeout"),
         }
 
         // If the read failed this is still 0, so the EEPROM is left alone
         if config_format[0] == CONFIG_FORMAT_BLANK {
             if self.format().is_ok() {
-                debug!("M24C02 EEPROM was blank, formatted it");
-            } else {
-                debug!("M24C02 EEPROM is blank, but formatting it failed");
+                warn!("M24C02 EEPROM was blank, formatted it");
             }
         }
     }
@@ -107,6 +109,14 @@ impl crate::info::Info {
         Ok(u32::from_be_bytes(data))
     }
 
+    /// Sets the device ID and stores it in EEPROM.
+    ///
+    /// # Arguments
+    /// * `device_id` - A `u32` representing the new device ID.
+    pub fn set_device_id(&self, device_id: u32) -> Result<(), i2c::Error> {
+        m24c02::write(DEVICE_ID_OFFSET, &device_id.to_be_bytes())
+    }
+
     /// Retrieves the secret key.
     ///
     /// # Returns
@@ -129,6 +139,14 @@ impl crate::info::Info {
         Ok(u128::from_be_bytes(data))
     }
 
+    /// Sets the extra static random value and stores it in EEPROM.
+    ///
+    /// # Arguments
+    /// * `extra_random` - A `u128` representing the new extra random value.
+    pub fn set_extra_random(&self, extra_random: u128) -> Result<(), i2c::Error> {
+        m24c02::write(EXTRA_RANDOM_OFFSET, &extra_random.to_be_bytes())
+    }
+
     /// Sets the secret key and stores it in EEPROM.
     ///
     /// # Arguments
@@ -137,15 +155,23 @@ impl crate::info::Info {
         m24c02::write(SECRET_KEY_OFFSET, &key.to_be_bytes())
     }
 
-    /// Retrieves the hardware revision.
+    /// Retrieves the hardware version.
     ///
     /// # Returns
-    /// A `u16` representing the hardware revision, or an error if the EEPROM
+    /// A `u16` representing the hardware version, or an error if the EEPROM
     /// could not be read.
-    pub fn get_hardware_revision(&self) -> Result<u16, i2c::Error> {
+    pub fn get_hardware_version(&self) -> Result<u16, i2c::Error> {
         let mut data = [0u8; 2];
         m24c02::read(HARDWARE_VERSION_OFFSET, &mut data)?;
         Ok(u16::from_be_bytes(data))
+    }
+
+    /// Sets the hardware version and stores it in EEPROM.
+    ///
+    /// # Arguments
+    /// * `version` - A `u16` representing the new hardware version.
+    pub fn set_hardware_version(&self, version: u16) -> Result<(), i2c::Error> {
+        m24c02::write(HARDWARE_VERSION_OFFSET, &version.to_be_bytes())
     }
 }
 
