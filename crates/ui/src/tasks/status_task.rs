@@ -2,6 +2,43 @@
 //!
 //! This task tracks the status of the device and sets the LED to show it.
 
+
+// Color Design Info
+//
+// The goal we would like to get to is following but current code is not yet doing this. 
+//
+// LED 1 Power and Network Status:
+//
+// * Everything is OK (Connected to MoQ + WiFi + Relay + AI) : Solid Blue
+// * Connecting / Searching (WiFI or Moq) : Pulsing Blue
+// * WiFi ok but no MoQ : Pulsing Orange
+// * Network Error (bad credentials or no WiFi): Blinking Orange
+// * Low Battery (<20%) overrides blue state: Solid Yellow
+// * Charging: Pulsing Yellow
+// * Critical Error (Unprogrammed/Fault): Solid Red
+// * Critical Error (Hardware failure): Blinking Red
+// * AI not connected/not working when user attempts to use it: Blinking Purple
+//
+//
+// LED 2 User Activity & Notifications:
+//
+// Used to keep the device calm and reduce cognitive overload, keep this off most of the time except for following.
+//
+// * No messages / actions: Off
+// * Unread messages/notification waiting: Blinking Blue
+// * User error (no headset detected):  Pulsing Purple
+// * Feedback for button pressed (confirmation device registered click) Solid Green when PTT or AI pressed
+//
+//
+// For devices with only one LED:
+//
+// * Unread messages/notification waiting: Blinking Blue
+// * User error (no headset detected): Pulsing Purple
+// * Feedback for button pressed (confirmation device registered click) Solid Green when when PTT or AI pressed
+//
+
+
+
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;
