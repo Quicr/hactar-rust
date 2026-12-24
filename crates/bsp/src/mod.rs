@@ -132,6 +132,9 @@ impl BSP {
 
         // do after timer and console is up
         self.display.init();
+
+        // do after I2C1 and console are up
+        self.info.init();
     }
 
     pub fn validate(&self) {

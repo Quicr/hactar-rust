@@ -9,6 +9,7 @@
 //!
 //! ## Functions
 //!
+//! - `init`: Checks that the EEPROM is connected and logs the result.
 //! - `get_device_id`: Retrieves the device ID.
 //! - `get_secret_key`: Retrieves the secret key.
 //! - `get_extra_random`: Retrieves some extra static random value stored in EEPROM.
@@ -22,6 +23,10 @@ extern crate hal;
 #[cfg(feature = "std")]
 extern crate std;
 
+use crate::board;
+use hal::i2c;
+use nstd::log::debug;
+
 pub struct Info {}
 
 impl crate::info::Info {
@@ -30,8 +35,24 @@ impl crate::info::Info {
         crate::info::Info {}
     }
 
+    /// Checks that the M24C02 EEPROM is connected and logs the result.
+    ///
+    /// The M24C02 has no ID register, so this sends only its address and looks
+    /// for the acknowledge (`doc/m24c02.pdf` sections 4.5 and 5.1.3). No data is
+    /// sent, so the contents of the EEPROM are not changed.
     #[inline(never)]
-    pub fn init(&self) {}
+    pub fn init(&self) {
+        if !board::info::HAS_I2C1 {
+            return;
+        }
+
+        match i2c::write1(board::info::M24C02_ADDR, &[]) {
+            Ok(()) => debug!("M24C02 EEPROM connected"),
+            Err(i2c::Error::Nack) => debug!("M24C02 EEPROM not found: no acknowledge"),
+            Err(i2c::Error::Bus) => debug!("M24C02 EEPROM check failed: I2C bus error"),
+            Err(i2c::Error::Timeout) => debug!("M24C02 EEPROM check failed: I2C timeout"),
+        }
+    }
 
     /// Retrieves the device ID.
     ///

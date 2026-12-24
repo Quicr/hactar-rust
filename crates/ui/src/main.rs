@@ -82,6 +82,10 @@ fn main() {
 
     let mut bsp = bsp::BSP::new();
 
+    // Do before bsp.init so that messages logged by it are not dropped. Nothing
+    // may be logged until bsp.init has set up the console UART.
+    log::init(log_to_console, Level::Debug);
+
     bsp.init();
 
     //#[cfg(debug_assertions)]
@@ -90,7 +94,6 @@ fn main() {
 
     led::set(Color::Blue);
 
-    log::init(log_to_console, Level::Debug);
     info!("Starting");
 
     #[cfg(feature = "std")]

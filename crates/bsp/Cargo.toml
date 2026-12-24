@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 hal.workspace = true
+nstd.workspace = true
 
 [lib]
 name = "bsp"
