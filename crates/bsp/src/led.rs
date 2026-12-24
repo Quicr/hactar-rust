@@ -90,20 +90,20 @@ pub fn set(c: Color) {
         Color::Green => (0, 255, 0),
         Color::Blue => (0, 0, 255),
         Color::Teal => (0, 255, 255),
-        Color::Yellow => (255, 255, 0),
+        Color::Yellow => (180, 255, 0), // toward green, to stand out from orange
         Color::Purple => (255, 0, 255),
-        Color::Orange => (255, 96, 0), // PWM is linear, so less green than on a screen
+        Color::Orange => (255, 64, 0), // toward red, to stand out from yellow
     };
 
     set_rgb(r, g, b);
 }
 
 /// On boards without PWM for the LED, a part of the color above this is on.
-const ON_THRESHOLD: u8 = 64;
+const ON_THRESHOLD: u8 = 32;
 
 /// Sets the LED to any color, with each part from 0 (off) to 255 (fully on).
 ///
-/// On boards without PWM for the LED, each part is on if it is above 64 and
+/// On boards without PWM for the LED, each part is on if it is above 32 and
 /// off otherwise. This makes orange look yellow, and not red, which is for errors.
 pub fn set_rgb(r: u8, g: u8, b: u8) {
     if board::info::HAS_LED_PWM {

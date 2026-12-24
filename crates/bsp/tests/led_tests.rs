@@ -28,10 +28,10 @@ mod tests {
         assert_eq!(duty(), (255, 255, 255));
 
         led::set(Color::Yellow);
-        assert_eq!(duty(), (255, 255, 0));
+        assert_eq!(duty(), (180, 255, 0));
 
         led::set(Color::Orange);
-        assert_eq!(duty(), (255, 96, 0));
+        assert_eq!(duty(), (255, 64, 0));
 
         led::set_rgb(1, 2, 3);
         assert_eq!(duty(), (1, 2, 3));
