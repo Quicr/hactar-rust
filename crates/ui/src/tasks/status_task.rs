@@ -131,9 +131,10 @@ impl Data {
     /// only matters for the colors that blink:
     ///
     /// * hardware error: red
-    /// * WiFi error: orange
-    /// * unread message: blue, alternating with yellow if the battery is low
-    /// * charging: yellow
+    /// * WiFi error: purple
+    /// * unread message: blue, alternating with yellow if charging or the battery
+    ///   is low
+    /// * battery low and not charging: yellow
     ///
     /// All other colors are solid.
     fn color(&self, blink_on: bool) -> Color {
@@ -160,7 +161,10 @@ impl Data {
             }
         }
         else if self.have_message {
-            if self.battery_low {
+            if self.charging  {
+                if blink_on { Color::Blue } else { Color::Yellow }
+            }
+            else if self.battery_low {
                 if blink_on { Color::Blue } else { Color::Yellow }
             }
             else {
@@ -168,10 +172,10 @@ impl Data {
             }
         }
         else if self.charging {
-            if blink_on { Color::Yellow } else { Color::Black }
+            Color::Yellow
         }
         else if self.battery_low {
-            Color::Yellow
+            if blink_on { Color::Yellow } else { Color::Black }
         }
         else {
             Color::Blue
@@ -265,9 +269,9 @@ mod tests {
     fn test_toggle_keys() {
         let mut data = Data::new();
         for (key, color) in [
-            ('w', Color::Orange),
-            ('m', Color::Orange),
-            ('a', Color::Purple),
+            ('w', Color::Purple),
+            ('m', Color::Purple),
+            ('a', Color::Blue), // only shown when the user tries to use the AI
         ] {
             data.update(&Msg::Keyboard { key });
             assert_eq!(data.wifi_ok, key != 'w');
@@ -279,5 +283,18 @@ mod tests {
             assert!(data.wifi_ok && data.moq_ok && data.ai_ok);
             assert!(data.color(true) == Color::Blue);
         }
+    }
+
+    #[test]
+    fn test_ai_not_working() {
+        let mut data = Data::new();
+        data.update(&Msg::Keyboard { key: 'a' });
+        assert!(data.color(true) == Color::Blue);
+
+        data.update(&Msg::AiButton(true));
+        assert!(data.color(true) == Color::Purple);
+
+        data.update(&Msg::AiButton(false));
+        assert!(data.color(true) == Color::Blue);
     }
 }
