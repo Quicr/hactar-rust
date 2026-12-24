@@ -104,7 +104,13 @@ impl Task for MgmtLinkTask {
                 let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
 
                 debug!("MgmtLink received Tag {} len={}", tag, len );
-                task_data.mgmtlink.have_heder = true;
+                if len as usize > MAX_RX_DATA {
+                    // The value would not fit in rx_data
+                    error!("MgmtLink length {} too long, flushing receive buffer", len);
+                    uart::flush_rx1();
+                } else {
+                    task_data.mgmtlink.have_heder = true;
+                }
             }
         }
 
