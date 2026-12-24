@@ -110,15 +110,17 @@ impl Data {
                 self.have_message = false;
 
                 // TODO For testing the LED, until something reports the real status
-                match key {
-                    'w' => self.wifi_ok = !self.wifi_ok,
-                    'a' => self.ai_ok = !self.ai_ok,
-                    'm' => self.moq_ok = !self.moq_ok,
-                    'h' => self.hardware_ok = !self.hardware_ok,
-                    's' => self.software_ok = !self.software_ok,
-                    'c' => self.charging = !self.charging,
-                    'b' => self.battery_low = !self.battery_low,
-                    _ => {}
+                if false {
+                    match key {
+                        'w' => self.wifi_ok = !self.wifi_ok,
+                        'a' => self.ai_ok = !self.ai_ok,
+                        'm' => self.moq_ok = !self.moq_ok,
+                        'h' => self.hardware_ok = !self.hardware_ok,
+                        's' => self.software_ok = !self.software_ok,
+                        'c' => self.charging = !self.charging,
+                        'b' => self.battery_low = !self.battery_low,
+                        _ => {}
+                    }
                 }
             }
             _ => {}
