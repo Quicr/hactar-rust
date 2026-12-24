@@ -78,7 +78,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::EncTxtMsgOut { .. } => {
                 debug!("EncTxtMsgOut dispatched");
 
-                tasks::link_task::recv(
+                tasks::netlink_task::recv(
                     &msg,
                     &mut task_mgr.sender,
                     &mut task_mgr.bsp,

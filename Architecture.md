@@ -34,7 +34,7 @@ block-beta
         ChatTask
         CryptoTask
         RenderTask
-        LinkTask
+        NetLinkTask
         MetricsTask
       PttTask
       CodecTask
@@ -80,7 +80,7 @@ flowchart LR
     B -->|TextInput| C[Chat]
     C -->|TxtMsgOut| D[Crypto]
     B -->|print_input| J[Render]
-    D -->|EncTxtMsgOut| F[Link]
+    D -->|EncTxtMsgOut| F[NetLink]
     C -->|print| J[Render]
     C -->|print_clear| J[Render]
 ```
@@ -89,7 +89,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Link] -->|EncTxtMsgIn| B[Crypto]
+    A[NetLink] -->|EncTxtMsgIn| B[Crypto]
     B -->|TxtMsgIn| C[Chat]
     C -->|print| J[Render]
 ```
@@ -101,14 +101,14 @@ flowchart LR
     A[Audio] -->|AudOut| B[Codec]
     B -->|EncAudOut| C[PTT]
     C -->|AudMsgOut| D[Crypto]
-    D -->|EncAudMsgOut| F[Link]
+    D -->|EncAudMsgOut| F[NetLink]
 ```
 
 ### Inbound Audio Data Flow
 
 ```mermaid
 flowchart LR
-    A[Link] -->|EncAudMsgIn| B[Crypto]
+    A[NetLink] -->|EncAudMsgIn| B[Crypto]
     B -->|AudMsgIn| C[PTT]
     C -->|EncAudIn| J[Codec]
     J -->|AudIn| K[Audio]
@@ -146,7 +146,7 @@ block-beta
       Info
       Audio
       Console
-      Link
+      NetLink
       Led
       Debug
       Battery
@@ -180,7 +180,7 @@ block-beta
     Battery --> ADC
     Console --> UART
     Buttons --> GPIO
-    Link --> UART
+    NetLink --> UART
     SPI --> ILI9341
     UART --> NetCPU
     I2C --> WM8960

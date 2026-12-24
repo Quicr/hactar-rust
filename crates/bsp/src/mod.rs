@@ -55,7 +55,7 @@ pub mod info;
 pub mod inject;
 pub mod keyboard;
 pub mod led;
-pub mod link;
+pub mod netlink;
 pub mod random;
 
 pub struct BSP {
@@ -67,10 +67,9 @@ pub struct BSP {
     pub info: info::Info,
     pub keyboard: keyboard::Keyboard,
     pub led: led::Led,
-    pub netlink: link::Link,
+    pub netlink: netlink::NetLink,
     pub random: random::Random,
     pub inject: inject::Inject,
-    pub link: link::Link,
 }
 
 impl BSP {
@@ -84,10 +83,9 @@ impl BSP {
             info: info::Info::new(),
             keyboard: keyboard::Keyboard::new(),
             led: led::Led::new(),
-            netlink: link::Link::new(),
+            netlink: netlink::NetLink::new(),
             random: random::Random::new(),
             inject: inject::Inject::new(),
-            link: link::Link::new(),
         }
     }
 
