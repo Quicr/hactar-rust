@@ -23,6 +23,7 @@
 //! - `cpu`: Function to access registers on the CPU
 //! - `gpio`: General Purpose Input/Output (GPIO) management.
 //! - `i2c`: I2C bus master, for the audio codec and EEPROM.
+//! - `m24c02`: M24C02 EEPROM on the I2C bus.
 //! - `semihost`: Semihosting support.
 //! - `svd`: Constants from the System View Description (SVD)
 //! - `timer`: Timer configuration and management.
@@ -49,6 +50,8 @@ pub mod clock;
 pub mod cpu;
 pub mod gpio;
 pub mod i2c;
+#[cfg(feature = "stm32f405")]
+pub mod m24c02;
 
 pub mod timer;
 pub mod uart;
