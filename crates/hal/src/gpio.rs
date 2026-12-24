@@ -20,6 +20,7 @@
 //! - `output_open_drain`: Configures the pin as an open-drain output with pull-up, starting low.
 //! - `input_pulldown`: Configures the pin as an input with a pull-down resistor.
 //! - `alt_fun`: Hands the pin to a peripheral (SPI, UART, ...).
+//! - `alt_fun_open_drain`: Hands the pin to a peripheral as open-drain (I2C).
 //! - `pulldown`: Configures the pin with a pull-down resistor.
 //! - `pullup`: Configures the pin with a pull-up resistor.
 //! - `low`: Sets the pin state to low.
@@ -150,6 +151,43 @@ impl Pin {
         } else {
             cpu::write!( gpio.afrh[(pin_num-8)*4;4], af_mode as u32 );
         }
+    }
+
+    /// Hands the pin to a peripheral as open-drain, with no internal pull-up.
+    /// Use for I2C, where the bus has external pull-ups.
+    #[inline(never)]
+    pub fn alt_fun_open_drain(&self, af_mode: u8, fast: bool) {
+        let gpio = self.0;
+        let pin_num = self.1;
+
+        debug_assert!(pin_num < 16);
+        debug_assert!(af_mode < 16);
+
+        // Configure everything first and switch MODER last, so the pin never
+        // drives the line high, even for a few cycles.
+
+        // Set output type to open-drain
+        cpu::write!( gpio.otyper[pin_num*1;1], 0b1);
+
+        // set no pull up , no pull down
+        cpu::write!( gpio.pupdr[pin_num*2;2], 0b00);
+
+        if fast {
+            // set speed to fast
+            cpu::write!( gpio.ospeedr[pin_num*2;2], 0b10);
+        } else {
+            // set speed to slow
+            cpu::write!( gpio.ospeedr[pin_num*2;2], 0b00);
+        }
+
+        if pin_num < 8 {
+            cpu::write!( gpio.afrl[(pin_num)*4;4], af_mode as u32 );
+        } else {
+            cpu::write!( gpio.afrh[(pin_num-8)*4;4], af_mode as u32 );
+        }
+
+        // set mode to alternate function
+        cpu::write!( gpio.moder[pin_num*2;2], 0b10);
     }
 
     /// Open-drain output: the pin can only pull the line to 0 V; `high()`

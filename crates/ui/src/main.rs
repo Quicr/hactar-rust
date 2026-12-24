@@ -82,6 +82,10 @@ fn main() {
 
     let mut bsp = bsp::BSP::new();
 
+    // Do before bsp.init so that messages logged by it are not dropped. Nothing
+    // may be logged until bsp.init has set up the console UART.
+    log::init(log_to_console, Level::Debug);
+
     bsp.init();
 
     //#[cfg(debug_assertions)]
@@ -90,7 +94,6 @@ fn main() {
 
     led::set(Color::Blue);
 
-    log::init(log_to_console, Level::Debug);
     info!("Starting");
 
     #[cfg(feature = "std")]
@@ -150,6 +153,18 @@ fn main() {
     }
 
     // fib::fib_test();
+
+    // _ = task_mgr.bsp.info.set_device_id(1);
+    // _ = task_mgr.bsp.info.set_hardware_version(19);
+
+    let hardware_version = task_mgr.bsp.info.get_hardware_version();
+    let device_id = task_mgr.bsp.info.get_device_id();
+    if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
+        info!("Hardware version {}, device ID {}", hardware_version, device_id);
+    } else {
+        info!("Hardware version and device ID not available");
+    }
+
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
 
