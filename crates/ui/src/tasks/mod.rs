@@ -13,6 +13,7 @@ pub mod metrics_task;
 pub mod mgmtlink_task;
 pub mod netlink_task;
 pub mod render_task;
+pub mod status_task;
 pub mod text_edit_task;
 
 use crate::metrics::Metrics;
@@ -48,6 +49,7 @@ pub struct TaskData {
     pub crypto: crypto_task::Data,
     pub netlink: netlink_task::Data,
     pub mgmtlink: mgmtlink_task::Data,
+    pub status: status_task::Data,
 }
 
 impl TaskData {
@@ -60,6 +62,7 @@ impl TaskData {
             crypto: crypto_task::Data::new(),
             netlink: netlink_task::Data::new(),
             mgmtlink: mgmtlink_task::Data::new(),
+            status: status_task::Data::new(),
             junk_data: [0; JUNK_DATA_SIZE],
         }
     }
@@ -81,7 +84,7 @@ pub trait Task {
 }
 
 /// The maximum number of tasks that can be managed by the `TaskMgr`.
-pub const MAX_TASKS: usize = 10;
+pub const MAX_TASKS: usize = 11;
 
 /// Structure that manages the execution of tasks.
 pub struct TaskMgr<'a> {

@@ -82,6 +82,7 @@ impl Led {
 //
 
 /// Represents the possible colors for the LED.
+#[derive(Copy, Clone, PartialEq, Eq)]
 pub enum Color {
     Black,
     Red, // only used for errors
