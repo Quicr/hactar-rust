@@ -5,11 +5,15 @@
 //!
 //! ## Enums
 //!
-//! - `Color`: An enumeration of possible LED colors (Black, White, Red, Green, Blue).
+//! - `Color`: An enumeration of named LED colors.
 //!
 //! ## Functions
 //!
 //! - `set`: Sets the color of the LEDs based on the provided `Color` enum value.
+//! - `set_rgb`: Sets the LED to any color.
+//!
+//! The LED is driven by PWM on boards with `HAS_LED_PWM`. On other boards the
+//! red, green, and blue parts can only be on or off.
 //!
 //! ## Example
 //!
@@ -20,6 +24,7 @@
 //!  bsp.init();
 //!
 //!  led::set(led::Color::Blue);
+//!  led::set_rgb(255, 40, 0);
 //!  led::set(led::Color::Black); // turn off LED
 //! ```
 //!
@@ -27,6 +32,8 @@
 extern crate hal;
 
 use crate::board;
+use hal::gpio::Pin;
+use hal::pwm;
 
 #[cfg(feature = "std")]
 extern crate std;
@@ -41,9 +48,18 @@ impl Led {
 
     #[inline(never)]
     pub fn init(&self) {
-        board::info::LED_RED_PIN.output_push_pull();
-        board::info::LED_GREEN_PIN.output_push_pull();
-        board::info::LED_BLUE_PIN.output_push_pull();
+        if board::info::HAS_LED_PWM {
+            // start the timer before connecting the pins, so the LED stays off
+            pwm::init3(board::info::LEDS_INVERTED);
+
+            board::info::LED_RED_PIN.alt_fun(pwm::TIM3_AF, false);
+            board::info::LED_GREEN_PIN.alt_fun(pwm::TIM3_AF, false);
+            board::info::LED_BLUE_PIN.alt_fun(pwm::TIM3_AF, false);
+        } else {
+            board::info::LED_RED_PIN.output_push_pull();
+            board::info::LED_GREEN_PIN.output_push_pull();
+            board::info::LED_BLUE_PIN.output_push_pull();
+        }
 
         set(Color::Black);
     }
@@ -67,41 +83,46 @@ pub enum Color {
 
 /// Sets the color of the LED based on the provided `Color` enum value.
 pub fn set(c: Color) {
-    let (mut r, mut g, mut b) = match c {
+    let (r, g, b) = match c {
         Color::Black => (0, 0, 0),
         Color::White => (255, 255, 255),
         Color::Red => (255, 0, 0),
         Color::Green => (0, 255, 0),
         Color::Blue => (0, 0, 255),
         Color::Teal => (0, 255, 255),
-        Color::Yellow => (255, 255, 0),
+        Color::Yellow => (180, 255, 0), // toward green, to stand out from orange
         Color::Purple => (255, 0, 255),
-        Color::Orange => (255, 165, 0),
+        Color::Orange => (255, 64, 0), // toward red, to stand out from yellow
     };
 
-    let invert_leds = board::info::LEDS_INVERTED;
-    if invert_leds {
-        r = 255 - r;
-        g = 255 - g;
-        b = 255 - b;
-    }
+    set_rgb(r, g, b);
+}
 
-    if r > 128 {
-        board::info::LED_RED_PIN.high();
+/// On boards without PWM for the LED, a part of the color above this is on.
+const ON_THRESHOLD: u8 = 32;
+
+/// Sets the LED to any color, with each part from 0 (off) to 255 (fully on).
+///
+/// On boards without PWM for the LED, each part is on if it is above 32 and
+/// off otherwise. This makes orange look yellow, and not red, which is for errors.
+pub fn set_rgb(r: u8, g: u8, b: u8) {
+    if board::info::HAS_LED_PWM {
+        pwm::set3(r, g, b);
     } else {
-        board::info::LED_RED_PIN.low();
-    }
-    if g > 128 {
-        board::info::LED_GREEN_PIN.high();
-    } else {
-        board::info::LED_GREEN_PIN.low();
-    }
-    if b > 128 {
-        board::info::LED_BLUE_PIN.high();
-    } else {
-        board::info::LED_BLUE_PIN.low();
+        set_pin(board::info::LED_RED_PIN, r > ON_THRESHOLD);
+        set_pin(board::info::LED_GREEN_PIN, g > ON_THRESHOLD);
+        set_pin(board::info::LED_BLUE_PIN, b > ON_THRESHOLD);
     }
 
     #[cfg(feature = "std")]
     std::print!("LED: {},{},{}\r\n", r, g, b);
+}
+
+/// Turns one part of the LED on or off, on boards without PWM for the LED.
+fn set_pin(pin: Pin, on: bool) {
+    if on != board::info::LEDS_INVERTED {
+        pin.high();
+    } else {
+        pin.low();
+    }
 }

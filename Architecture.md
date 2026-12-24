@@ -189,6 +189,7 @@ block-beta
       I2C
       I2S
       UART
+      PWM
     end
     block: Hardware
       ILI9341 ("LCD\nILI9341")
@@ -204,6 +205,7 @@ block-beta
     Display --> SPI
     Display --> GPIO
     Led --> GPIO
+    Led --> PWM
     Debug --> GPIO
     Audio --> I2S
     Audio --> I2C
@@ -221,6 +223,7 @@ block-beta
     I2C --> M24C02
     GPIO --> Switches
     GPIO --> LED
+    PWM --> LED
     UART --> CH340
 ```
 

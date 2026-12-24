@@ -60,7 +60,7 @@ const STATUS_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Status__",
     run_every_us: 100_000,
     time_budget_us: 1_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 800,
 };
 
 pub struct Data {
@@ -110,15 +110,17 @@ impl Data {
                 self.have_message = false;
 
                 // TODO For testing the LED, until something reports the real status
-                match key {
-                    'w' => self.wifi_ok = !self.wifi_ok,
-                    'a' => self.ai_ok = !self.ai_ok,
-                    'm' => self.moq_ok = !self.moq_ok,
-                    'h' => self.hardware_ok = !self.hardware_ok,
-                    's' => self.software_ok = !self.software_ok,
-                    'c' => self.charging = !self.charging,
-                    'b' => self.battery_low = !self.battery_low,
-                    _ => {}
+                if false {
+                    match key {
+                        'w' => self.wifi_ok = !self.wifi_ok,
+                        'a' => self.ai_ok = !self.ai_ok,
+                        'm' => self.moq_ok = !self.moq_ok,
+                        'h' => self.hardware_ok = !self.hardware_ok,
+                        's' => self.software_ok = !self.software_ok,
+                        'c' => self.charging = !self.charging,
+                        'b' => self.battery_low = !self.battery_low,
+                        _ => {}
+                    }
                 }
             }
             _ => {}
@@ -131,9 +133,10 @@ impl Data {
     /// only matters for the colors that blink:
     ///
     /// * hardware error: red
-    /// * WiFi error: orange
-    /// * unread message: blue, alternating with yellow if the battery is low
-    /// * charging: yellow
+    /// * WiFi error: purple
+    /// * unread message: blue, alternating with yellow if charging or the battery
+    ///   is low
+    /// * battery low and not charging: yellow
     ///
     /// All other colors are solid.
     fn color(&self, blink_on: bool) -> Color {
@@ -144,22 +147,26 @@ impl Data {
             Color::Red
         }
         else if !self.wifi_ok {
-            if blink_on { Color::Orange } else { Color::Black }
+            if blink_on { Color::Purple } else { Color::Black }
         }
         else if !self.moq_ok {
-            Color::Orange
+            Color::Purple
         }
         else if self.ptt_on {
             Color::Green
         }
-        else if !self.ai_ok {
-            Color::Purple
-        }
         else if self.ai_on {
-            Color::Green
+            if !self.ai_ok {
+                Color::Purple
+            } else {
+                Color::Green
+            }
         }
         else if self.have_message {
-            if self.battery_low {
+            if self.charging  {
+                if blink_on { Color::Blue } else { Color::Yellow }
+            }
+            else if self.battery_low {
                 if blink_on { Color::Blue } else { Color::Yellow }
             }
             else {
@@ -167,10 +174,10 @@ impl Data {
             }
         }
         else if self.charging {
-            if blink_on { Color::Yellow } else { Color::Black }
+            Color::Yellow
         }
         else if self.battery_low {
-            Color::Yellow
+            if blink_on { Color::Yellow } else { Color::Black }
         }
         else {
             Color::Blue
@@ -261,22 +268,44 @@ mod tests {
     }
 
     #[test]
-    fn test_toggle_keys() {
-        let mut data = Data::new();
-        for (key, color) in [
-            ('w', Color::Orange),
-            ('m', Color::Orange),
-            ('a', Color::Purple),
-        ] {
-            data.update(&Msg::Keyboard { key });
-            assert_eq!(data.wifi_ok, key != 'w');
-            assert_eq!(data.moq_ok, key != 'm');
-            assert_eq!(data.ai_ok, key != 'a');
-            assert!(data.color(true) == color);
-
-            data.update(&Msg::Keyboard { key });
-            assert!(data.wifi_ok && data.moq_ok && data.ai_ok);
-            assert!(data.color(true) == Color::Blue);
+    fn test_status_colors() {
+        // the color in the on part, and in the off part, of a blink
+        fn colors(set: fn(&mut Data)) -> (Color, Color) {
+            let mut data = Data::new();
+            set(&mut data);
+            (data.color(true), data.color(false))
         }
+
+        assert!(colors(|_| {}) == (Color::Blue, Color::Blue));
+        assert!(colors(|d| d.hardware_ok = false) == (Color::Red, Color::Black));
+        assert!(colors(|d| d.software_ok = false) == (Color::Red, Color::Red));
+        assert!(colors(|d| d.wifi_ok = false) == (Color::Purple, Color::Black));
+        assert!(colors(|d| d.moq_ok = false) == (Color::Purple, Color::Purple));
+        assert!(colors(|d| d.charging = true) == (Color::Yellow, Color::Yellow));
+        assert!(colors(|d| d.battery_low = true) == (Color::Yellow, Color::Black));
+    }
+
+    #[test]
+    fn test_typing_does_not_change_status() {
+        let mut data = Data::new();
+        for key in ['w', 'a', 'm', 'h', 's', 'c', 'b'] {
+            data.update(&Msg::Keyboard { key });
+            assert!(data.color(true) == Color::Blue);
+            assert!(data.color(false) == Color::Blue);
+            assert!(data.ai_ok);
+        }
+    }
+
+    #[test]
+    fn test_ai_not_working() {
+        let mut data = Data::new();
+        data.ai_ok = false;
+        assert!(data.color(true) == Color::Blue);
+
+        data.update(&Msg::AiButton(true));
+        assert!(data.color(true) == Color::Purple);
+
+        data.update(&Msg::AiButton(false));
+        assert!(data.color(true) == Color::Blue);
     }
 }

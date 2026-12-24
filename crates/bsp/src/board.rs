@@ -20,6 +20,8 @@
 //! - `IS_SIM`: Indicates if the board is a simulation.
 //! - `CLOCK_PLL_M`: The PLL (Phase-Locked Loop) multiplier for the clock.
 //! - `DEBUG1_PIN`: The pin used for debug signal output.
+//! - `HAS_LED_PWM`: Indicates if the red, green, and blue LED pins are TIM3 channels 1, 2, and 3.
+//! - `LEDS_INVERTED`: Indicates if the LEDs are on when their pins are low.
 //! - `LED_RED_PIN`, `LED_GREEN_PIN`, `LED_BLUE_PIN`: Pins for the red, green, and blue LEDs.
 //! - `HAS_PTT_BUTTON`: Indicates if the board has a PTT (Push-To-Talk) button.
 //! - `PTT_BUTTON`: The pin for the PTT button.
@@ -61,7 +63,8 @@ pub mod info {
     pub const NUM_DEBUG_PINS: usize = 0;
     pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOD, 2); // Unused placeholder
 
-    // The BSP drives the active-low RGB LEDs as GPIO outputs.
+    // The RGB LED is active low, on TIM3 channels 1 to 3.
+    pub const HAS_LED_PWM: bool = true;
     pub const LEDS_INVERTED: bool = true;
     pub const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 6);
     pub const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 7);
@@ -172,6 +175,8 @@ pub mod info {
     pub const NUM_DEBUG_PINS: usize = 1;
     pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 8);
 
+    // PA12 has no timer output, so the LED can only be turned on and off.
+    pub const HAS_LED_PWM: bool = false;
     pub const LEDS_INVERTED: bool = false;
     pub const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 12);
     pub const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 11);
@@ -272,6 +277,8 @@ pub mod info {
     pub const NUM_DEBUG_PINS: usize = 0;
     pub const DEBUG1_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 11);
 
+    // The pins are not all on TIM3, but that does not matter in simulation.
+    pub const HAS_LED_PWM: bool = true;
     pub const LEDS_INVERTED: bool = false;
     pub const LED_RED_PIN: gpio::Pin = gpio::Pin(cpu::GPIOA, 6);
     pub const LED_GREEN_PIN: gpio::Pin = gpio::Pin(cpu::GPIOC, 5);
