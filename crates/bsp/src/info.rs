@@ -41,7 +41,7 @@ extern crate std;
 use crate::board;
 use hal::{i2c, m24c02};
 use nstd::error;
-use nstd::log::{warn};
+use nstd::log::warn;
 
 const CONFIG_FORMAT_OFFSET: usize = 0;
 const HARDWARE_VERSION_OFFSET: usize = 1;
@@ -73,7 +73,7 @@ impl crate::info::Info {
 
         let mut config_format = [0u8; 1];
         match read(CONFIG_FORMAT_OFFSET, &mut config_format) {
-            Ok(()) => () ,
+            Ok(()) => (),
             Err(i2c::Error::Nack) => error!("M24C02 EEPROM not found: no acknowledge"),
             Err(i2c::Error::Bus) => error!("M24C02 EEPROM check failed: I2C bus error"),
             Err(i2c::Error::Timeout) => error!("M24C02 EEPROM check failed: I2C timeout"),

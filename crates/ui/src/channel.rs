@@ -56,8 +56,7 @@ pub mod mpsc {
     #[cfg(not(feature = "std"))]
     const NUM_QUEUES: usize = 2;
 
-    static mut Q: [Vec<Msg, Q_SIZE>; NUM_QUEUES] =
-        [Vec::new(Msg::None), Vec::new(Msg::None)];
+    static mut Q: [Vec<Msg, Q_SIZE>; NUM_QUEUES] = [Vec::new(Msg::None), Vec::new(Msg::None)];
 
     //static mut Q: [[Msg; Q_SIZE]; NUM_QUEUES] = [[Msg::None; Q_SIZE]; NUM_QUEUES];
     //static mut Q_LEN: [usize; NUM_QUEUES] = [0; NUM_QUEUES];

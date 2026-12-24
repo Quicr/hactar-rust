@@ -134,10 +134,8 @@ fn main() {
     let text_edit_task = tasks::text_edit_task::TextEditTask {};
     task_mgr.add_task(&text_edit_task);
 
-
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
-
 
     // Keep this last. Stack usage is only reset at the start of each pass over
     // the tasks, so the stack used to print the metrics would be counted
@@ -145,11 +143,13 @@ fn main() {
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
-
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
         _ = stack_current;
-        debug!("Starting stack usage {} bytes of {}", stack_usage, stack_reserved);
+        debug!(
+            "Starting stack usage {} bytes of {}",
+            stack_usage, stack_reserved
+        );
     }
 
     if false {
@@ -163,7 +163,10 @@ fn main() {
     let hardware_version = task_mgr.bsp.info.get_hardware_version();
     let device_id = task_mgr.bsp.info.get_device_id();
     if let (Ok(hardware_version), Ok(device_id)) = (hardware_version, device_id) {
-        info!("Hardware version {}, device ID {}", hardware_version, device_id);
+        info!(
+            "Hardware version {}, device ID {}",
+            hardware_version, device_id
+        );
     } else {
         info!("Hardware version and device ID not available");
     }

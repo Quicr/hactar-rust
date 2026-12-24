@@ -65,7 +65,10 @@ unsafe impl<const N: usize> Sync for RingBuffer<N> {}
 
 impl<const N: usize> RingBuffer<N> {
     const MASK: usize = {
-        assert!(N.is_power_of_two(), "RingBuffer size must be a power of two");
+        assert!(
+            N.is_power_of_two(),
+            "RingBuffer size must be a power of two"
+        );
         N - 1
     };
 

@@ -113,7 +113,6 @@ pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     cpu::write!(USART2.cr1[RE;1], 1); // Receiver enable
 }
 
-
 #[cfg(feature = "stm32f405")]
 #[inline(never)]
 pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {

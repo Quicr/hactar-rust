@@ -119,8 +119,6 @@ pub extern "C" fn Default_Handler() {
     panic!("Default_Handler should never be called in simulation");
 }
 
-
-
 #[cfg(not(feature = "std"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn Exception_Handler_NMI() {

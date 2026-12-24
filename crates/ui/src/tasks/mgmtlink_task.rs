@@ -61,10 +61,10 @@ enum MgmtLinkMessage {
 pub struct Data {
     /// Bytes read from the UART. Statically allocated as part of `TaskData`.
     rx_sync: [u8; 4], //
-    rx_tag: [u8;2],
-    rx_len: [u8;4],
+    rx_tag: [u8; 2],
+    rx_len: [u8; 4],
     have_heder: bool,
-    rx_data: [u8;  MAX_RX_DATA],
+    rx_data: [u8; MAX_RX_DATA],
 }
 
 impl Data {
@@ -75,7 +75,7 @@ impl Data {
             rx_tag: [0; 2],
             rx_len: [0; 4],
             have_heder: false,
-            rx_data: [0;  MAX_RX_DATA],
+            rx_data: [0; MAX_RX_DATA],
         }
     }
 }
@@ -221,7 +221,7 @@ impl Task for MgmtLinkTask {
     ) {
         // read any messages from the MGMT CPU
         let available = uart::available1();
-        if ( available >= RX_HEADER_SIZE ) && ( task_data.mgmtlink.have_heder == false ) {
+        if (available >= RX_HEADER_SIZE) && (task_data.mgmtlink.have_heder == false) {
             // read 4 bytes in sync
             let received = &mut task_data.mgmtlink.rx_sync;
             for byte in received.iter_mut() {
@@ -264,7 +264,7 @@ impl Task for MgmtLinkTask {
         if task_data.mgmtlink.have_heder {
             let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
             let available = uart::available1();
-            if  available >= len  as usize {
+            if available >= len as usize {
                 assert!(task_data.mgmtlink.rx_data.len() >= len as usize);
                 let received = &mut task_data.mgmtlink.rx_data[0..len as usize];
                 for byte in received.iter_mut() {
@@ -273,11 +273,10 @@ impl Task for MgmtLinkTask {
 
                 let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
 
-                debug!("MgmtLink received tag={} len={}", tag, len );
+                debug!("MgmtLink received tag={} len={}", tag, len);
                 task_data.mgmtlink.have_heder = false;
 
-                let reply =
-                    parse_tlv(tag, len, &task_data.mgmtlink.rx_data, sender, &bsp.info);
+                let reply = parse_tlv(tag, len, &task_data.mgmtlink.rx_data, sender, &bsp.info);
                 send(reply);
             }
         }
