@@ -15,6 +15,12 @@ const SYNC_WORD: [u8; 4] = *b"LINK";
 /// The max size od data in a TLV from MGMT
 const MAX_RX_DATA: usize = 16;
 
+/// Size of the SFrame key, an AES-128 key
+const SFRAME_KEY_SIZE: usize = 16;
+
+// A set SFrame key request has to fit in rx_data
+const _: () = assert!(SFRAME_KEY_SIZE <= MAX_RX_DATA);
+
 /// Size of the sync, tag and length at the start of a TLV from MGMT
 const RX_HEADER_SIZE: usize = 10;
 
@@ -22,12 +28,15 @@ const RX_HEADER_SIZE: usize = 10;
 const TAG_PING: u16 = 0x20; // any data
 const TAG_GET_VERSION: u16 = 34; // no data
 const TAG_SET_VERSION: u16 = 35; // 4 bytes, little endian u32
+const TAG_GET_SFRAME_KEY: u16 = 0x24; // no data
+const TAG_SET_SFRAME_KEY: u16 = 0x25; // SFRAME_KEY_SIZE bytes
 const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
 const TAG_USB_CONNECTED: u16 = 60; // 1 byte, 0 or 1
 
 /// Tags of the TLVs sent to MGMT.
 const TAG_PONG: u16 = 0x30; // the data from the ping
 const TAG_VERSION: u16 = 0x32; // 4 bytes, little endian u32
+const TAG_SFRAME_KEY: u16 = 0x33; // SFRAME_KEY_SIZE bytes
 const TAG_ACK: u16 = 0x34; // no data
 const TAG_ERROR: u16 = 0x35; // text
 
@@ -49,6 +58,10 @@ enum MgmtLinkMessage {
     /// Hardware version, the reply to a get version request.
     OutVersion {
         version: u16,
+    },
+    /// SFrame key, the reply to a get SFrame key request.
+    OutSframeKey {
+        key: [u8; SFRAME_KEY_SIZE],
     },
     /// A request that has no other reply was done.
     OutAck,
@@ -84,7 +97,7 @@ impl Data {
 const MGMTLINK_TASK_INFO: TaskInfo = TaskInfo {
     name: b"MgmtLink",
     run_every_us: 100_000,
-    time_budget_us: 10_000,
+    time_budget_us: 15_000,
     mem_budget_bytes: 500,
 };
 
@@ -116,6 +129,7 @@ fn send(message: MgmtLinkMessage) {
             // little endian, unlike the tag and length, as that is what ctl uses
             write_tlv(TAG_VERSION, &u32::from(version).to_le_bytes());
         }
+        MgmtLinkMessage::OutSframeKey { key } => write_tlv(TAG_SFRAME_KEY, &key),
         MgmtLinkMessage::OutAck => write_tlv(TAG_ACK, &[]),
         MgmtLinkMessage::OutError { reason } => write_tlv(TAG_ERROR, reason),
         MgmtLinkMessage::OutPong { data } => write_tlv(TAG_PONG, &data.data[..data.len()]),
@@ -194,7 +208,28 @@ fn parse_tlv(
             info!("MgmtLink set hardware version {}", version);
             MgmtLinkMessage::OutAck
         }
-        (TAG_GET_VERSION | TAG_SET_VERSION, _) => {
+        // The key is the secret key in the EEPROM. Never log it.
+        (TAG_GET_SFRAME_KEY, &[]) => match info.get_secret_key() {
+            Ok(key) => MgmtLinkMessage::OutSframeKey {
+                key: key.to_be_bytes(),
+            },
+            Err(_) => {
+                error!("MgmtLink could not read SFrame key from EEPROM");
+                MgmtLinkMessage::OutError { reason: b"eeprom" }
+            }
+        },
+        (TAG_SET_SFRAME_KEY, value) if value.len() == SFRAME_KEY_SIZE => {
+            let mut key = [0; SFRAME_KEY_SIZE];
+            key.copy_from_slice(value);
+            // big endian, so the EEPROM holds the bytes in the order received
+            if info.set_secret_key(u128::from_be_bytes(key)).is_err() {
+                error!("MgmtLink could not write SFrame key to EEPROM");
+                return MgmtLinkMessage::OutError { reason: b"eeprom" };
+            }
+            info!("MgmtLink set SFrame key");
+            MgmtLinkMessage::OutAck
+        }
+        (TAG_GET_VERSION | TAG_SET_VERSION | TAG_GET_SFRAME_KEY | TAG_SET_SFRAME_KEY, _) => {
             error!("MgmtLink invalid length for tag={} len={}", tag, len);
             MgmtLinkMessage::OutError { reason: b"length" }
         }
@@ -340,6 +375,12 @@ mod tests {
         assert!(parse(35, &[0, 0, 1, 0]) == failed(b"version"));
         assert!(parse(35, &[0, 19]) == failed(b"length"));
 
+        assert!(parse(0x24, &[]) == failed(b"eeprom"));
+        assert!(parse(0x24, &[1]) == failed(b"length"));
+        assert!(parse(0x25, &[7; 16]) == failed(b"eeprom"));
+        assert!(parse(0x25, &[7; 15]) == failed(b"length"));
+        assert!(parse(0x25, &[]) == failed(b"length"));
+
         assert!(parse(999, &[1]) == sent(Msg::None));
 
         // a length that does not fit in the buffer must not panic
@@ -356,6 +397,7 @@ mod tests {
         // make sure that sending does not panic
         send(MgmtLinkMessage::OutPong { data: Vec::new(0) });
         send(MgmtLinkMessage::OutVersion { version: 19 });
+        send(MgmtLinkMessage::OutSframeKey { key: [7; 16] });
         send(MgmtLinkMessage::OutAck);
         send(MgmtLinkMessage::OutError { reason: b"eeprom" });
     }
