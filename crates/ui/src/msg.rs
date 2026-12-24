@@ -63,6 +63,14 @@ pub enum Msg {
     PrintInputMsg {
         text: Vec<u8, 160>,
     },
+    /// The MGMT CPU is checking that the UI CPU is alive.
+    MgmtPing,
+    /// Battery charge reported by the MGMT CPU, as a number between 0 and 100.
+    BatteryLevel {
+        percent: u8,
+    },
+    /// The MGMT CPU reports that USB power was connected (`true`) or removed (`false`).
+    UsbConnected(bool),
     //Shutdown,
     //AiButton(bool),
     //MoqObject { name: u128, group: u64, id: u64 },

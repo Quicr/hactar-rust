@@ -1,4 +1,4 @@
-//! # Link Module
+//! # NetLink Module
 //!
 //! This module provides functionality for sending and receiving messages to the NET CPU.
 
@@ -7,8 +7,8 @@ extern crate hal;
 #[cfg(feature = "std")]
 extern crate std;
 
-/// Enum representing different types of Link messages.
-pub enum LinkMessage {
+/// Enum representing different types of NetLink messages.
+pub enum NetLinkMessage {
     None,
     OutMoqObject {
         object_id: u32,
@@ -38,25 +38,25 @@ pub enum LinkMessage {
     },
 }
 
-pub struct Link {}
+pub struct NetLink {}
 
-impl crate::link::Link {
+impl crate::netlink::NetLink {
     #[inline(never)]
     pub fn new() -> Self {
-        crate::link::Link {}
+        crate::netlink::NetLink {}
     }
 
     #[inline(never)]
     pub fn init(&self) {}
 
     /// Queue a message to be sent to NET CPU
-    pub fn send(&self, _message: LinkMessage) {
+    pub fn send(&self, _message: NetLinkMessage) {
         // Send a message
     }
 
     // Check if there is a message from NET CPU and if so return it.
     // If there is no message, return None.
-    pub fn receive(&self) -> LinkMessage {
-        LinkMessage::None
+    pub fn receive(&self) -> NetLinkMessage {
+        NetLinkMessage::None
     }
 }

@@ -4,8 +4,8 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use nstd::vec::Vec;
 
-/// Structure representing the netLink task.
-pub struct LinkTask {}
+/// Structure representing the NetLink task.
+pub struct NetLinkTask {}
 
 pub struct Data {
     _junk: u32,
@@ -18,9 +18,9 @@ impl Data {
     }
 }
 
-/// Information about the netLink task.
-const LINK_TASK_INFO: TaskInfo = TaskInfo {
-    name: b"Link____",
+/// Information about the NetLink task.
+const NETLINK_TASK_INFO: TaskInfo = TaskInfo {
+    name: b"NetLink_",
     run_every_us: 100_000,
     time_budget_us: 10_000,
     mem_budget_bytes: 500,
@@ -33,7 +33,7 @@ pub fn recv(
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
 ) {
-    let _data = &mut task_data.net_link;
+    let _data = &mut task_data.netlink;
 
     match msg {
         Msg::EncTxtMsgOut {
@@ -66,9 +66,9 @@ pub fn recv(
     }
 }
 
-impl Task for LinkTask {
-    /// Method to execute the netLink task.
-    /// Reads the state of the netLink and sends a message if the state has changed.
+impl Task for NetLinkTask {
+    /// Method to execute the NetLink task.
+    /// Reads the state of the NetLink and sends a message if the state has changed.
     fn run(
         &self,
         _sender: &mut crate::mpsc::Sender<Msg>,
@@ -78,8 +78,8 @@ impl Task for LinkTask {
     ) {
     }
 
-    /// Returns the information about the netLink task.
+    /// Returns the information about the NetLink task.
     fn info(&self) -> &'static TaskInfo {
-        &LINK_TASK_INFO
+        &NETLINK_TASK_INFO
     }
 }

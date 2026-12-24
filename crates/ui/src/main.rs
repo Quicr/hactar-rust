@@ -126,8 +126,11 @@ fn main() {
     let button_task = tasks::buttons_task::ButtonTask {};
     task_mgr.add_task(&button_task);
 
-    let net_link_task = tasks::link_task::LinkTask {};
-    task_mgr.add_task(&net_link_task);
+    let netlink_task = tasks::netlink_task::NetLinkTask {};
+    task_mgr.add_task(&netlink_task);
+
+    let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
+    task_mgr.add_task(&mgmtlink_task);
 
     let render_task = tasks::render_task::RenderTask {};
     task_mgr.add_task(&render_task);
@@ -232,8 +235,11 @@ mod tests {
         let metrics_task = tasks::metrics_task::MetricsTask {};
         task_mgr.add_task(&metrics_task);
 
-        let net_link_task = tasks::link_task::LinkTask {};
-        task_mgr.add_task(&net_link_task);
+        let netlink_task = tasks::netlink_task::NetLinkTask {};
+        task_mgr.add_task(&netlink_task);
+
+        let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
+        task_mgr.add_task(&mgmtlink_task);
 
         let render_task = tasks::render_task::RenderTask {};
         task_mgr.add_task(&render_task);
@@ -255,6 +261,11 @@ mod tests {
             }
             if i == 10 {
                 task_mgr.sender.send(Msg::Keyboard { key: '\r' });
+            }
+            if i == 15 {
+                task_mgr.sender.send(Msg::MgmtPing);
+                task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
+                task_mgr.sender.send(Msg::UsbConnected(true));
             }
         }
 

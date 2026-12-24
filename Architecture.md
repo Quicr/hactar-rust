@@ -34,7 +34,8 @@ block-beta
         ChatTask
         CryptoTask
         RenderTask
-        LinkTask
+        NetLinkTask
+        MgmtLinkTask
         MetricsTask
       PttTask
       CodecTask
@@ -80,7 +81,7 @@ flowchart LR
     B -->|TextInput| C[Chat]
     C -->|TxtMsgOut| D[Crypto]
     B -->|print_input| J[Render]
-    D -->|EncTxtMsgOut| F[Link]
+    D -->|EncTxtMsgOut| F[NetLink]
     C -->|print| J[Render]
     C -->|print_clear| J[Render]
 ```
@@ -89,7 +90,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Link] -->|EncTxtMsgIn| B[Crypto]
+    A[NetLink] -->|EncTxtMsgIn| B[Crypto]
     B -->|TxtMsgIn| C[Chat]
     C -->|print| J[Render]
 ```
@@ -101,17 +102,29 @@ flowchart LR
     A[Audio] -->|AudOut| B[Codec]
     B -->|EncAudOut| C[PTT]
     C -->|AudMsgOut| D[Crypto]
-    D -->|EncAudMsgOut| F[Link]
+    D -->|EncAudMsgOut| F[NetLink]
 ```
 
 ### Inbound Audio Data Flow
 
 ```mermaid
 flowchart LR
-    A[Link] -->|EncAudMsgIn| B[Crypto]
+    A[NetLink] -->|EncAudMsgIn| B[Crypto]
     B -->|AudMsgIn| C[PTT]
     C -->|EncAudIn| J[Codec]
     J -->|AudIn| K[Audio]
+```
+
+### Management Data Flow
+
+The MgmtLink task passes on messages from the MGMT CPU. It answers a
+`MgmtPing` itself. No task uses `BatteryLevel` or `UsbConnected` yet.
+
+```mermaid
+flowchart LR
+    A[MgmtLink] -->|MgmtPing| A
+    A -->|BatteryLevel| B[TBD]
+    A -->|UsbConnected| B
 ```
 
 ### Group Selection Data Flow
@@ -146,7 +159,8 @@ block-beta
       Info
       Audio
       Console
-      Link
+      NetLink
+      MgmtLink
       Led
       Debug
       Battery
@@ -168,6 +182,7 @@ block-beta
       WM8960 ("Audio\nM8960")
       CH340 ("USB\nCH340")
       NetCPU ("NetCPU\nESP32")
+      MgmtCPU ("MgmtCPU\nSTM32F072")
     end
     Keyboard --> GPIO
     Display --> SPI
@@ -180,9 +195,11 @@ block-beta
     Battery --> ADC
     Console --> UART
     Buttons --> GPIO
-    Link --> UART
+    NetLink --> UART
+    MgmtLink --> UART
     SPI --> ILI9341
     UART --> NetCPU
+    UART --> MgmtCPU
     I2C --> WM8960
     I2S --> WM8960
     I2C --> M24C02
