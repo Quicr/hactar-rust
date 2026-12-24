@@ -50,7 +50,6 @@ compile_error!(
     "Must specify only a single board as a feature. Try --no-default-features --features=board-sim"
 );
 
-
 /// Hactar V19 UI pin assignments from `ui-peripherals-agents.md`.
 #[cfg(feature = "board-hactar19")]
 pub mod info {
@@ -263,7 +262,6 @@ pub mod info {
     pub const ES8311_ADDR: u8 = 0x18 << 1;
 }
 
-
 #[cfg(feature = "board-sim")]
 pub mod info {
     use hal::cpu;
@@ -299,7 +297,7 @@ pub mod info {
     pub const CONSOLE_TX: gpio::Pin = gpio::Pin(cpu::GPIOA, 9);
     pub const CONSOLE_RX: gpio::Pin = gpio::Pin(cpu::GPIOA, 10);
     pub const CONSOLE_BAUD: u64 = 115_200;
-    
+
     // Pins to MGMT
     pub const UI_STAT: gpio::Pin = gpio::Pin(cpu::GPIOC, 11);
 

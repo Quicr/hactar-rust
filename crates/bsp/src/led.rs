@@ -81,7 +81,6 @@ impl Led {
 // * Feedback for button pressed (confirmation device registered click) Solid Green when when PTT or AI pressed
 //
 
-
 /// Represents the possible colors for the LED.
 pub enum Color {
     Black,
