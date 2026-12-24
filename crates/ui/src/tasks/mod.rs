@@ -10,6 +10,7 @@ pub mod crypto_task;
 pub mod fib_task;
 pub mod keyboard_task;
 pub mod metrics_task;
+pub mod mgmtlink_task;
 pub mod netlink_task;
 pub mod render_task;
 pub mod text_edit_task;
@@ -46,6 +47,7 @@ pub struct TaskData {
     pub render: render_task::Data,
     pub crypto: crypto_task::Data,
     pub netlink: netlink_task::Data,
+    pub mgmtlink: mgmtlink_task::Data,
 }
 
 impl TaskData {
@@ -57,6 +59,7 @@ impl TaskData {
             render: render_task::Data::new(),
             crypto: crypto_task::Data::new(),
             netlink: netlink_task::Data::new(),
+            mgmtlink: mgmtlink_task::Data::new(),
             junk_data: [0; JUNK_DATA_SIZE],
         }
     }

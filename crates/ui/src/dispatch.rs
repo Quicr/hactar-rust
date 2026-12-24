@@ -152,6 +152,25 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
+            msg::Msg::MgmtPing => {
+                debug!("MgmtPing dispatched");
+
+                tasks::mgmtlink_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::BatteryLevel { percent } => {
+                let _ = percent;
+                debug!("Battery level {} dispatched", percent);
+            }
+            msg::Msg::UsbConnected(connected) => {
+                let _ = connected;
+                debug!("USB connected {} dispatched", connected as u8);
+            }
 
             _ => {}
         }

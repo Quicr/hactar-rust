@@ -129,6 +129,9 @@ fn main() {
     let netlink_task = tasks::netlink_task::NetLinkTask {};
     task_mgr.add_task(&netlink_task);
 
+    let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
+    task_mgr.add_task(&mgmtlink_task);
+
     let render_task = tasks::render_task::RenderTask {};
     task_mgr.add_task(&render_task);
 
@@ -235,6 +238,9 @@ mod tests {
         let netlink_task = tasks::netlink_task::NetLinkTask {};
         task_mgr.add_task(&netlink_task);
 
+        let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
+        task_mgr.add_task(&mgmtlink_task);
+
         let render_task = tasks::render_task::RenderTask {};
         task_mgr.add_task(&render_task);
 
@@ -255,6 +261,11 @@ mod tests {
             }
             if i == 10 {
                 task_mgr.sender.send(Msg::Keyboard { key: '\r' });
+            }
+            if i == 15 {
+                task_mgr.sender.send(Msg::MgmtPing);
+                task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
+                task_mgr.sender.send(Msg::UsbConnected(true));
             }
         }
 

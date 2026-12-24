@@ -35,6 +35,7 @@ block-beta
         CryptoTask
         RenderTask
         NetLinkTask
+        MgmtLinkTask
         MetricsTask
       PttTask
       CodecTask
@@ -114,6 +115,18 @@ flowchart LR
     J -->|AudIn| K[Audio]
 ```
 
+### Management Data Flow
+
+The MgmtLink task passes on messages from the MGMT CPU. It answers a
+`MgmtPing` itself. No task uses `BatteryLevel` or `UsbConnected` yet.
+
+```mermaid
+flowchart LR
+    A[MgmtLink] -->|MgmtPing| A
+    A -->|BatteryLevel| B[TBD]
+    A -->|UsbConnected| B
+```
+
 ### Group Selection Data Flow
 
 TODO - describe how the group selection works
@@ -147,6 +160,7 @@ block-beta
       Audio
       Console
       NetLink
+      MgmtLink
       Led
       Debug
       Battery
@@ -168,6 +182,7 @@ block-beta
       WM8960 ("Audio\nM8960")
       CH340 ("USB\nCH340")
       NetCPU ("NetCPU\nESP32")
+      MgmtCPU ("MgmtCPU\nSTM32F072")
     end
     Keyboard --> GPIO
     Display --> SPI
@@ -181,8 +196,10 @@ block-beta
     Console --> UART
     Buttons --> GPIO
     NetLink --> UART
+    MgmtLink --> UART
     SPI --> ILI9341
     UART --> NetCPU
+    UART --> MgmtCPU
     I2C --> WM8960
     I2S --> WM8960
     I2C --> M24C02

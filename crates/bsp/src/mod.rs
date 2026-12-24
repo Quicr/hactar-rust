@@ -14,6 +14,7 @@
 //! - `info`: Provides information from the EEPROM.
 //! - `keyboard`: Manages the keyboard interface, get key events.
 //! - `led`: Manages the output of the LED on the board
+//! - `mgmtlink`: Manages communication to the MGMT CPU
 //! - `netlink`: Manages  communication to the NET CPU
 //!
 //! ## Structs
@@ -55,6 +56,7 @@ pub mod info;
 pub mod inject;
 pub mod keyboard;
 pub mod led;
+pub mod mgmtlink;
 pub mod netlink;
 pub mod random;
 
@@ -67,6 +69,7 @@ pub struct BSP {
     pub info: info::Info,
     pub keyboard: keyboard::Keyboard,
     pub led: led::Led,
+    pub mgmtlink: mgmtlink::MgmtLink,
     pub netlink: netlink::NetLink,
     pub random: random::Random,
     pub inject: inject::Inject,
@@ -83,6 +86,7 @@ impl BSP {
             info: info::Info::new(),
             keyboard: keyboard::Keyboard::new(),
             led: led::Led::new(),
+            mgmtlink: mgmtlink::MgmtLink::new(),
             netlink: netlink::NetLink::new(),
             random: random::Random::new(),
             inject: inject::Inject::new(),
