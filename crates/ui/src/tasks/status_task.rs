@@ -60,7 +60,7 @@ const STATUS_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Status__",
     run_every_us: 100_000,
     time_budget_us: 1_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 800,
 };
 
 pub struct Data {
