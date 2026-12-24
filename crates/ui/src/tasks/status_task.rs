@@ -144,19 +144,20 @@ impl Data {
             Color::Red
         }
         else if !self.wifi_ok {
-            if blink_on { Color::Orange } else { Color::Black }
+            if blink_on { Color::Purple } else { Color::Black }
         }
         else if !self.moq_ok {
-            Color::Orange
+            Color::Purple
         }
         else if self.ptt_on {
             Color::Green
         }
-        else if !self.ai_ok {
-            Color::Purple
-        }
         else if self.ai_on {
-            Color::Green
+            if !self.ai_ok {
+                Color::Purple
+            } else {
+                Color::Green
+            }
         }
         else if self.have_message {
             if self.battery_low {
