@@ -10,6 +10,7 @@
 //! - `read1`: Returns the next byte received on USART1, waiting for one if needed.
 //! - `available1`: Returns how many received bytes `read1` can return without waiting (STM32F405 only).
 //! - `flush_rx1`: Discards the received bytes that have not been read (STM32F405 only).
+//! - `rx_capacity1`: Returns the most received bytes that can be waiting to be read (STM32F405 only).
 //! - `empty1`: Returns true if there is no received byte to read.
 //!
 //! On the STM32F405, `write1` puts the byte in a transmit ring buffer and the USART1 interrupt sends it.
@@ -232,6 +233,11 @@ mod usart1_rx {
         }
     }
 
+    /// The most received bytes that can be waiting to be read.
+    pub const fn rx_capacity1() -> usize {
+        USART1_RX_RING.capacity()
+    }
+
     /// Number of received bytes that `read1` can return without waiting.
     pub fn available1() -> usize {
         USART1_RX_RING.len()
@@ -268,7 +274,7 @@ mod usart1_rx {
 }
 
 #[cfg(feature = "stm32f405")]
-pub use usart1_rx::{available1, empty1, flush_rx1, read1};
+pub use usart1_rx::{available1, empty1, flush_rx1, read1, rx_capacity1};
 
 /// USART1 has one interrupt for both directions. Runs when a byte has been
 /// received, and when USART1 is ready to send another one.

@@ -15,6 +15,16 @@ const SYNC_WORD: [u8; 4] = *b"LINK";
 /// The max size od data in a TLV from MGMT
 const MAX_RX_DATA: usize = 16;
 
+/// Size of the sync, tag and length at the start of a TLV from MGMT
+const RX_HEADER_SIZE: usize = 10;
+
+// The UART has to be able to hold a whole TLV, as the header and the value are
+// each only read once all of their bytes have arrived.
+const _: () = assert!(
+    uart::rx_capacity1() >= RX_HEADER_SIZE + MAX_RX_DATA,
+    "USART1 receive ring buffer is too small for a TLV with MAX_RX_DATA bytes"
+);
+
 pub struct Data {
     /// Bytes read from the UART. Statically allocated as part of `TaskData`.
     rx_sync: [u8; 4], //
@@ -74,13 +84,13 @@ impl Task for MgmtLinkTask {
     ) {
         // read any messages from the MGMT CPU
         let available = uart::available1();
-        if ( available >= 10 ) && ( task_data.mgmtlink.have_heder == false ) {
+        if ( available >= RX_HEADER_SIZE ) && ( task_data.mgmtlink.have_heder == false ) {
             // read 4 bytes in sync
             let received = &mut task_data.mgmtlink.rx_sync;
             for byte in received.iter_mut() {
                 *byte = uart::read1();
             }
-            debug!("MgmtLink received sync {}", task_data.mgmtlink.rx_sync );
+            //debug!("MgmtLink received sync {}", task_data.mgmtlink.rx_sync );
 
             if task_data.mgmtlink.rx_sync != SYNC_WORD {
                 // Lost our place in the stream, so drop everything received so
@@ -100,10 +110,10 @@ impl Task for MgmtLinkTask {
                     *byte = uart::read1();
                 }
 
-                let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
+                let _tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
                 let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
 
-                debug!("MgmtLink received Tag {} len={}", tag, len );
+                //debug!("MgmtLink received Tag {} len={}", tag, len );
                 if len as usize > MAX_RX_DATA {
                     // The value would not fit in rx_data
                     error!("MgmtLink length {} too long, flushing receive buffer", len);
@@ -118,12 +128,15 @@ impl Task for MgmtLinkTask {
             let len: u32 = u32::from_be_bytes(task_data.mgmtlink.rx_len);
             let available = uart::available1();
             if  available >= len  as usize {
+                assert!(task_data.mgmtlink.rx_data.len() >= len as usize);
                 let received = &mut task_data.mgmtlink.rx_data[0..len as usize];
                 for byte in received.iter_mut() {
                     *byte = uart::read1();
                 }
 
-                debug!("MgmtLink received value of size {}", len );
+                let tag: u16 = u16::from_be_bytes(task_data.mgmtlink.rx_tag);
+
+                debug!("MgmtLink received tag={} len={}", tag, len );
                 task_data.mgmtlink.have_heder = false;
 
                 // TODO - process the received data
