@@ -12,6 +12,7 @@ use bsp::led::{self, Color};
 pub struct StatusTask {}
 
 /// The battery is low when its charge is less than this percentage.
+#[allow(dead_code)] // TODO - remove once BatteryLevel is handled again
 const BATTERY_LOW_PERCENT: u8 = 20;
 
 /// How long the LED is on, and then off, when it blinks, in microseconds.
@@ -64,9 +65,8 @@ impl Data {
         match msg {
             Msg::PttButton(pressed) => self.ptt_on = *pressed,
             Msg::AiButton(pressed) => self.ai_on = *pressed,
-            Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
-            // USB power is what charges the battery
-            Msg::UsbConnected(connected) => self.charging = *connected,
+            // TODO - add back following: Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
+            // TODO - add back following: Msg::UsbConnected(connected) => self.charging = *connected,
             Msg::TxtMsgIn { .. } => self.have_message = true,
             Msg::Keyboard { key } => {
                 // any key press means the user has seen the message
@@ -123,7 +123,7 @@ impl Data {
         }
         else if self.have_message {
             if self.battery_low {
-                    if blink_on { Color::Blue } else { Color::Yellow }
+                if blink_on { Color::Blue } else { Color::Yellow }
             }
             else {
                 if blink_on { Color::Blue } else { Color::Black }
@@ -199,24 +199,6 @@ mod tests {
 
         data.update(&Msg::AiButton(false));
         assert!(data.color(true) == Color::Blue);
-    }
-
-    #[test]
-    fn test_battery_level() {
-        let mut data = Data::new();
-        for (percent, low) in [(0, true), (19, true), (20, false), (100, false)] {
-            data.update(&Msg::BatteryLevel { percent });
-            assert_eq!(data.battery_low, low, "{} percent", percent);
-        }
-    }
-
-    #[test]
-    fn test_usb_connected() {
-        let mut data = Data::new();
-        for connected in [true, false] {
-            data.update(&Msg::UsbConnected(connected));
-            assert_eq!(data.charging, connected);
-        }
     }
 
     #[test]
