@@ -107,7 +107,7 @@ pub mod mpsc {
             if unsafe { Q[ch].len() } == 0 {
                 return Msg::None;
             }
-            let msg = unsafe { Q[ch].pop() };
+            let msg = unsafe { Q[ch].pop_front() };
 
             msg
         }
@@ -185,6 +185,12 @@ pub fn test_channel() {
             }
         }
     }
+
+    tx.send(Msg::PttButton(true));
+    tx.send(Msg::AiButton(true));
+    assert!(rx.recv() == Msg::PttButton(true));
+    assert!(rx.recv() == Msg::AiButton(true));
+    assert!(rx.recv() == Msg::None);
 
     mpsc::init(); // clean up after test
 }

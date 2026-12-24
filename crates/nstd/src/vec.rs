@@ -67,6 +67,19 @@ impl<T: Copy, const N: usize> Vec<T, N> {
         }
     }
 
+    /// Remove and return the first element, shifting the rest down.
+    /// Panics if the vector is empty.
+    pub fn pop_front(&mut self) -> T {
+        if self.len > 0 {
+            let value = self.data[0];
+            self.data.copy_within(1..self.len, 0);
+            self.len -= 1;
+            value
+        } else {
+            panic!("pop_front: empty vector");
+        }
+    }
+
     pub fn clear(&mut self) {
         self.len = 0;
     }
