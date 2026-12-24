@@ -16,9 +16,10 @@
 //! # Format strings
 //!
 //! `{}` is replaced by the next argument, which can be any integer type up to
-//! 64 bits, or fixed size text such as `*b"Render"`. `{:4}` pads a number with
-//! spaces on the left to at least 4 characters; text is never padded. `{{` and
-//! `}}` print a literal brace. Nothing else is supported.
+//! 64 bits, or text as bytes, either fixed size such as `*b"Render"` or a slice
+//! such as `&buf[..len]`. `{:4}` pads a number with spaces on the left to at
+//! least 4 characters; text is never padded. `{{` and `}}` print a literal
+//! brace. Nothing else is supported.
 //! The format string is checked at compile time, so a wrong number of
 //! arguments does not build:
 //!
@@ -130,6 +131,13 @@ pub trait ToArg {
 }
 
 impl<const N: usize> ToArg for [u8; N] {
+    #[inline]
+    fn to_arg(&self) -> Arg<'_> {
+        Arg::Text(self)
+    }
+}
+
+impl ToArg for &[u8] {
     #[inline]
     fn to_arg(&self) -> Arg<'_> {
         Arg::Text(self)
@@ -430,6 +438,13 @@ mod tests {
         for v in [u32::MAX as u64, u32::MAX as u64 + 1, 5_000_000_000] {
             assert_eq!(number(v), std::format!("{}", v));
         }
+    }
+
+    #[test]
+    fn slices() {
+        let buf = *b"abcdef";
+        assert_eq!(line("<{}>", &[(&buf[..3]).to_arg()]), "INFO  <abc>");
+        assert_eq!(line("<{}>", &[(&buf[..0]).to_arg()]), "INFO  <>");
     }
 
     #[test]

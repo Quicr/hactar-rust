@@ -3,18 +3,29 @@ use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use bsp::mgmtlink::MgmtLinkMessage;
+use hal::uart;
+use nstd::debug;
 
 /// Structure representing the MgmtLink task.
 pub struct MgmtLinkTask {}
 
+/// Received bytes are left in the UART until there are at least this many.
+const MIN_READ_BYTES: usize = 10;
+
+/// The most bytes read from the UART in one run.
+const MAX_READ_BYTES: usize = 30;
+
 pub struct Data {
-    _junk: u32,
+    /// Bytes read from the UART. Statically allocated as part of `TaskData`.
+    rx_buf: [u8; MAX_READ_BYTES],
 }
 
 impl Data {
     /// Creates a new `Data` instance with an empty buffer.
     pub const fn new() -> Self {
-        Data { _junk: 0 }
+        Data {
+            rx_buf: [0; MAX_READ_BYTES],
+        }
     }
 }
 
@@ -50,7 +61,7 @@ impl Task for MgmtLinkTask {
         &self,
         sender: &mut crate::mpsc::Sender<Msg>,
         bsp: &mut bsp::BSP,
-        _task_data: &mut TaskData,
+        task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
         match bsp.mgmtlink.receive() {
@@ -62,6 +73,16 @@ impl Task for MgmtLinkTask {
                 sender.send(Msg::UsbConnected(connected))
             }
             MgmtLinkMessage::None | MgmtLinkMessage::OutPong => {}
+        }
+
+        let available = uart::available1();
+        if available >= MIN_READ_BYTES {
+            let len = available.min(MAX_READ_BYTES);
+            let received = &mut task_data.mgmtlink.rx_buf[..len];
+            for byte in received.iter_mut() {
+                *byte = uart::read1();
+            }
+            debug!("MgmtLink received {} bytes: {}", len, &received[..]);
         }
     }
 
