@@ -102,8 +102,8 @@ impl Data {
         match msg {
             Msg::PttButton(pressed) => self.ptt_on = *pressed,
             Msg::AiButton(pressed) => self.ai_on = *pressed,
-            // TODO - add back following: Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
-            // TODO - add back following: Msg::UsbConnected(connected) => self.charging = *connected,
+            Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
+            Msg::UsbConnected(connected) => self.charging = *connected,
             Msg::TxtMsgIn { .. } => self.have_message = true,
             Msg::Keyboard { key } => {
                 // any key press means the user has seen the message
