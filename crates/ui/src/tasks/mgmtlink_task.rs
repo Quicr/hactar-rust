@@ -42,16 +42,6 @@ const _: () = assert!(
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum MgmtLinkMessage {
     None,
-    /// MGMT CPU is checking that the UI CPU is alive. Answer with `OutPong`.
-    InPing,
-    /// Battery charge as a number between 0 and 100.
-    InBatteryLevel {
-        percent: u8,
-    },
-    /// USB power was connected (`true`) or removed (`false`).
-    InUsbConnected {
-        connected: bool,
-    },
     /// Reply to a ping, with the same data as the ping.
     OutPong {
         data: Vec<u8, MAX_RX_DATA>,
@@ -129,10 +119,7 @@ fn send(message: MgmtLinkMessage) {
         MgmtLinkMessage::OutAck => write_tlv(TAG_ACK, &[]),
         MgmtLinkMessage::OutError { reason } => write_tlv(TAG_ERROR, reason),
         MgmtLinkMessage::OutPong { data } => write_tlv(TAG_PONG, &data.data[..data.len()]),
-        MgmtLinkMessage::None
-        | MgmtLinkMessage::InPing
-        | MgmtLinkMessage::InBatteryLevel { .. }
-        | MgmtLinkMessage::InUsbConnected { .. } => {}
+        MgmtLinkMessage::None => {}
     }
 }
 
@@ -145,13 +132,6 @@ fn write_tlv(tag: u16, value: &[u8]) {
             uart::write1(*byte);
         }
     }
-}
-
-/// Check if there is a message from MGMT CPU and if so return it.
-/// If there is no message, return `MgmtLinkMessage::None`.
-fn receive() -> MgmtLinkMessage {
-    // TODO read messages from the UART
-    MgmtLinkMessage::None
 }
 
 /// Parse one complete TLV received from the MGMT CPU and pass it on to the
@@ -301,21 +281,6 @@ impl Task for MgmtLinkTask {
                 send(reply);
             }
         }
-        match receive() {
-            MgmtLinkMessage::InPing => sender.send(Msg::MgmtPing),
-            MgmtLinkMessage::InBatteryLevel { percent } => {
-                sender.send(Msg::BatteryLevel { percent })
-            }
-            MgmtLinkMessage::InUsbConnected { connected } => {
-                sender.send(Msg::UsbConnected(connected))
-            }
-            MgmtLinkMessage::None
-            | MgmtLinkMessage::OutPong { .. }
-            | MgmtLinkMessage::OutVersion { .. }
-            | MgmtLinkMessage::OutAck
-            | MgmtLinkMessage::OutError { .. } => {}
-        }
-
     }
 
     /// Returns the information about the MgmtLink task.
