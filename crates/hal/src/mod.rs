@@ -22,6 +22,7 @@
 //! - `clock`: Clock configuration and management.
 //! - `cpu`: Function to access registers on the CPU
 //! - `gpio`: General Purpose Input/Output (GPIO) management.
+//! - `i2c`: I2C bus master, for the audio codec and EEPROM.
 //! - `semihost`: Semihosting support.
 //! - `svd`: Constants from the System View Description (SVD)
 //! - `timer`: Timer configuration and management.
@@ -47,6 +48,7 @@
 pub mod clock;
 pub mod cpu;
 pub mod gpio;
+pub mod i2c;
 
 pub mod timer;
 pub mod uart;

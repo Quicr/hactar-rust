@@ -43,7 +43,7 @@
 
 extern crate hal;
 
-use hal::{spi, timer, watch_dog};
+use hal::{i2c, spi, timer, watch_dog};
 
 pub mod battery;
 pub mod board;
@@ -106,6 +106,11 @@ impl BSP {
             board::info::SPI1_SCK,
             board::info::SPI1_MOSI,
         );
+
+        // must be after GPIO is initialized
+        if board::info::HAS_I2C1 {
+            i2c::init1(board::info::I2C1_SCL, board::info::I2C1_SDA);
+        }
 
         // Do last as this starts timer events
         timer::init2();
