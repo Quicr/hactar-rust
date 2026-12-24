@@ -146,8 +146,7 @@ fn main() {
     // against any task that ran after it.
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
-
-    led::set(Color::Green);
+    
 
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
@@ -273,7 +272,5 @@ mod tests {
         if true {
             info!("test stack usage: {} bytes", stack_usage);
         }
-
-        led::set(Color::Green);
     }
 }

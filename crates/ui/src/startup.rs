@@ -50,6 +50,7 @@ use core::panic::PanicInfo;
 fn panic(_panic: &PanicInfo) -> ! {
     led::set(Color::Red);
     loop {
+        core::hint::spin_loop();
         #[cfg(feature = "exit")]
         crate::semihost::exit(1);
     }
