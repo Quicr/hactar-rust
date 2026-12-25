@@ -7,6 +7,14 @@ use nstd::vec::Vec;
 /// Structure representing the NetLink task.
 pub struct NetLinkTask {}
 
+/// Tags of the TLVs from NET. These are not used until receiving is implemented.
+#[allow(dead_code)]
+const TAG_AUDIO_FRAME: u16 = 113; // variable length
+#[allow(dead_code)]
+const TAG_WIFI_STATUS: u16 = 114; // 1 byte
+#[allow(dead_code)]
+const TAG_MOQ_STATUS: u16 = 115; // 1 byte
+
 pub struct Data {
     _junk: u32,
 }
