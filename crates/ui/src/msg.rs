@@ -72,6 +72,10 @@ pub enum Msg {
     },
     /// The MGMT CPU reports that USB power was connected (`true`) or removed (`false`).
     UsbConnected(bool),
+    /// The NET CPU reports that WiFi was connected (`true`) or disconnected (`false`).
+    WifiStatus(bool),
+    /// The NET CPU reports that MoQ became ready (`true`) or stopped being ready (`false`).
+    MoqStatus(bool),
     //Shutdown,
     //AiButton(bool),
     //MoqObject { name: u128, group: u64, id: u64 },

@@ -219,6 +219,30 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
+            msg::Msg::WifiStatus(connected) => {
+                let _ = connected;
+                debug!("WifiStatus {} dispatched", connected as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqStatus(ready) => {
+                let _ = ready;
+                debug!("MoqStatus {} dispatched", ready as u8);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
 
             _ => {}
         }
