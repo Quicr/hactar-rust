@@ -1,7 +1,7 @@
 //! # UART Module
 //!
-//! This module provides functionality for initializing and using the USART1 peripheral for serial communication.
-//! It includes methods for setting up the USART1 with a specified baud rate and sending data through the USART1 interface.
+//! This module provides functionality for initializing and using the USART1 and USART2 peripherals for serial
+//! communication. It includes methods for setting them up with a specified baud rate, and for sending and receiving data.
 //!
 //! ## Functions
 //!
@@ -13,9 +13,12 @@
 //! - `rx_capacity1`: Returns the most received bytes that can be waiting to be read (STM32F405 only).
 //! - `empty1`: Returns true if there is no received byte to read.
 //!
+//! `init2`, `write2`, `read2`, `available2`, `flush_rx2`, `rx_capacity2` and `empty2` do the same for USART2.
+//!
 //! On the STM32F405, `write1` puts the byte in a transmit ring buffer and the USART1 interrupt sends it.
 //! The same interrupt puts received bytes in a receive ring buffer, which `read1` takes them from.
-//! On the STM32F072, `write1` and `read1` wait for the USART and move the byte themselves.
+//! USART2 works the same way, with its own ring buffers and interrupt.
+//! On the STM32F072, the write and read functions wait for the USART and move the byte themselves.
 //!
 //! ## Usage
 //!
@@ -154,6 +157,47 @@ pub fn init1(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
     cpu::write!(NVIC.iser1, 1 << (IRQ::USART1 - 32));
 }
 
+#[cfg(feature = "stm32f405")]
+#[inline(never)]
+pub fn init2(baud_rate: u64, tx_pin: gpio::Pin, rx_pin: gpio::Pin) {
+    // enable USART2 & GPIO clock
+    cpu::write!( RCC.apb1enr[USART2EN;1], 1);
+    cpu::write!( RCC.ahb1enr[GPIOAEN;1], 1);
+
+    tx_pin.alt_fun(7, false); // AF7 work for USART1 to 3
+    rx_pin.alt_fun(7, false); // AF7 work for USART1 to 3
+
+    // set baud rate
+    // USART2 is on APB1 bus, which is 42MHz
+    let apb_freq: u64 = 42_000_000;
+    let div_fixed3: u64 = 1000 * apb_freq / (16 * baud_rate);
+
+    let mantissa: u64 = div_fixed3 / 1000;
+    let frac: u64 = (div_fixed3 % 1000) * 16 / 1000;
+
+    cpu::write!( USART2.brr[DIV_Mantissa;12], mantissa as u32); // bits 15:4
+    cpu::write!( USART2.brr[DIV_Fraction;4], frac as u32);
+
+    cpu::write!( USART2.cr1[M;1], 0); // 8 data bits
+    let even_parity = false;
+    if even_parity {
+        cpu::write!( USART2.cr1[PCE;1], 1); // parity control enable
+        cpu::write!( USART2.cr1[PS;1], 0); // even parity
+    } else {
+        cpu::write!( USART2.cr1[PCE;1], 0); // no parity
+    }
+    cpu::write!( USART2.cr2[STOP;2], 0b00); // 1 stop bit
+
+    cpu::write!( USART2.cr1[TE;1], 1); // transmit enable
+    cpu::write!( USART2.cr1[RE;1], 1); // receive enable
+    cpu::write!( USART2.cr1[UE;1], 1); // uart enable
+
+    cpu::write!( USART2.cr1[RXNEIE;1], 1); // interrupt when a byte is received
+
+    // enable interrupt in NVIC: ISER1 covers interrupts 32 to 63
+    cpu::write!(NVIC.iser1, 1 << (IRQ::USART2 - 32));
+}
+
 // The simulator has no interrupts to drain a ring buffer, so just write the register.
 #[cfg(all(feature = "std", feature = "stm32f405"))]
 pub fn write1(c: u8) {
@@ -288,6 +332,143 @@ pub extern "C" fn ISRUsart1() {
     }
     if sr & (1 << USART1::sr::TXE) != 0 {
         usart1_tx::send_next();
+    }
+}
+
+// The simulator has no interrupts to drain a ring buffer, so just write the register.
+#[cfg(all(feature = "std", feature = "stm32f405"))]
+pub fn write2(c: u8) {
+    cpu::write!(USART2.dr[DR;8], c as u32);
+}
+
+/// USART2 transmit using the transmit register empty (TXE) interrupt.
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+mod usart2_tx {
+    use super::*;
+    use core::sync::atomic::{Ordering, fence};
+    use nstd::ring::RingBuffer;
+
+    /// Bytes waiting to be transmitted on USART2. `write2` is the only
+    /// producer and `ISRUsart2` is the only consumer.
+    static USART2_TX_RING: RingBuffer<256> = RingBuffer::new();
+
+    /// Sends the next byte from the ring buffer. Called by `ISRUsart2` when
+    /// USART2 is ready for another byte. Turns the transmit interrupt off when
+    /// there are no more.
+    pub(super) fn send_next() {
+        match USART2_TX_RING.pop_front() {
+            // writing the data register clears TXE
+            Some(c) => {
+                cpu::write!(USART2.dr, c as u32);
+            }
+            // TXE stays set while idle, so the interrupt would fire forever
+            None => {
+                cpu::write!(USART2.cr1[TXEIE;1], 0);
+            }
+        }
+    }
+
+    /// Queues a byte to be sent on USART2 by the interrupt handler. Only waits
+    /// if the ring buffer is full. Call `init2` first.
+    ///
+    /// Do not call this from an interrupt handler or with interrupts disabled:
+    /// the ring buffer allows only one producer, and when it is full this waits
+    /// for the USART2 interrupt to make space.
+    pub fn write2(c: u8) {
+        while USART2_TX_RING.push_back(c).is_err() {
+            core::hint::spin_loop();
+        }
+        // the byte must be in the ring buffer before the interrupt looks for it
+        fence(Ordering::SeqCst);
+        // If the interrupt handler runs in the middle of this update and turns
+        // TXEIE off, this turns it back on. That only costs one extra interrupt.
+        cpu::write!(USART2.cr1[TXEIE;1], 1);
+    }
+}
+
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+pub use usart2_tx::write2;
+
+/// USART2 receive using the receive register not empty (RXNE) interrupt. In the
+/// simulator there are no interrupts, so nothing is ever received.
+#[cfg(feature = "stm32f405")]
+mod usart2_rx {
+    #[cfg(not(feature = "std"))]
+    use super::*;
+    use nstd::ring::RingBuffer;
+
+    /// Bytes received on USART2 and not read yet. `ISRUsart2` is the only
+    /// producer and `read2` is the only consumer.
+    static USART2_RX_RING: RingBuffer<256> = RingBuffer::new();
+
+    /// Moves the received byte to the ring buffer. Called by `ISRUsart2`.
+    #[cfg(not(feature = "std"))]
+    pub(super) fn receive_next(sr: u32) {
+        // Always read the data register, even if there is no space, as that is
+        // what clears RXNE and ORE. Otherwise the interrupt would fire forever.
+        let c = cpu::read!(USART2.dr) as u8;
+        if sr & (1 << USART2::sr::RXNE) != 0 {
+            // the byte is dropped if the ring buffer is full
+            let _ = USART2_RX_RING.push_back(c);
+        }
+    }
+
+    /// The most received bytes that can be waiting to be read.
+    pub const fn rx_capacity2() -> usize {
+        USART2_RX_RING.capacity()
+    }
+
+    /// Number of received bytes that `read2` can return without waiting.
+    pub fn available2() -> usize {
+        USART2_RX_RING.len()
+    }
+
+    /// True if there are no received bytes to read.
+    pub fn empty2() -> bool {
+        USART2_RX_RING.is_empty()
+    }
+
+    /// Discards all the received bytes that have not been read. Like `read2`, do
+    /// not call this from an interrupt handler.
+    pub fn flush_rx2() {
+        USART2_RX_RING.clear();
+    }
+
+    /// Returns the oldest received byte, waiting for one if there are none. Use
+    /// `available2` or `empty2` first to avoid waiting. Call `init2` first.
+    ///
+    /// Bytes that arrive while the ring buffer is full are dropped, so call this
+    /// often enough to keep up.
+    ///
+    /// Do not call this from an interrupt handler or with interrupts disabled:
+    /// the ring buffer allows only one consumer, and when it is empty this waits
+    /// for the USART2 interrupt to add a byte.
+    pub fn read2() -> u8 {
+        loop {
+            if let Some(c) = USART2_RX_RING.pop_front() {
+                return c;
+            }
+            core::hint::spin_loop();
+        }
+    }
+}
+
+#[cfg(feature = "stm32f405")]
+pub use usart2_rx::{available2, empty2, flush_rx2, read2, rx_capacity2};
+
+/// USART2 has one interrupt for both directions. Runs when a byte has been
+/// received, and when USART2 is ready to send another one.
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn ISRUsart2() {
+    let sr = cpu::read!(USART2.sr);
+    // ORE (overrun) also raises the receive interrupt
+    if sr & ((1 << USART2::sr::RXNE) | (1 << USART2::sr::ORE)) != 0 {
+        usart2_rx::receive_next(sr);
+    }
+    if sr & (1 << USART2::sr::TXE) != 0 {
+        usart2_tx::send_next();
     }
 }
 

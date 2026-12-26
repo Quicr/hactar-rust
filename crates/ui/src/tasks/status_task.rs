@@ -79,14 +79,21 @@ pub struct Data {
 }
 
 impl Data {
-    /// Creates a new `Data` instance. Everything is assumed to be OK until
-    /// something reports that it is not.
+    /// Creates a new `Data` instance. On boards with a NET CPU, WiFi and MoQ
+    /// are down until it reports that they are up. Boards without one have
+    /// nothing to report them, so they start as OK. Everything else is assumed
+    /// to be OK until something reports that it is not.
     pub const fn new() -> Self {
+        Self::with_net_ok(!bsp::board::info::HAS_NET)
+    }
+
+    /// Creates a new `Data` instance with WiFi and MoQ up or down.
+    const fn with_net_ok(net_ok: bool) -> Self {
         Data {
             hardware_ok: true,
             software_ok: true,
-            wifi_ok: true,
-            moq_ok: true,
+            wifi_ok: net_ok,
+            moq_ok: net_ok,
             ai_ok: true,
             battery_low: false,
             charging: false,
@@ -104,6 +111,8 @@ impl Data {
             Msg::AiButton(pressed) => self.ai_on = *pressed,
             Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
             Msg::UsbConnected(connected) => self.charging = *connected,
+            Msg::WifiStatus(connected) => self.wifi_ok = *connected,
+            Msg::MoqStatus(ready) => self.moq_ok = *ready,
             Msg::TxtMsgIn { .. } => self.have_message = true,
             Msg::Keyboard { key } => {
                 // any key press means the user has seen the message
@@ -228,8 +237,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_new() {
+        // only a board with a NET CPU has to wait to hear from it
+        let data = Data::new();
+        assert_eq!(data.wifi_ok, !bsp::board::info::HAS_NET);
+        assert_eq!(data.moq_ok, !bsp::board::info::HAS_NET);
+    }
+
+    #[test]
+    fn test_starts_disconnected() {
+        // how a board with a NET CPU starts
+        let mut data = Data::with_net_ok(false);
+        assert!(data.color(true) == Color::Purple);
+        assert!(data.color(false) == Color::Black);
+
+        data.update(&Msg::WifiStatus(true));
+        assert!(data.color(false) == Color::Purple);
+
+        data.update(&Msg::MoqStatus(true));
+        assert!(data.color(true) == Color::Blue);
+    }
+
+    #[test]
     fn test_buttons() {
-        let mut data = Data::new();
+        let mut data = Data::with_net_ok(true);
         assert!(data.color(true) == Color::Blue);
 
         data.update(&Msg::PttButton(true));
@@ -246,8 +277,21 @@ mod tests {
     }
 
     #[test]
+    fn test_net_status() {
+        let mut data = Data::with_net_ok(true);
+        data.update(&Msg::MoqStatus(false));
+        assert!(data.color(true) == Color::Purple);
+        data.update(&Msg::WifiStatus(false));
+        assert!(data.color(false) == Color::Black);
+
+        data.update(&Msg::WifiStatus(true));
+        data.update(&Msg::MoqStatus(true));
+        assert!(data.color(true) == Color::Blue);
+    }
+
+    #[test]
     fn test_text_message() {
-        let mut data = Data::new();
+        let mut data = Data::with_net_ok(true);
         data.update(&Msg::TxtMsgIn {
             object_id: 0,
             group_id: 0,
@@ -271,7 +315,7 @@ mod tests {
     fn test_status_colors() {
         // the color in the on part, and in the off part, of a blink
         fn colors(set: fn(&mut Data)) -> (Color, Color) {
-            let mut data = Data::new();
+            let mut data = Data::with_net_ok(true);
             set(&mut data);
             (data.color(true), data.color(false))
         }
@@ -287,7 +331,7 @@ mod tests {
 
     #[test]
     fn test_typing_does_not_change_status() {
-        let mut data = Data::new();
+        let mut data = Data::with_net_ok(true);
         for key in ['w', 'a', 'm', 'h', 's', 'c', 'b'] {
             data.update(&Msg::Keyboard { key });
             assert!(data.color(true) == Color::Blue);
@@ -298,7 +342,7 @@ mod tests {
 
     #[test]
     fn test_ai_not_working() {
-        let mut data = Data::new();
+        let mut data = Data::with_net_ok(true);
         data.ai_ok = false;
         assert!(data.color(true) == Color::Blue);
 

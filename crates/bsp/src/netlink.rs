@@ -4,6 +4,9 @@
 
 extern crate hal;
 
+use crate::board;
+use hal::uart;
+
 #[cfg(feature = "std")]
 extern crate std;
 
@@ -46,8 +49,17 @@ impl crate::netlink::NetLink {
         crate::netlink::NetLink {}
     }
 
+    /// Sets up USART2, which is connected to the NET CPU. Call after `hal::init`.
     #[inline(never)]
-    pub fn init(&self) {}
+    pub fn init(&self) {
+        if board::info::HAS_NET {
+            uart::init2(
+                board::info::NET_BAUD,
+                board::info::NET_TX,
+                board::info::NET_RX,
+            );
+        }
+    }
 
     /// Queue a message to be sent to NET CPU
     pub fn send(&self, _message: NetLinkMessage) {
