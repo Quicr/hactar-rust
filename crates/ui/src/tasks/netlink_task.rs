@@ -53,13 +53,13 @@ impl Data {
         }
     }
 
-    /// The tag and length of the TLV being received. They are little endian,
-    /// unlike on the MGMT link, as that is what the NET CPU sends.
+    /// The tag and length of the TLV being received. They are big endian,
+    /// as on the MGMT link.
     fn header(&self) -> (u16, u32) {
         let [t0, t1, l0, l1, l2, l3] = self.rx_header;
         (
-            u16::from_le_bytes([t0, t1]),
-            u32::from_le_bytes([l0, l1, l2, l3]),
+            u16::from_be_bytes([t0, t1]),
+            u32::from_be_bytes([l0, l1, l2, l3]),
         )
     }
 
@@ -232,32 +232,32 @@ mod tests {
             msg
         };
 
-        assert!(receive(b"LINK\x72\0\x01\0\0\0\x01") == Msg::WifiStatus(true));
-        assert!(receive(b"LINK\x72\0\x01\0\0\0\x00") == Msg::WifiStatus(false));
-        assert!(receive(b"LINK\x73\0\x01\0\0\0\x01") == Msg::MoqStatus(true));
-        assert!(receive(b"LINK\x73\0\x01\0\0\0\x00") == Msg::MoqStatus(false));
+        assert!(receive(b"LINK\0\x72\0\0\0\x01\x01") == Msg::WifiStatus(true));
+        assert!(receive(b"LINK\0\x72\0\0\0\x01\x00") == Msg::WifiStatus(false));
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x00") == Msg::MoqStatus(false));
 
         // a TLV can arrive in pieces
         assert!(receive(b"LIN") == Msg::None);
-        assert!(receive(b"K\x72\0\x01\0") == Msg::None);
-        assert!(receive(b"\0\0\x01") == Msg::WifiStatus(true));
+        assert!(receive(b"K\0\x72\0\0") == Msg::None);
+        assert!(receive(b"\0\x01\x01") == Msg::WifiStatus(true));
 
         // noise before the sync word is skipped
-        assert!(receive(b"xxLILINK\x73\0\x01\0\0\0\x01") == Msg::MoqStatus(true));
+        assert!(receive(b"xxLILINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
 
         // bad values and lengths are dropped
-        assert!(receive(b"LINK\x72\0\x01\0\0\0\x02") == Msg::None);
-        assert!(receive(b"LINK\x72\0\x02\0\0\0\x01\x01") == Msg::None);
-        assert!(receive(b"LINK\x72\0\0\0\0\0") == Msg::None);
+        assert!(receive(b"LINK\0\x72\0\0\0\x01\x02") == Msg::None);
+        assert!(receive(b"LINK\0\x72\0\0\0\x02\x01\x01") == Msg::None);
+        assert!(receive(b"LINK\0\x72\0\0\0\0") == Msg::None);
 
         // other TLVs are skipped, even if their value looks like a TLV
-        let audio = b"LINK\x71\0\x0B\0\0\0LINK\x72\0\x01\0\0\0\x01";
+        let audio = b"LINK\0\x71\0\0\0\x0BLINK\0\x72\0\0\0\x01\x01";
         assert!(receive(audio) == Msg::None);
-        assert!(receive(b"LINK\x72\0\x01\0\0\0\x01") == Msg::WifiStatus(true));
+        assert!(receive(b"LINK\0\x72\0\0\0\x01\x01") == Msg::WifiStatus(true));
 
         // a garbage length must not swallow what follows
-        assert!(receive(b"LINK\x72\0\xFF\xFF\xFF\xFF") == Msg::None);
-        assert!(receive(b"LINK\x73\0\x01\0\0\0\x01") == Msg::MoqStatus(true));
+        assert!(receive(b"LINK\0\x72\xFF\xFF\xFF\xFF") == Msg::None);
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
 
         mpsc::init(); // clean up after test
     }
