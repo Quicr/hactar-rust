@@ -71,16 +71,12 @@ const MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     mem_budget_bytes: 500,
 };
 
-/// Asks NET to set up the chat channel. Call this once, after `bsp.init`.
+/// Asks NET to set up the chat channel, and returns the new state of the channel.
 ///
 /// If the device id can not be read the channel is not set up, as the track name would not
 /// be unique to this device.
-pub fn init(bsp: &bsp::BSP, task_data: &mut TaskData) {
-    if !bsp::board::info::HAS_NET {
-        return;
-    }
-
-    let state = match bsp.info.get_device_id() {
+fn start_chat_channel(info: &bsp::info::Info) -> MoqChannelState {
+    match info.get_device_id() {
         Ok(device_id) => {
             setup_chat_channel(device_id, |message| message.send());
             MoqChannelState::Pending
@@ -89,8 +85,7 @@ pub fn init(bsp: &bsp::BSP, task_data: &mut TaskData) {
             error!("Mocha could not read device ID from EEPROM");
             MoqChannelState::Error
         }
-    };
-    task_data.mocha.set_state(CHAT_CHANNEL_ID, state);
+    }
 }
 
 /// Makes the message that sets up the chat channel and passes it to `send`.
@@ -130,11 +125,17 @@ fn to_hex(value: u32) -> [u8; HEX_ID_SIZE] {
 pub fn recv(
     msg: &Msg,
     _sender: &mut crate::mpsc::Sender<Msg>,
-    _bsp: &mut bsp::BSP,
+    bsp: &mut bsp::BSP,
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
 ) {
     match msg {
+        // NET only sends this when the status changes. Set up the channel every time, as
+        // NET may have restarted and forgotten it.
+        Msg::MoqRelayStatus(true) => {
+            let state = start_chat_channel(&bsp.info);
+            task_data.mocha.set_state(CHAT_CHANNEL_ID, state);
+        }
         Msg::MoqChannelStatus { channel_id, state } => {
             task_data.mocha.set_state(*channel_id, *state);
         }
@@ -163,6 +164,7 @@ impl Task for MochaTask {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::channel::mpsc;
 
     #[test]
     fn test_to_hex() {
@@ -190,6 +192,36 @@ mod tests {
             sent = true;
         });
         assert!(sent);
+    }
+
+    #[test]
+    fn test_relay_status() {
+        let (mut sender, _receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+
+        // Returns the state of the chat channel after receiving `msg`
+        let mut receive = |msg: Msg| {
+            recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+            task_data.mocha.channels[0].state
+        };
+
+        // the setup is only started when the relay is ready
+        assert_eq!(receive(Msg::MoqRelayStatus(false)), MoqChannelState::Unused);
+        // The simulator has no EEPROM, so it gets as far as reading the device id.
+        assert_eq!(receive(Msg::MoqRelayStatus(true)), MoqChannelState::Error);
+
+        let ready = Msg::MoqChannelStatus {
+            channel_id: 0,
+            state: MoqChannelState::Ready,
+        };
+        assert_eq!(receive(ready), MoqChannelState::Ready);
+
+        // it is started again if the relay becomes ready again
+        assert_eq!(receive(Msg::MoqRelayStatus(true)), MoqChannelState::Error);
+
+        mpsc::init(); // clean up after test
     }
 
     #[test]

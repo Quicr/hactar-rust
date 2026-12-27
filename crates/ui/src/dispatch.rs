@@ -242,6 +242,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.data,
                     &mut task_mgr.metrics,
                 );
+
+                tasks::mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::MoqChannelStatus { channel_id, state } => {
                 let _ = (channel_id, state);

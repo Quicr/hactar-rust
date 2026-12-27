@@ -162,8 +162,6 @@ fn main() {
     } else {
         info!("Hardware version and device ID not available");
     }
-
-    tasks::mocha_task::init(task_mgr.bsp, task_mgr.data);
     
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
@@ -273,8 +271,6 @@ mod tests {
 
         crate::fib::fib_test();
 
-        tasks::mocha_task::init(task_mgr.bsp, task_mgr.data);
-
         for i in 0..100 {
             task_mgr.run();
             dispatch::process(receiver, &mut task_mgr);
@@ -289,6 +285,7 @@ mod tests {
                 task_mgr.sender.send(Msg::MgmtPing);
                 task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
                 task_mgr.sender.send(Msg::UsbConnected(true));
+                task_mgr.sender.send(Msg::MoqRelayStatus(true));
                 task_mgr.sender.send(Msg::MoqChannelStatus {
                     channel_id: 0,
                     state: moq::MoqChannelState::Ready,
