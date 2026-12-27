@@ -2,13 +2,15 @@
 //!
 //! This task sets up the MoQ channels used for
 //! [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/) and keeps
-//! track of their state.
+//! track of their state. It publishes the text that the user enters, and gets and prints the
+//! objects that NET reports.
 
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
-use crate::moq::{FullTrackName, MoqChannelState, MoqSetupChannel};
+use crate::moq::{FullTrackName, MoqChannelState, MoqGetObject, MoqPublishObject, MoqSetupChannel};
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
+use nstd::vec::Vec;
 use nstd::{error, warn};
 
 /// Structure representing the MOCHA task.
@@ -60,6 +62,18 @@ impl Data {
             Some(channel) => channel.state = state,
             None => warn!("Mocha unknown channel {}", channel_id),
         }
+    }
+
+    /// Makes the message that publishes `text` on the chat channel, or returns `None` if the
+    /// channel is not ready.
+    fn publish_text<'a>(&self, text: &'a [u8]) -> Option<MoqPublishObject<'a>> {
+        if self.channels[usize::from(CHAT_CHANNEL_ID)].state != MoqChannelState::Ready {
+            warn!("Mocha chat channel not ready - could not publish");
+            return None;
+        }
+        // TODO The MOCHA chat draft says that the group id is the time in minutes, and that
+        // the object id counts the messages in the group.
+        Some(MoqPublishObject::new(CHAT_CHANNEL_ID, 1, 1, text))
     }
 }
 
@@ -124,7 +138,7 @@ fn to_hex(value: u32) -> [u8; HEX_ID_SIZE] {
 
 pub fn recv(
     msg: &Msg,
-    _sender: &mut crate::mpsc::Sender<Msg>,
+    sender: &mut crate::mpsc::Sender<Msg>,
     bsp: &mut bsp::BSP,
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
@@ -138,6 +152,29 @@ pub fn recv(
         }
         Msg::MoqChannelStatus { channel_id, state } => {
             task_data.mocha.set_state(*channel_id, *state);
+        }
+        Msg::TextInput { input } => {
+            match task_data.mocha.publish_text(&input.data[..input.len()]) {
+                Some(message) => message.send(),
+                None => warn!("Mocha chat channel is not ready, text not sent"),
+            }
+        }
+        Msg::MoqGotObject {
+            channel_id,
+            group_id,
+            object_id,
+        } => {
+            MoqGetObject::new(*channel_id, *group_id, *object_id).send();
+        }
+        Msg::MoqObject { payload, .. } => {
+            // A payload can be longer than the text of a PrintMsg, but that is already much
+            // longer than a line of the display, so only the start is needed.
+            let mut text = Vec::new(0);
+            let size = payload.len().min(text.capacity());
+            for byte in &payload.data[..size] {
+                text.push(*byte);
+            }
+            sender.send(Msg::PrintMsg { text });
         }
         _ => {}
     }
@@ -220,6 +257,88 @@ mod tests {
 
         // it is started again if the relay becomes ready again
         assert_eq!(receive(Msg::MoqRelayStatus(true)), MoqChannelState::Error);
+
+        mpsc::init(); // clean up after test
+    }
+
+    #[test]
+    fn test_publish_text() {
+        let mut data = Data::new();
+        for state in [
+            MoqChannelState::Unused,
+            MoqChannelState::Pending,
+            MoqChannelState::Error,
+        ] {
+            data.set_state(0, state);
+            assert_eq!(data.publish_text(b"Hi"), None);
+        }
+        // another channel being ready makes no difference
+        data.set_state(1, MoqChannelState::Ready);
+        assert_eq!(data.publish_text(b"Hi"), None);
+
+        data.set_state(0, MoqChannelState::Ready);
+        assert_eq!(
+            data.publish_text(b"Hi"),
+            Some(MoqPublishObject::new(0, 1, 1, b"Hi"))
+        );
+        // the longest text that can be entered
+        assert!(data.publish_text(&[b'x'; 160]).is_some());
+    }
+
+    #[test]
+    fn test_objects() {
+        use core::ptr; // hal::read! needs this and cpu
+        use hal::cpu::{self, USART2};
+
+        let (mut sender, receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+        let mut receive =
+            |msg: Msg| recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+
+        // The simulated UART only has the last byte sent, which is the end of the text or
+        // of the object id.
+        let mut input = Vec::new(0);
+        input.push(b'H');
+        input.push(b'i');
+        hal::init(0); // the simulated registers do not work before this
+        hal::uart::write2(0);
+        receive(Msg::TextInput { input });
+        assert_eq!(hal::read!(USART2.dr), 0);
+        receive(Msg::MoqChannelStatus {
+            channel_id: 0,
+            state: MoqChannelState::Ready,
+        });
+        receive(Msg::TextInput { input });
+        assert_eq!(hal::read!(USART2.dr), u32::from(b'i'));
+
+        receive(Msg::MoqGotObject {
+            channel_id: 0,
+            group_id: 1,
+            object_id: 0x2A,
+        });
+        assert_eq!(hal::read!(USART2.dr), 0x2A);
+        assert!(receiver.recv() == Msg::None);
+
+        // the payload is printed, and the longest one is cut off instead of a panic
+        for (size, printed) in [(0, 0), (5, 5), (160, 160), (200, 160)] {
+            let mut payload = Vec::new(0);
+            for i in 0..size {
+                payload.push(i as u8);
+            }
+            receive(Msg::MoqObject {
+                channel_id: 0,
+                group_id: 1,
+                object_id: 1,
+                payload,
+            });
+            let Msg::PrintMsg { text } = receiver.recv() else {
+                panic!("nothing printed");
+            };
+            assert_eq!(text.data[..text.len()], payload.data[..printed]);
+            assert!(receiver.recv() == Msg::None);
+        }
 
         mpsc::init(); // clean up after test
     }

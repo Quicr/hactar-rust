@@ -87,6 +87,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.data,
                     &mut task_mgr.metrics,
                 );
+
+                tasks::mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
             msg::Msg::TxtMsgOut { .. } => {
                 debug!("TxtMsgOut dispatched");
@@ -266,7 +274,6 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
-            // TODO pass these on to the mocha task
             msg::Msg::MoqGotObject {
                 channel_id,
                 group_id,
@@ -276,6 +283,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 debug!(
                     "MoqGotObject channel {} group {} object {} dispatched",
                     channel_id, group_id, object_id
+                );
+
+                tasks::mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
                 );
             }
             msg::Msg::MoqObject {
@@ -291,6 +306,14 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     group_id,
                     object_id,
                     payload.len()
+                );
+
+                tasks::mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
                 );
             }
 

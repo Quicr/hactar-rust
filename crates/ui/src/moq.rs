@@ -37,9 +37,6 @@
 //!
 //! NET does not reply to `MoqSetupChannel`.
 
-// TODO remove when a task sends these messages
-#![allow(dead_code)]
-
 use crate::msg::Msg;
 use crate::tasks::netlink_task::SYNC_WORD;
 use hal::uart;
