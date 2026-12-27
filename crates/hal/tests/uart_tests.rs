@@ -52,7 +52,7 @@ mod tests {
     #[test]
     fn test_receive2_starts_empty() {
         init2();
-        assert_eq!(uart::rx_capacity2(), 256);
+        assert_eq!(uart::rx_capacity2(), 512);
         assert_eq!(uart::available2(), 0);
         assert!(uart::empty2());
     }

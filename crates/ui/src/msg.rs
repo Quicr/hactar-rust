@@ -4,6 +4,7 @@
 #[cfg(feature = "std")]
 extern crate std;
 
+use crate::moq::{MAX_PAYLOAD_SIZE, MoqChannelState};
 use nstd::vec::Vec;
 
 /// Enumeration representing different types of messages. Multiple task can
@@ -74,8 +75,27 @@ pub enum Msg {
     UsbConnected(bool),
     /// The NET CPU reports that WiFi was connected (`true`) or disconnected (`false`).
     WifiStatus(bool),
-    /// The NET CPU reports that MoQ became ready (`true`) or stopped being ready (`false`).
-    MoqStatus(bool),
+    /// The NET CPU reports that the MoQ session with the relay became ready (`true`) or
+    /// stopped being ready (`false`).
+    MoqRelayStatus(bool),
+    /// The NET CPU reports the state of a channel.
+    MoqChannelStatus {
+        channel_id: u16,
+        state: MoqChannelState,
+    },
+    /// The NET CPU reports that it got an object, without the payload.
+    MoqGotObject {
+        channel_id: u16,
+        group_id: u64,
+        object_id: u64,
+    },
+    /// An object from the NET CPU.
+    MoqObject {
+        channel_id: u16,
+        group_id: u64,
+        object_id: u64,
+        payload: Vec<u8, MAX_PAYLOAD_SIZE>,
+    },
     //Shutdown,
     //AiButton(bool),
     //MoqObject { name: u128, group: u64, id: u64 },

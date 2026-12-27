@@ -112,7 +112,7 @@ impl Data {
             Msg::BatteryLevel { percent } => self.battery_low = *percent < BATTERY_LOW_PERCENT,
             Msg::UsbConnected(connected) => self.charging = *connected,
             Msg::WifiStatus(connected) => self.wifi_ok = *connected,
-            Msg::MoqStatus(ready) => self.moq_ok = *ready,
+            Msg::MoqRelayStatus(ready) => self.moq_ok = *ready,
             Msg::TxtMsgIn { .. } => self.have_message = true,
             Msg::Keyboard { key } => {
                 // any key press means the user has seen the message
@@ -254,7 +254,7 @@ mod tests {
         data.update(&Msg::WifiStatus(true));
         assert!(data.color(false) == Color::Purple);
 
-        data.update(&Msg::MoqStatus(true));
+        data.update(&Msg::MoqRelayStatus(true));
         assert!(data.color(true) == Color::Blue);
     }
 
@@ -279,13 +279,13 @@ mod tests {
     #[test]
     fn test_net_status() {
         let mut data = Data::with_net_ok(true);
-        data.update(&Msg::MoqStatus(false));
+        data.update(&Msg::MoqRelayStatus(false));
         assert!(data.color(true) == Color::Purple);
         data.update(&Msg::WifiStatus(false));
         assert!(data.color(false) == Color::Black);
 
         data.update(&Msg::WifiStatus(true));
-        data.update(&Msg::MoqStatus(true));
+        data.update(&Msg::MoqRelayStatus(true));
         assert!(data.color(true) == Color::Blue);
     }
 
