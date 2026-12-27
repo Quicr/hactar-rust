@@ -31,7 +31,7 @@ block-beta
         columns 4
         KeyboardTask
         TextEditTask
-        ChatTask
+        ChatMochaTask
         CryptoTask
         RenderTask
         NetLinkTask
@@ -79,20 +79,20 @@ the channel for communication.
 ```mermaid
 flowchart LR
     A[Keyboard] -->|Keypress| B[TextEdit]
-    B -->|TextInput| C[Chat]
-    C -->|TxtMsgOut| D[Crypto]
+    B -->|TextInput| C[ChatMocha]
     B -->|print_input| J[Render]
-    D -->|EncTxtMsgOut| F[NetLink]
+    B -->|print_clear_input| J[Render]
     C -->|print| J[Render]
-    C -->|print_clear| J[Render]
+    C -->|MoqPublishObject| F[NET CPU]
 ```
 
 ### Inbound Text Message Data Flow
 
 ```mermaid
 flowchart LR
-    A[NetLink] -->|EncTxtMsgIn| B[Crypto]
-    B -->|TxtMsgIn| C[Chat]
+    A[NetLink] -->|MoqGotObject| C[ChatMocha]
+    C -->|MoqGetObject| F[NET CPU]
+    A -->|MoqObject| C
     C -->|print| J[Render]
 ```
 

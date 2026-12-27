@@ -1,4 +1,4 @@
-//! The `mocha_task` module contains the implementation of the MOCHA task.
+//! The `chat_mocha_task` module contains the implementation of the MOCHA task.
 //!
 //! This task sets up the MoQ channels used for
 //! [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/) and keeps
@@ -15,7 +15,7 @@ use nstd::vec::Vec;
 use nstd::{error, warn};
 
 /// Structure representing the MOCHA task.
-pub struct MochaTask {}
+pub struct ChatMochaTask {}
 
 /// The number of channels. Channel ids are the index in the array of channels.
 const NUM_CHANNELS: usize = 10;
@@ -94,7 +94,7 @@ impl Data {
     fn set_state(&mut self, channel_id: u16, state: MoqChannelState) {
         match self.channels.get_mut(usize::from(channel_id)) {
             Some(channel) => channel.state = state,
-            None => warn!("Mocha unknown channel {}", channel_id),
+            None => warn!("ChatMocha unknown channel {}", channel_id),
         }
     }
 
@@ -131,8 +131,8 @@ impl Data {
 }
 
 /// Information about the MOCHA task.
-const MOCHA_TASK_INFO: TaskInfo = TaskInfo {
-    name: b"Mocha___",
+const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
+    name: b"ChatMoch",
     run_every_us: 100_000,
     time_budget_us: 10_000,
     mem_budget_bytes: 500,
@@ -149,7 +149,7 @@ fn start_chat_channel(info: &bsp::info::Info) -> MoqChannelState {
             MoqChannelState::Pending
         }
         Err(_) => {
-            error!("Mocha could not read device ID from EEPROM");
+            error!("ChatMocha could not read device ID from EEPROM");
             MoqChannelState::Error
         }
     }
@@ -201,16 +201,22 @@ pub fn recv(
         // NET may have restarted and forgotten it.
         Msg::MoqRelayStatus(true) => {
             let state = start_chat_channel(&bsp.info);
-            task_data.mocha.set_state(CHAT_CHANNEL_ID, state);
+            task_data.chat_mocha.set_state(CHAT_CHANNEL_ID, state);
         }
         Msg::MoqChannelStatus { channel_id, state } => {
-            task_data.mocha.set_state(*channel_id, *state);
+            task_data.chat_mocha.set_state(*channel_id, *state);
         }
         Msg::TextInput { input } => {
+            // show the user their own text, even if it can not be sent
+            sender.send(Msg::PrintMsg { text: *input });
+
             let text = &input.data[..input.len()];
-            match task_data.mocha.publish_text(text, timer::current_time()) {
+            match task_data
+                .chat_mocha
+                .publish_text(text, timer::current_time())
+            {
                 Some(message) => message.send(),
-                None => warn!("Mocha chat channel is not ready, text not sent"),
+                None => warn!("ChatMocha channel is not ready, text not sent"),
             }
         }
         Msg::MoqGotObject {
@@ -234,7 +240,7 @@ pub fn recv(
     }
 }
 
-impl Task for MochaTask {
+impl Task for ChatMochaTask {
     /// Method to execute the MOCHA task.
     /// Keeps the clock running. Everything else is done when a message is received.
     fn run(
@@ -244,12 +250,12 @@ impl Task for MochaTask {
         task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
-        task_data.mocha.clock.update(timer::current_time());
+        task_data.chat_mocha.clock.update(timer::current_time());
     }
 
     /// Returns the information about the MOCHA task.
     fn info(&self) -> &'static TaskInfo {
-        &MOCHA_TASK_INFO
+        &CHAT_MOCHA_TASK_INFO
     }
 }
 
@@ -296,7 +302,7 @@ mod tests {
         // Returns the state of the chat channel after receiving `msg`
         let mut receive = |msg: Msg| {
             recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
-            task_data.mocha.channels[0].state
+            task_data.chat_mocha.channels[0].state
         };
 
         // the setup is only started when the relay is ready
@@ -396,12 +402,15 @@ mod tests {
         hal::uart::write2(0);
         receive(Msg::TextInput { input });
         assert_eq!(hal::read!(USART2.dr), 0);
+        assert!(receiver.recv() == Msg::PrintMsg { text: input }); // printed but not sent
         receive(Msg::MoqChannelStatus {
             channel_id: 0,
             state: MoqChannelState::Ready,
         });
         receive(Msg::TextInput { input });
         assert_eq!(hal::read!(USART2.dr), u32::from(b'i'));
+        assert!(receiver.recv() == Msg::PrintMsg { text: input });
+        assert!(receiver.recv() == Msg::None);
 
         receive(Msg::MoqGotObject {
             channel_id: 0,

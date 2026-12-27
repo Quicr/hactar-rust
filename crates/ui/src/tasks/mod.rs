@@ -5,13 +5,12 @@
 mod no_task;
 
 pub mod buttons_task;
-pub mod chat_task;
+pub mod chat_mocha_task;
 pub mod crypto_task;
 pub mod fib_task;
 pub mod keyboard_task;
 pub mod metrics_task;
 pub mod mgmtlink_task;
-pub mod mocha_task;
 pub mod netlink_task;
 pub mod render_task;
 pub mod status_task;
@@ -45,12 +44,11 @@ const JUNK_DATA_SIZE: usize = 0x1; // must be at least 1 byte
 pub struct TaskData {
     pub junk_data: [u8; JUNK_DATA_SIZE],
     pub text_edit: text_edit_task::Data,
-    pub chat: chat_task::Data,
+    pub chat_mocha: chat_mocha_task::Data,
     pub render: render_task::Data,
     pub crypto: crypto_task::Data,
     pub netlink: netlink_task::Data,
     pub mgmtlink: mgmtlink_task::Data,
-    pub mocha: mocha_task::Data,
     pub status: status_task::Data,
 }
 
@@ -59,12 +57,11 @@ impl TaskData {
     pub const fn new() -> Self {
         TaskData {
             text_edit: text_edit_task::Data::new(),
-            chat: chat_task::Data::new(),
+            chat_mocha: chat_mocha_task::Data::new(),
             render: render_task::Data::new(),
             crypto: crypto_task::Data::new(),
             netlink: netlink_task::Data::new(),
             mgmtlink: mgmtlink_task::Data::new(),
-            mocha: mocha_task::Data::new(),
             status: status_task::Data::new(),
             junk_data: [0; JUNK_DATA_SIZE],
         }
@@ -87,7 +84,7 @@ pub trait Task {
 }
 
 /// The maximum number of tasks that can be managed by the `TaskMgr`.
-pub const MAX_TASKS: usize = 12;
+pub const MAX_TASKS: usize = 11;
 
 /// Structure that manages the execution of tasks.
 pub struct TaskMgr<'a> {

@@ -111,8 +111,8 @@ fn main() {
 
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
-    let chat_task = tasks::chat_task::ChatTask {};
-    task_mgr.add_task(&chat_task);
+    let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
+    task_mgr.add_task(&chat_mocha_task);
 
     let crypto_task = tasks::crypto_task::CryptoTask {};
     task_mgr.add_task(&crypto_task);
@@ -128,9 +128,6 @@ fn main() {
 
     let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
     task_mgr.add_task(&mgmtlink_task);
-
-    let mocha_task = tasks::mocha_task::MochaTask {};
-    task_mgr.add_task(&mocha_task);
 
     let render_task = tasks::render_task::RenderTask {};
     task_mgr.add_task(&render_task);
@@ -236,8 +233,8 @@ mod tests {
         let button_task = tasks::buttons_task::ButtonTask {};
         task_mgr.add_task(&button_task);
 
-        let chat_task = tasks::chat_task::ChatTask {};
-        task_mgr.add_task(&chat_task);
+        let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
+        task_mgr.add_task(&chat_mocha_task);
 
         let crypto_task = tasks::crypto_task::CryptoTask {};
         task_mgr.add_task(&crypto_task);
@@ -253,9 +250,6 @@ mod tests {
 
         let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
         task_mgr.add_task(&mgmtlink_task);
-
-        let mocha_task = tasks::mocha_task::MochaTask {};
-        task_mgr.add_task(&mocha_task);
 
         let render_task = tasks::render_task::RenderTask {};
         task_mgr.add_task(&render_task);
