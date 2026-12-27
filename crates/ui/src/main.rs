@@ -129,6 +129,9 @@ fn main() {
     let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
     task_mgr.add_task(&mgmtlink_task);
 
+    let mocha_task = tasks::mocha_task::MochaTask {};
+    task_mgr.add_task(&mocha_task);
+
     let render_task = tasks::render_task::RenderTask {};
     task_mgr.add_task(&render_task);
 
@@ -159,6 +162,8 @@ fn main() {
     } else {
         info!("Hardware version and device ID not available");
     }
+
+    tasks::mocha_task::init(task_mgr.bsp, task_mgr.data);
     
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
@@ -251,6 +256,9 @@ mod tests {
         let mgmtlink_task = tasks::mgmtlink_task::MgmtLinkTask {};
         task_mgr.add_task(&mgmtlink_task);
 
+        let mocha_task = tasks::mocha_task::MochaTask {};
+        task_mgr.add_task(&mocha_task);
+
         let render_task = tasks::render_task::RenderTask {};
         task_mgr.add_task(&render_task);
 
@@ -264,6 +272,8 @@ mod tests {
         task_mgr.add_task(&fib_task);
 
         crate::fib::fib_test();
+
+        tasks::mocha_task::init(task_mgr.bsp, task_mgr.data);
 
         for i in 0..100 {
             task_mgr.run();
@@ -279,6 +289,10 @@ mod tests {
                 task_mgr.sender.send(Msg::MgmtPing);
                 task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
                 task_mgr.sender.send(Msg::UsbConnected(true));
+                task_mgr.sender.send(Msg::MoqChannelStatus {
+                    channel_id: 0,
+                    state: moq::MoqChannelState::Ready,
+                });
             }
         }
 

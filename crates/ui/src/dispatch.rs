@@ -243,14 +243,22 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
-            // TODO pass these on to the chat task
             msg::Msg::MoqChannelStatus { channel_id, state } => {
                 let _ = (channel_id, state);
                 debug!(
                     "MoqChannelStatus channel {} state {} dispatched",
                     channel_id, state as u8
                 );
+
+                tasks::mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
             }
+            // TODO pass these on to the mocha task
             msg::Msg::MoqGotObject {
                 channel_id,
                 group_id,
