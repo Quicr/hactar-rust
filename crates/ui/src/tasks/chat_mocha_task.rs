@@ -23,6 +23,12 @@ const NUM_CHANNELS: usize = 10;
 /// The channel id of the track that this device publishes its chat messages on.
 const CHAT_CHANNEL_ID: u16 = 0;
 
+/// Printed in front of the text that the user enters.
+const OUTBOUND_PREFIX: &[u8] = b"> ";
+
+/// Printed in front of messages when they come from the relay
+const INBOUND_PREFIX: &[u8] = b"< ";
+
 // The fields of the track namespace for a chat channel, from section 3.2 of the MOCHA
 // chat draft. The client id is the last one.
 // TODO get these from the configuration
@@ -189,6 +195,19 @@ fn to_hex(value: u32) -> [u8; HEX_ID_SIZE] {
     hex
 }
 
+/// Makes the message that prints `text` with `prefix` in front of it.
+///
+/// This can be longer than the text of a `PrintMsg`, but that is already much longer than a
+/// line of the display, so only the start is printed then.
+fn print_msg(prefix: &[u8], text: &[u8]) -> Msg {
+    let mut line = Vec::new(0);
+    let capacity = line.capacity();
+    for byte in prefix.iter().chain(text).take(capacity) {
+        line.push(*byte);
+    }
+    Msg::PrintMsg { text: line }
+}
+
 pub fn recv(
     msg: &Msg,
     sender: &mut crate::mpsc::Sender<Msg>,
@@ -207,10 +226,10 @@ pub fn recv(
             task_data.chat_mocha.set_state(*channel_id, *state);
         }
         Msg::TextInput { input } => {
-            // show the user their own text, even if it can not be sent
-            sender.send(Msg::PrintMsg { text: *input });
-
             let text = &input.data[..input.len()];
+            // show the user their own text, even if it can not be sent
+            sender.send(print_msg(OUTBOUND_PREFIX, text));
+
             match task_data
                 .chat_mocha
                 .publish_text(text, timer::current_time())
@@ -227,14 +246,7 @@ pub fn recv(
             MoqGetObject::new(*channel_id, *group_id, *object_id).send();
         }
         Msg::MoqObject { payload, .. } => {
-            // A payload can be longer than the text of a PrintMsg, but that is already much
-            // longer than a line of the display, so only the start is needed.
-            let mut text = Vec::new(0);
-            let size = payload.len().min(text.capacity());
-            for byte in &payload.data[..size] {
-                text.push(*byte);
-            }
-            sender.send(Msg::PrintMsg { text });
+            sender.send(print_msg(INBOUND_PREFIX, &payload.data[..payload.len()]));
         }
         _ => {}
     }
@@ -402,14 +414,30 @@ mod tests {
         hal::uart::write2(0);
         receive(Msg::TextInput { input });
         assert_eq!(hal::read!(USART2.dr), 0);
-        assert!(receiver.recv() == Msg::PrintMsg { text: input }); // printed but not sent
+        assert!(receiver.recv() == print_msg(b"", b"> Hi")); // printed but not sent
         receive(Msg::MoqChannelStatus {
             channel_id: 0,
             state: MoqChannelState::Ready,
         });
         receive(Msg::TextInput { input });
         assert_eq!(hal::read!(USART2.dr), u32::from(b'i'));
-        assert!(receiver.recv() == Msg::PrintMsg { text: input });
+        assert!(receiver.recv() == print_msg(b"", b"> Hi"));
+        assert!(receiver.recv() == Msg::None);
+
+        // the longest text that can be entered is all sent, but the end is not printed
+        let mut longest = Vec::new(0);
+        while longest.len() < longest.capacity() {
+            longest.push(b'x');
+        }
+        longest.data[longest.len() - 1] = b'y';
+        receive(Msg::TextInput { input: longest });
+        assert_eq!(hal::read!(USART2.dr), u32::from(b'y'));
+        let Msg::PrintMsg { text } = receiver.recv() else {
+            panic!("nothing printed");
+        };
+        assert_eq!(text.len(), 160);
+        assert_eq!(text.data[..2], *b"> ");
+        assert_eq!(text.data[2..], [b'x'; 158]);
         assert!(receiver.recv() == Msg::None);
 
         receive(Msg::MoqGotObject {
@@ -420,14 +448,22 @@ mod tests {
         assert_eq!(hal::read!(USART2.dr), 0x2A);
         assert!(receiver.recv() == Msg::None);
 
-        // the payload is printed, and the longest one is cut off instead of a panic
-        for (size, printed) in [(0, 0), (5, 5), (160, 160), (200, 160)] {
+        // the payload is printed with a prefix, for any channel, and the longest one is cut off
+        // instead of a panic
+        for (channel_id, size, printed) in [
+            (0, 0, 0),
+            (0, 5, 5),
+            (0, 158, 158),
+            (0, 160, 158),
+            (0, 200, 158),
+            (1, 5, 5),
+        ] {
             let mut payload = Vec::new(0);
             for i in 0..size {
                 payload.push(i as u8);
             }
             receive(Msg::MoqObject {
-                channel_id: 0,
+                channel_id,
                 group_id: 1,
                 object_id: 1,
                 payload,
@@ -435,7 +471,8 @@ mod tests {
             let Msg::PrintMsg { text } = receiver.recv() else {
                 panic!("nothing printed");
             };
-            assert_eq!(text.data[..text.len()], payload.data[..printed]);
+            assert_eq!(text.data[..2], *b"< ");
+            assert_eq!(text.data[2..text.len()], payload.data[..printed]);
             assert!(receiver.recv() == Msg::None);
         }
 
