@@ -22,6 +22,7 @@ mod dispatch;
 mod fib;
 mod font;
 mod metrics;
+mod moq;
 mod msg;
 mod semihost;
 mod stack;

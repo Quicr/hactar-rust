@@ -9,8 +9,8 @@ use nstd::{debug, error, warn};
 /// Structure representing the NetLink task.
 pub struct NetLinkTask {}
 
-/// Every TLV from NET starts with this.
-const SYNC_WORD: [u8; 4] = *b"LINK";
+/// Every TLV to or from NET starts with this.
+pub(crate) const SYNC_WORD: [u8; 4] = *b"LINK";
 
 /// Size of the tag and length that follow the sync word
 const RX_HEADER_SIZE: usize = 6;
@@ -135,7 +135,9 @@ fn parse_tlv(
             error!("NetLink invalid data for tag={} len={}", tag, len);
         }
         // TODO play the audio
-        (TAG_AUDIO_FRAME, _) => {}
+        (TAG_AUDIO_FRAME, _) => {
+            warn!("NetLink audio frame - not implemented");
+        }
         _ => {
             warn!("NetLink unknown tag={} len={}", tag, len);
         }
