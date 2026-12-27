@@ -5,7 +5,7 @@
 mod no_task;
 
 pub mod buttons_task;
-pub mod chat_task;
+pub mod chat_mocha_task;
 pub mod crypto_task;
 pub mod fib_task;
 pub mod keyboard_task;
@@ -44,7 +44,7 @@ const JUNK_DATA_SIZE: usize = 0x1; // must be at least 1 byte
 pub struct TaskData {
     pub junk_data: [u8; JUNK_DATA_SIZE],
     pub text_edit: text_edit_task::Data,
-    pub chat: chat_task::Data,
+    pub chat_mocha: chat_mocha_task::Data,
     pub render: render_task::Data,
     pub crypto: crypto_task::Data,
     pub netlink: netlink_task::Data,
@@ -57,7 +57,7 @@ impl TaskData {
     pub const fn new() -> Self {
         TaskData {
             text_edit: text_edit_task::Data::new(),
-            chat: chat_task::Data::new(),
+            chat_mocha: chat_mocha_task::Data::new(),
             render: render_task::Data::new(),
             crypto: crypto_task::Data::new(),
             netlink: netlink_task::Data::new(),

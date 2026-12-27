@@ -22,6 +22,7 @@ mod dispatch;
 mod fib;
 mod font;
 mod metrics;
+mod moq;
 mod msg;
 mod semihost;
 mod stack;
@@ -110,8 +111,8 @@ fn main() {
 
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
-    let chat_task = tasks::chat_task::ChatTask {};
-    task_mgr.add_task(&chat_task);
+    let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
+    task_mgr.add_task(&chat_mocha_task);
 
     let crypto_task = tasks::crypto_task::CryptoTask {};
     task_mgr.add_task(&crypto_task);
@@ -232,8 +233,8 @@ mod tests {
         let button_task = tasks::buttons_task::ButtonTask {};
         task_mgr.add_task(&button_task);
 
-        let chat_task = tasks::chat_task::ChatTask {};
-        task_mgr.add_task(&chat_task);
+        let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
+        task_mgr.add_task(&chat_mocha_task);
 
         let crypto_task = tasks::crypto_task::CryptoTask {};
         task_mgr.add_task(&crypto_task);
@@ -278,6 +279,11 @@ mod tests {
                 task_mgr.sender.send(Msg::MgmtPing);
                 task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
                 task_mgr.sender.send(Msg::UsbConnected(true));
+                task_mgr.sender.send(Msg::MoqRelayStatus(true));
+                task_mgr.sender.send(Msg::MoqChannelStatus {
+                    channel_id: 0,
+                    state: moq::MoqChannelState::Ready,
+                });
             }
         }
 

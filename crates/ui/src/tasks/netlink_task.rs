@@ -1,5 +1,6 @@
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
+use crate::moq;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use hal::uart;
@@ -9,14 +10,18 @@ use nstd::{debug, error, warn};
 /// Structure representing the NetLink task.
 pub struct NetLinkTask {}
 
-/// Every TLV from NET starts with this.
-const SYNC_WORD: [u8; 4] = *b"LINK";
+/// Every TLV to or from NET starts with this.
+pub(crate) const SYNC_WORD: [u8; 4] = *b"LINK";
 
 /// Size of the tag and length that follow the sync word
 const RX_HEADER_SIZE: usize = 6;
 
 /// The most data kept from a TLV from NET. Longer values are skipped.
-const MAX_RX_DATA: usize = 1;
+const MAX_RX_DATA: usize = moq::MAX_VALUE_SIZE;
+
+/// The most TLVs handled each time the task runs. The rest wait in the UART receive ring
+/// buffer, as sending more messages than the message queue can hold is a panic.
+const MAX_TLVS_PER_RUN: usize = 4;
 
 /// No TLV from NET is this long, so a longer length means the header is garbage.
 const MAX_TLV_LEN: u32 = 255;
@@ -24,7 +29,8 @@ const MAX_TLV_LEN: u32 = 255;
 /// Tags of the TLVs from NET.
 const TAG_AUDIO_FRAME: u16 = 113; // variable length, not handled yet
 const TAG_WIFI_STATUS: u16 = 114; // 1 byte, 0 or 1
-const TAG_MOQ_STATUS: u16 = 115; // 1 byte, 0 or 1
+const TAG_MOQ_RELAY_STATUS: u16 = 115; // 1 byte, 0 or 1
+// The other MoQ messages are in moq.rs
 
 /// Which part of a TLV the next byte belongs to.
 #[derive(Copy, Clone)]
@@ -64,8 +70,8 @@ impl Data {
     }
 
     /// Takes the next byte received from the NET CPU. When it completes a TLV,
-    /// the TLV is parsed and passed on to the other tasks.
-    fn receive(&mut self, byte: u8, msg: &mut crate::mpsc::Sender<Msg>) {
+    /// the TLV is parsed and passed on to the other tasks, and this returns true.
+    fn receive(&mut self, byte: u8, msg: &mut crate::mpsc::Sender<Msg>) -> bool {
         match self.state {
             RxState::Sync(matched) => {
                 self.state = if byte != SYNC_WORD[matched] {
@@ -81,7 +87,7 @@ impl Data {
                 self.rx_header[count] = byte;
                 if count + 1 < RX_HEADER_SIZE {
                     self.state = RxState::Header(count + 1);
-                    return;
+                    return false;
                 }
                 let (tag, len) = self.header();
                 if len > MAX_TLV_LEN {
@@ -90,6 +96,7 @@ impl Data {
                 } else if len == 0 {
                     self.state = RxState::Sync(0);
                     parse_tlv(tag, len, &self.rx_data, msg);
+                    return true;
                 } else {
                     self.state = RxState::Value(0);
                 }
@@ -104,9 +111,11 @@ impl Data {
                 } else {
                     self.state = RxState::Sync(0);
                     parse_tlv(tag, len, &self.rx_data, msg);
+                    return true;
                 }
             }
         }
+        false
     }
 }
 
@@ -127,15 +136,23 @@ fn parse_tlv(
             debug!("NetLink wifi status {}", connected);
             msg.send(Msg::WifiStatus(connected == 1));
         }
-        (TAG_MOQ_STATUS, Some(&[ready])) if ready <= 1 => {
-            debug!("NetLink moq status {}", ready);
-            msg.send(Msg::MoqStatus(ready == 1));
+        (TAG_MOQ_RELAY_STATUS, Some(&[ready])) if ready <= 1 => {
+            debug!("NetLink moq relay status {}", ready);
+            msg.send(Msg::MoqRelayStatus(ready == 1));
         }
-        (TAG_WIFI_STATUS | TAG_MOQ_STATUS, _) => {
+        (TAG_WIFI_STATUS | TAG_MOQ_RELAY_STATUS, _) => {
             error!("NetLink invalid data for tag={} len={}", tag, len);
         }
+        (moq::TAG_MOQ_CHANNEL_STATUS | moq::TAG_MOQ_GOT_OBJECT | moq::TAG_MOQ_OBJECT, value) => {
+            match value.and_then(|value| moq::decode(tag, value)) {
+                Some(message) => msg.send(message),
+                None => error!("NetLink invalid data for tag={} len={}", tag, len),
+            }
+        }
         // TODO play the audio
-        (TAG_AUDIO_FRAME, _) => {}
+        (TAG_AUDIO_FRAME, _) => {
+            warn!("NetLink audio frame - not implemented");
+        }
         _ => {
             warn!("NetLink unknown tag={} len={}", tag, len);
         }
@@ -145,9 +162,10 @@ fn parse_tlv(
 /// Information about the NetLink task.
 const NETLINK_TASK_INFO: TaskInfo = TaskInfo {
     name: b"NetLink_",
-    run_every_us: 100_000,
+    // The UART receive ring buffer takes about 11 ms to fill up
+    run_every_us: 10_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 1000, // decoding a MoqObject takes about 820
 };
 
 pub fn recv(
@@ -201,8 +219,14 @@ impl Task for NetLinkTask {
         _metrics: &mut Metrics,
     ) {
         // only what is waiting now, so this can not run forever
+        let mut tlvs = 0;
         for _ in 0..uart::available2() {
-            task_data.netlink.receive(uart::read2(), msg);
+            if task_data.netlink.receive(uart::read2(), msg) {
+                tlvs += 1;
+                if tlvs == MAX_TLVS_PER_RUN {
+                    break;
+                }
+            }
         }
     }
 
@@ -234,8 +258,8 @@ mod tests {
 
         assert!(receive(b"LINK\0\x72\0\0\0\x01\x01") == Msg::WifiStatus(true));
         assert!(receive(b"LINK\0\x72\0\0\0\x01\x00") == Msg::WifiStatus(false));
-        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
-        assert!(receive(b"LINK\0\x73\0\0\0\x01\x00") == Msg::MoqStatus(false));
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqRelayStatus(true));
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x00") == Msg::MoqRelayStatus(false));
 
         // a TLV can arrive in pieces
         assert!(receive(b"LIN") == Msg::None);
@@ -243,7 +267,7 @@ mod tests {
         assert!(receive(b"\0\x01\x01") == Msg::WifiStatus(true));
 
         // noise before the sync word is skipped
-        assert!(receive(b"xxLILINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
+        assert!(receive(b"xxLILINK\0\x73\0\0\0\x01\x01") == Msg::MoqRelayStatus(true));
 
         // bad values and lengths are dropped
         assert!(receive(b"LINK\0\x72\0\0\0\x01\x02") == Msg::None);
@@ -255,9 +279,49 @@ mod tests {
         assert!(receive(audio) == Msg::None);
         assert!(receive(b"LINK\0\x72\0\0\0\x01\x01") == Msg::WifiStatus(true));
 
+        // MoQ messages, with a group id and object id where every byte is different
+        assert!(
+            receive(b"LINK\0\x74\0\0\0\x03\x01\x02\x02")
+                == Msg::MoqChannelStatus {
+                    channel_id: 0x0102,
+                    state: moq::MoqChannelState::Ready,
+                }
+        );
+        let id = b"\x01\x02\x11\x12\x13\x14\x15\x16\x17\x18\x21\x22\x23\x24\x25\x26\x27\x28";
+        let mut got = [0; 28];
+        got[..10].copy_from_slice(b"LINK\0\x75\0\0\0\x12");
+        got[10..].copy_from_slice(id);
+        assert!(
+            receive(&got)
+                == Msg::MoqGotObject {
+                    channel_id: 0x0102,
+                    group_id: 0x1112131415161718,
+                    object_id: 0x2122232425262728,
+                }
+        );
+        let mut object = [b'p'; 228]; // the longest payload
+        object[..10].copy_from_slice(b"LINK\0\x76\0\0\0\xDA");
+        object[10..28].copy_from_slice(id);
+        let Msg::MoqObject {
+            channel_id,
+            group_id,
+            object_id,
+            payload,
+        } = receive(&object)
+        else {
+            panic!("no object");
+        };
+        assert_eq!(channel_id, 0x0102);
+        assert_eq!(group_id, 0x1112131415161718);
+        assert_eq!(object_id, 0x2122232425262728);
+        assert_eq!(payload.data[..payload.len()], [b'p'; 200]);
+        // bad state, and an object id that is cut short
+        assert!(receive(b"LINK\0\x74\0\0\0\x03\x01\x02\x04") == Msg::None);
+        assert!(receive(b"LINK\0\x75\0\0\0\x02\x01\x02") == Msg::None);
+
         // a garbage length must not swallow what follows
         assert!(receive(b"LINK\0\x72\xFF\xFF\xFF\xFF") == Msg::None);
-        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqStatus(true));
+        assert!(receive(b"LINK\0\x73\0\0\0\x01\x01") == Msg::MoqRelayStatus(true));
 
         mpsc::init(); // clean up after test
     }

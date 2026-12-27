@@ -80,7 +80,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::TextInput { .. } => {
                 debug!("TextInput dispatched");
 
-                tasks::chat_task::recv(
+                tasks::chat_mocha_task::recv(
                     &msg,
                     &mut task_mgr.sender,
                     &mut task_mgr.bsp,
@@ -168,14 +168,6 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
             msg::Msg::TxtMsgIn { .. } => {
                 debug!("TxtMsgIn dispatched");
 
-                tasks::chat_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
-
                 tasks::status_task::recv(
                     &msg,
                     &mut task_mgr.sender,
@@ -231,11 +223,76 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
-            msg::Msg::MoqStatus(ready) => {
+            msg::Msg::MoqRelayStatus(ready) => {
                 let _ = ready;
-                debug!("MoqStatus {} dispatched", ready as u8);
+                debug!("MoqRelayStatus {} dispatched", ready as u8);
 
                 tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+
+                tasks::chat_mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqChannelStatus { channel_id, state } => {
+                let _ = (channel_id, state);
+                debug!(
+                    "MoqChannelStatus channel {} state {} dispatched",
+                    channel_id, state as u8
+                );
+
+                tasks::chat_mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqGotObject {
+                channel_id,
+                group_id,
+                object_id,
+            } => {
+                let _ = (channel_id, group_id, object_id);
+                debug!(
+                    "MoqGotObject channel {} group {} object {} dispatched",
+                    channel_id, group_id, object_id
+                );
+
+                tasks::chat_mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqObject {
+                channel_id,
+                group_id,
+                object_id,
+                payload,
+            } => {
+                let _ = (channel_id, group_id, object_id, payload);
+                debug!(
+                    "MoqObject channel {} group {} object {} length {} dispatched",
+                    channel_id,
+                    group_id,
+                    object_id,
+                    payload.len()
+                );
+
+                tasks::chat_mocha_task::recv(
                     &msg,
                     &mut task_mgr.sender,
                     &mut task_mgr.bsp,
