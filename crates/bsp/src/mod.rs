@@ -16,6 +16,7 @@
 //! - `led`: Manages the output of the LED on the board
 //! - `mgmtlink`: Manages communication to the MGMT CPU
 //! - `netlink`: Manages  communication to the NET CPU
+//! - `random`: Provides raw values from the hardware random number generator.
 //!
 //! ## Structs
 //!
