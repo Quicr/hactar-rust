@@ -58,6 +58,34 @@ pub enum Error {
 
 /// A random bit generator. Deliberately not `Clone`, as two copies would
 /// return the same output.
+///
+/// More entropy can be added at any time with [`reseed`](Self::reseed). It is
+/// mixed into the current state and does not replace it, so the entropy that
+/// is already there is kept:
+///
+/// ```
+/// use nstd::hmac_drbg::HmacDrbg;
+///
+/// # fn main() -> Result<(), nstd::hmac_drbg::Error> {
+/// // Use hardware randomness for all of these, not constants.
+/// let entropy = [1; 32];
+/// let nonce = [2; 16];
+/// let more_entropy = [3; 32];
+///
+/// let mut drbg = HmacDrbg::new(&entropy, &nonce, b"my application")?;
+/// let mut key = [0; 32];
+/// drbg.generate_to_slice(&mut key, None)?;
+///
+/// // Later, for example before making an important key.
+/// drbg.reseed(&more_entropy, None)?;
+/// drbg.generate_to_slice(&mut key, None)?;
+/// # Ok(())
+/// # }
+/// ```
+///
+/// Each reseed needs at least [`MIN_ENTROPY_SIZE`] bytes. To mix in something
+/// shorter or less random, such as the time of an event, pass it as the
+/// `additional` data of [`generate_to_slice`](Self::generate_to_slice).
 pub struct HmacDrbg {
     k: [u8; OUT_SIZE],
     v: [u8; OUT_SIZE],
