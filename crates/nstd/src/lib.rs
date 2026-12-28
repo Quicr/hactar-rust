@@ -5,4 +5,5 @@
 
 pub mod log;
 pub mod ring;
+pub mod sha2;
 pub mod vec;
