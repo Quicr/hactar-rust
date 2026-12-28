@@ -7,23 +7,23 @@
 //! ```
 //! use nstd::hmac_drbg::HmacDrbg;
 //!
-//! # fn main() -> Result<(), nstd::hmac_drbg::Error> {
 //! // Use hardware randomness here, not constants.
 //! let entropy = [1; 32];
 //! let nonce = [2; 16];
 //!
-//! let mut drbg = HmacDrbg::new(&entropy, &nonce, b"my application")?;
+//! let mut drbg = HmacDrbg::new(&entropy, &nonce, b"my application");
 //!
 //! let mut key = [0; 32];
-//! drbg.generate_to_slice(&mut key, None)?;
-//! # Ok(())
-//! # }
+//! drbg.generate_to_slice(&mut key, None);
 //! ```
 //!
 //! The security strength is 256 bits if the entropy input has at least 256
 //! bits of entropy. The length of the seed is checked, but there is no way to
 //! check how random it is. If the source gives less than 8 bits of entropy per
 //! byte, pass in more bytes, as any length is accepted.
+//!
+//! Misuse, such as a seed that is too short, is a bug in the caller, so it
+//! panics. A value that is returned can always be used.
 //!
 //! The state is not wiped from memory when the generator is dropped.
 
@@ -46,16 +46,6 @@ pub const RESEED_INTERVAL: u64 = 1 << 48;
 /// The size of the output of HMAC-SHA-256 in bytes.
 const OUT_SIZE: usize = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Error {
-    /// The entropy input, or it and the nonce together, is too short.
-    SeedTooShort,
-    /// More than [`MAX_REQUEST_SIZE`] bytes were asked for at once.
-    RequestTooLarge,
-    /// [`HmacDrbg::reseed`] has to be called before getting more output.
-    ReseedRequired,
-}
-
 /// A random bit generator. Deliberately not `Clone`, as two copies would
 /// return the same output.
 ///
@@ -66,26 +56,23 @@ pub enum Error {
 /// ```
 /// use nstd::hmac_drbg::HmacDrbg;
 ///
-/// # fn main() -> Result<(), nstd::hmac_drbg::Error> {
 /// // Use hardware randomness for all of these, not constants.
 /// let entropy = [1; 32];
 /// let nonce = [2; 16];
 /// let more_entropy = [3; 32];
 ///
-/// let mut drbg = HmacDrbg::new(&entropy, &nonce, b"my application")?;
+/// let mut drbg = HmacDrbg::new(&entropy, &nonce, b"my application");
 /// let mut key = [0; 32];
-/// drbg.generate_to_slice(&mut key, None)?;
+/// drbg.generate_to_slice(&mut key, None);
 ///
 /// // Later, for example before making an important key.
-/// drbg.reseed(&more_entropy, None)?;
-/// drbg.generate_to_slice(&mut key, None)?;
-/// # Ok(())
-/// # }
+/// drbg.reseed(&more_entropy, None);
+/// drbg.generate_to_slice(&mut key, None);
 /// ```
 ///
 /// Each reseed needs at least [`MIN_ENTROPY_SIZE`] bytes. To mix in something
-/// shorter or less random, such as the time of an event, pass it as the
-/// `additional` data of [`generate_to_slice`](Self::generate_to_slice).
+/// shorter or less random, such as the time of an event, use
+/// [`add_entropy`](Self::add_entropy).
 pub struct HmacDrbg {
     k: [u8; OUT_SIZE],
     v: [u8; OUT_SIZE],
@@ -101,45 +88,71 @@ impl HmacDrbg {
     /// [`MIN_SEED_SIZE`] bytes. `personalization` makes this generator differ
     /// from others, for example a serial number. It does not have to be secret
     /// and can be empty.
-    pub fn new(entropy: &[u8], nonce: &[u8], personalization: &[u8]) -> Result<Self, Error> {
-        if entropy.len() < MIN_ENTROPY_SIZE
-            || entropy.len().saturating_add(nonce.len()) < MIN_SEED_SIZE
-        {
-            return Err(Error::SeedTooShort);
-        }
+    ///
+    /// # Panics
+    ///
+    /// If `entropy` has fewer than [`MIN_ENTROPY_SIZE`] bytes, or `entropy`
+    /// and `nonce` together have fewer than [`MIN_SEED_SIZE`].
+    pub fn new(entropy: &[u8], nonce: &[u8], personalization: &[u8]) -> Self {
+        assert!(
+            entropy.len() >= MIN_ENTROPY_SIZE
+                && entropy.len().saturating_add(nonce.len()) >= MIN_SEED_SIZE,
+            "HMAC_DRBG seed too short"
+        );
         let mut drbg = HmacDrbg {
             k: [0x00; OUT_SIZE],
             v: [0x01; OUT_SIZE],
             reseed_counter: 1,
         };
         drbg.update(&[entropy, nonce, personalization]);
-        Ok(drbg)
+        drbg
     }
 
     /// Mix in new entropy, so that someone who learned the old state can not
     /// predict later output. `additional` is optional extra data to mix in.
-    pub fn reseed(&mut self, entropy: &[u8], additional: Option<&[u8]>) -> Result<(), Error> {
-        if entropy.len() < MIN_ENTROPY_SIZE {
-            return Err(Error::SeedTooShort);
-        }
+    ///
+    /// # Panics
+    ///
+    /// If `entropy` has fewer than [`MIN_ENTROPY_SIZE`] bytes.
+    pub fn reseed(&mut self, entropy: &[u8], additional: Option<&[u8]>) {
+        assert!(
+            entropy.len() >= MIN_ENTROPY_SIZE,
+            "HMAC_DRBG seed too short"
+        );
         self.update(&[entropy, additional.unwrap_or(&[])]);
         self.reseed_counter = 1;
-        Ok(())
+    }
+
+    /// Mix `data` into the state. It can be any number of bytes, and does not
+    /// have to be random or secret. This is not a reseed, so it does not put off the next one.
+    /// Empty data does nothing.
+    ///
+    /// ```
+    /// use nstd::hmac_drbg::HmacDrbg;
+    ///
+    /// let mut drbg = HmacDrbg::new(&[1; 32], &[2; 16], b"my application");
+    /// drbg.add_entropy(&1234u64.to_le_bytes()); // for example, the time
+    /// drbg.add_entropy(&[7; 100]);
+    /// ```
+    pub fn add_entropy(&mut self, data: &[u8]) {
+        if !data.is_empty() {
+            self.update(&[data]);
+        }
     }
 
     /// Fill `out` with random bytes. `additional` is optional extra data to
-    /// mix into the state first. On an error `out` is not changed.
-    pub fn generate_to_slice(
-        &mut self,
-        out: &mut [u8],
-        additional: Option<&[u8]>,
-    ) -> Result<(), Error> {
-        if out.len() > MAX_REQUEST_SIZE {
-            return Err(Error::RequestTooLarge);
-        }
-        if self.reseed_counter > RESEED_INTERVAL {
-            return Err(Error::ReseedRequired);
-        }
+    /// mix into the state first.
+    ///
+    /// # Panics
+    ///
+    /// If `out` is longer than [`MAX_REQUEST_SIZE`], or there have been
+    /// [`RESEED_INTERVAL`] requests since the last seeding.
+    pub fn generate_to_slice(&mut self, out: &mut [u8], additional: Option<&[u8]>) {
+        assert!(out.len() <= MAX_REQUEST_SIZE, "HMAC_DRBG request too large");
+        assert!(
+            self.reseed_counter <= RESEED_INTERVAL,
+            "HMAC_DRBG reseed required"
+        );
 
         let additional = additional.unwrap_or(&[]);
         if !additional.is_empty() {
@@ -154,7 +167,6 @@ impl HmacDrbg {
         // Replace the key, so that the state does not give away this output.
         self.update(&[additional]);
         self.reseed_counter += 1;
-        Ok(())
     }
 
     /// Mix the concatenation of `data` into the state. This is HMAC_DRBG_Update
@@ -203,7 +215,7 @@ mod tests {
     }
 
     fn new_drbg() -> HmacDrbg {
-        HmacDrbg::new(&[1; 32], &[2; 16], b"").unwrap()
+        HmacDrbg::new(&[1; 32], &[2; 16], b"")
     }
 
     // The nist tests are from the HMAC_DRBG.rsp files in the CAVP test vectors
@@ -216,23 +228,20 @@ mod tests {
             &unhex("5d3286bc53a258a53ba781e2c4dcd79a790e43bbe0e89fb3eed39086be34174b"),
             &unhex("c5422294b7318952ace7055ab7570abf"),
             &unhex("2dba094d008e150d51c4135bb2f03dcde9cbf3468a12908a1b025c120c985b9d"),
-        )
-        .unwrap();
+        );
         let mut out = [0; 128];
         drbg.generate_to_slice(
             &mut out,
             Some(&unhex(
                 "793a7ef8f6f0482beac542bb785c10f8b7b406a4de92667ab168ecc2cf7573c6",
             )),
-        )
-        .unwrap();
+        );
         drbg.generate_to_slice(
             &mut out,
             Some(&unhex(
                 "2238cdb4e23d629fe0c2a83dd8d5144ce1a6229ef41dabe2a99ff722e510b530",
             )),
-        )
-        .unwrap();
+        );
         assert_eq!(
             out[..],
             unhex(concat!(
@@ -250,30 +259,26 @@ mod tests {
             &unhex("cdb0d9117cc6dbc9ef9dcb06a97579841d72dc18b2d46a1cb61e314012bdf416"),
             &unhex("d0c0d01d156016d0eb6b7e9c7c3c8da8"),
             &unhex("6f0fb9eab3f9ea7ab0a719bfa879bf0aaed683307fda0c6d73ce018b6e34faaa"),
-        )
-        .unwrap();
+        );
         drbg.reseed(
             &unhex("8ec6f7d5a8e2e88f43986f70b86e050d07c84b931bcf18e601c5a3eee3064c82"),
             Some(&unhex(
                 "1ab4ca9014fa98a55938316de8ba5a68c629b0741bdd058c4d70c91cda5099b3",
             )),
-        )
-        .unwrap();
+        );
         let mut out = [0; 128];
         drbg.generate_to_slice(
             &mut out,
             Some(&unhex(
                 "16e2d0721b58d839a122852abd3bf2c942a31c84d82fca74211871880d7162ff",
             )),
-        )
-        .unwrap();
+        );
         drbg.generate_to_slice(
             &mut out,
             Some(&unhex(
                 "53686f042a7b087d5d2eca0d2a96de131f275ed7151189f7ca52deaa78b79fb2",
             )),
-        )
-        .unwrap();
+        );
         assert_eq!(
             out[..],
             unhex(concat!(
@@ -289,10 +294,10 @@ mod tests {
     fn output_lengths() {
         // A short request gives the start of what a long one would.
         let mut long = [0; 100];
-        new_drbg().generate_to_slice(&mut long, None).unwrap();
+        new_drbg().generate_to_slice(&mut long, None);
         for len in 0..long.len() {
             let mut short = vec![0; len];
-            new_drbg().generate_to_slice(&mut short, None).unwrap();
+            new_drbg().generate_to_slice(&mut short, None);
             assert_eq!(short, long[..len]);
         }
     }
@@ -302,59 +307,100 @@ mod tests {
         let mut drbg = new_drbg();
         let mut a = [0; 32];
         let mut b = [0; 32];
-        drbg.generate_to_slice(&mut a, None).unwrap();
-        drbg.generate_to_slice(&mut b, None).unwrap();
+        drbg.generate_to_slice(&mut a, None);
+        drbg.generate_to_slice(&mut b, None);
         assert_ne!(a, b);
 
         // Empty additional data is the same as none, and other data is not.
-        new_drbg().generate_to_slice(&mut b, Some(b"")).unwrap();
+        new_drbg().generate_to_slice(&mut b, Some(b""));
         assert_eq!(a, b);
-        new_drbg().generate_to_slice(&mut b, Some(b"x")).unwrap();
+        new_drbg().generate_to_slice(&mut b, Some(b"x"));
         assert_ne!(a, b);
     }
 
     #[test]
-    fn seed_too_short() {
-        let is_short = |entropy: usize, nonce: usize| {
-            let result = HmacDrbg::new(&vec![1; entropy], &vec![2; nonce], b"");
-            result.err() == Some(Error::SeedTooShort)
-        };
-        assert!(is_short(31, 100));
-        assert!(is_short(32, 15));
-        assert!(!is_short(32, 16));
-        assert!(is_short(47, 0));
-        assert!(!is_short(48, 0));
+    fn add_entropy() {
+        let mut expected = [0; 32];
+        new_drbg().generate_to_slice(&mut expected, Some(b"x"));
 
+        // Adding data first gives the same output as giving it with the request.
+        let mut out = [0; 32];
         let mut drbg = new_drbg();
-        assert_eq!(drbg.reseed(&[1; 31], None), Err(Error::SeedTooShort));
-        assert_eq!(drbg.reseed(&[1; 32], None), Ok(()));
+        drbg.add_entropy(b"x");
+        assert_eq!(drbg.reseed_counter, 1);
+        drbg.generate_to_slice(&mut out, None);
+        assert_eq!(out, expected);
+
+        // Empty data changes nothing.
+        let mut drbg = new_drbg();
+        drbg.add_entropy(b"");
+        drbg.generate_to_slice(&mut out, None);
+        new_drbg().generate_to_slice(&mut expected, None);
+        assert_eq!(out, expected);
     }
 
     #[test]
+    fn add_entropy_of_any_length() {
+        let data = [7; 200];
+        for len in [1, 8, 31, 32, 33, 64, 200] {
+            let mut expected = [0; 32];
+            new_drbg().generate_to_slice(&mut expected, Some(&data[..len]));
+
+            let mut out = [0; 32];
+            let mut drbg = new_drbg();
+            drbg.add_entropy(&data[..len]);
+            drbg.generate_to_slice(&mut out, None);
+            assert_eq!(out, expected);
+        }
+    }
+
+    #[test]
+    fn shortest_seeds() {
+        HmacDrbg::new(&[1; 32], &[2; 16], b"");
+        HmacDrbg::new(&[1; 48], &[], b"");
+        new_drbg().reseed(&[1; 32], None);
+        new_drbg().generate_to_slice(&mut vec![0; MAX_REQUEST_SIZE], None);
+    }
+
+    #[test]
+    #[should_panic(expected = "seed too short")]
+    fn short_entropy() {
+        HmacDrbg::new(&[1; 31], &[2; 100], b"");
+    }
+
+    #[test]
+    #[should_panic(expected = "seed too short")]
+    fn short_nonce() {
+        HmacDrbg::new(&[1; 32], &[2; 15], b"");
+    }
+
+    #[test]
+    #[should_panic(expected = "seed too short")]
+    fn short_reseed() {
+        new_drbg().reseed(&[1; 31], None);
+    }
+
+    #[test]
+    #[should_panic(expected = "request too large")]
     fn request_too_large() {
-        let mut out = vec![0; MAX_REQUEST_SIZE + 1];
-        let mut drbg = new_drbg();
-        assert_eq!(
-            drbg.generate_to_slice(&mut out, None),
-            Err(Error::RequestTooLarge)
-        );
-        assert!(out.iter().all(|b| *b == 0));
-        assert_eq!(drbg.generate_to_slice(&mut out[1..], None), Ok(()));
+        new_drbg().generate_to_slice(&mut vec![0; MAX_REQUEST_SIZE + 1], None);
     }
 
     #[test]
-    fn reseed_required() {
+    fn last_request_before_reseed() {
         let mut out = [0; 16];
         let mut drbg = new_drbg();
         drbg.reseed_counter = RESEED_INTERVAL;
-        assert_eq!(drbg.generate_to_slice(&mut out, None), Ok(()));
-        out = [0; 16];
-        assert_eq!(
-            drbg.generate_to_slice(&mut out, None),
-            Err(Error::ReseedRequired)
-        );
-        assert_eq!(out, [0; 16]);
-        drbg.reseed(&[3; 32], None).unwrap();
-        assert_eq!(drbg.generate_to_slice(&mut out, None), Ok(()));
+        drbg.generate_to_slice(&mut out, None);
+        drbg.reseed(&[3; 32], None);
+        drbg.generate_to_slice(&mut out, None);
+    }
+
+    #[test]
+    #[should_panic(expected = "reseed required")]
+    fn reseed_required() {
+        let mut drbg = new_drbg();
+        drbg.reseed_counter = RESEED_INTERVAL + 1;
+        drbg.generate_to_slice(&mut [0; 16], None);
     }
 }
