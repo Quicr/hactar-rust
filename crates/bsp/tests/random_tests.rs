@@ -9,8 +9,8 @@ mod tests {
 
         let mut a = [0u32; 8];
         let mut b = [0u32; 8];
-        assert_eq!(bsp.random.fill(&mut a), Ok(()));
-        assert_eq!(bsp.random.fill(&mut b), Ok(()));
+        bsp.random.fill(&mut a);
+        bsp.random.fill(&mut b);
         assert_ne!(a, b);
     }
 
@@ -19,8 +19,8 @@ mod tests {
         let mut bsp = BSP::new();
         bsp.init();
 
-        let a = bsp.random.u128().unwrap();
-        let b = bsp.random.u128().unwrap();
+        let a = bsp.random.u128();
+        let b = bsp.random.u128();
         assert_ne!(a, b);
     }
 }
