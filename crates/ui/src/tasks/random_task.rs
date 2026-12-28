@@ -1,9 +1,9 @@
 //! The `random_task` module keeps the random number generator that the other tasks use.
 //!
 //! This is an HMAC_DRBG. `init` seeds it from the hardware random number generator and the
-//! extra random value in the EEPROM. After that the time of each button press, key press and time
-//! update from the NET CPU is added to it. Only the time of these is used, and not which button or
-//! key it was. Each time the task runs, 4 bytes from the hardware are added too.
+//! extra random value in the EEPROM. After that the time of each button press and key press is
+//! added to it, but not which button or key it was. The time in each time update from the NET CPU
+//! is also added. Each time the task runs, 4 bytes from the hardware are added too.
 //!
 //! To get random numbers, which can be used as keys, call [`Data::fill`] or [`Data::u128`] on
 //! the data of this task:
@@ -125,8 +125,8 @@ fn hardware_entropy<const N: usize>(bsp: &mut bsp::BSP) -> [u8; N] {
     bytes
 }
 
-/// Handles a message from the dispatcher, by adding the time when it happened to the
-/// generator. Nothing about what the message was is used.
+/// Handles a message from the dispatcher, by adding a time to the generator. This is the time in
+/// the message for `CurrentTime`, and the time when it happened for the others.
 pub fn recv(
     msg: &Msg,
     _sender: &mut crate::mpsc::Sender<Msg>,
@@ -134,23 +134,22 @@ pub fn recv(
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
 ) {
-    match msg {
+    let time = match msg {
+        // milliseconds since 1970
+        Msg::CurrentTime { unix_ms } => *unix_ms,
+        // microseconds on the hardware timer
         Msg::PttButton(_)
         | Msg::AiButton(_)
         | Msg::VolUpButton(_)
         | Msg::VolDownButton(_)
-        | Msg::Keyboard { .. }
-        | Msg::CurrentTime { .. } => {}
+        | Msg::Keyboard { .. } => timer::current_time().as_u64(),
         _ => return,
-    }
+    };
 
     let Some(drbg) = task_data.random.drbg.as_mut() else {
         return; // not seeded yet
     };
-
-    // The time is the one on the hardware timer, in microseconds.
-    let now = timer::current_time().as_u64();
-    drbg.add_entropy(&now.to_le_bytes());
+    drbg.add_entropy(&time.to_le_bytes());
 }
 
 impl Task for RandomTask {
@@ -262,6 +261,17 @@ mod tests {
             dispatch::process(receiver, &mut task_mgr);
             assert_ne!(task_mgr.data.random.u128(), without_event);
         }
+
+        // the time in the message is what is added for CurrentTime
+        let unix_ms: u64 = 1_715_789_109_123;
+        let mut with_time = HmacDrbg::new(&[1; 48], &[], &[]);
+        with_time.add_entropy(&unix_ms.to_le_bytes());
+        let mut expected = [0; 16];
+        with_time.generate_to_slice(&mut expected, None);
+        task_mgr.data.random.drbg = Some(HmacDrbg::new(&[1; 48], &[], &[]));
+        task_mgr.sender.send(Msg::CurrentTime { unix_ms });
+        dispatch::process(receiver, &mut task_mgr);
+        assert_eq!(task_mgr.data.random.u128(), u128::from_be_bytes(expected));
 
         // other messages do not
         let known = || HmacDrbg::new(&[1; 48], &[], &[]);
