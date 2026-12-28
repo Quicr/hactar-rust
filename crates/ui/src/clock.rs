@@ -37,6 +37,11 @@ impl Clock {
         self.last_update = now;
     }
 
+    /// The time in microseconds since 1970.
+    pub fn unix_us(&self) -> Option<u64> {
+        self.unix_us
+    }
+
     /// The time in seconds since 1970.
     pub fn unix_seconds(&self) -> Option<u64> {
         self.unix_us.map(|time| time / 1_000_000)

@@ -2,7 +2,8 @@
 //!
 //! This is an HMAC_DRBG. `init` seeds it from the hardware random number generator and the
 //! extra random value in the EEPROM. After that it is reseeded from the hardware each time the
-//! task runs, and by each button press, key press and time update from the NET CPU.
+//! task runs, and by each button press, key press and time update from the NET CPU. Only the time
+//! of these is used, and not which button or key it was.
 //!
 //! To get random numbers, which can be used as keys, call [`Data::fill`] or [`Data::u128`] on
 //! the data of this task:
@@ -15,10 +16,11 @@
 //! If the hardware random number generator does not work, these return an error until it does.
 
 use super::{Task, TaskData};
+use crate::clock::Clock;
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
-use hal::timer::{self, MicroSeconds};
+use hal::timer;
 use nstd::hmac_drbg::{self, HmacDrbg};
 use nstd::log::{error, info};
 use nstd::sha2::{Digest, Sha256};
@@ -33,8 +35,8 @@ const NUM_HARDWARE_VALUES: usize = 96;
 /// Makes the output different from other uses of the same generator.
 const PERSONALIZATION: &[u8; 9] = b"hactar ui";
 
-/// The size of the data from an event: what it was, its value, and when it happened.
-const EVENT_SIZE: usize = 17;
+/// The size of the data from an event, which is the time when it happened.
+const EVENT_SIZE: usize = 8;
 
 /// Information about the random task.
 const RANDOM_TASK_INFO: TaskInfo = TaskInfo {
@@ -57,9 +59,14 @@ pub struct Data {
     drbg: Option<HmacDrbg>,
     /// Whether the hardware random number generator failed the last time it was used.
     hardware_failed: bool,
+    /// Used to get the time of events.
+    clock: Clock,
     /// The number of events mixed in.
     #[cfg(test)]
     num_events: usize,
+    /// The data of the last event mixed in.
+    #[cfg(test)]
+    last_event: [u8; EVENT_SIZE],
 }
 
 impl Data {
@@ -68,8 +75,11 @@ impl Data {
         Data {
             drbg: None,
             hardware_failed: false,
+            clock: Clock::new(),
             #[cfg(test)]
             num_events: 0,
+            #[cfg(test)]
+            last_event: [0; EVENT_SIZE],
         }
     }
 
@@ -139,6 +149,7 @@ impl Data {
         #[cfg(test)]
         {
             self.num_events += 1;
+            self.last_event = *event;
         }
     }
 }
@@ -182,25 +193,8 @@ fn hardware_entropy(bsp: &mut bsp::BSP) -> Result<[u8; 32], bsp::random::Error> 
     Ok(hasher.finalize())
 }
 
-/// Returns the data to mix in for a message, or `None` if the message is not used.
-fn event_data(msg: &Msg, now: MicroSeconds) -> Option<[u8; EVENT_SIZE]> {
-    let (kind, value) = match msg {
-        Msg::PttButton(pressed) => (1, u64::from(*pressed)),
-        Msg::AiButton(pressed) => (2, u64::from(*pressed)),
-        Msg::VolUpButton(pressed) => (3, u64::from(*pressed)),
-        Msg::VolDownButton(pressed) => (4, u64::from(*pressed)),
-        Msg::Keyboard { key } => (5, u64::from(*key)),
-        Msg::CurrentTime { unix_ms } => (6, *unix_ms),
-        _ => return None,
-    };
-    let mut event = [0; EVENT_SIZE];
-    event[0] = kind;
-    event[1..9].copy_from_slice(&value.to_le_bytes());
-    event[9..].copy_from_slice(&now.as_u64().to_le_bytes());
-    Some(event)
-}
-
-/// Handles a message from the dispatcher, by using it to reseed the generator.
+/// Handles a message from the dispatcher, by using the time when it happened to reseed the
+/// generator. Nothing about what the message was is used.
 pub fn recv(
     msg: &Msg,
     _sender: &mut crate::mpsc::Sender<Msg>,
@@ -208,9 +202,23 @@ pub fn recv(
     task_data: &mut TaskData,
     _metrics: &mut Metrics,
 ) {
-    if let Some(event) = event_data(msg, timer::current_time()) {
-        task_data.random.add_event(&event, bsp);
+    match msg {
+        Msg::PttButton(_)
+        | Msg::AiButton(_)
+        | Msg::VolUpButton(_)
+        | Msg::VolDownButton(_)
+        | Msg::Keyboard { .. }
+        | Msg::CurrentTime { .. } => {}
+        _ => return,
     }
+
+    // The time is in microseconds since 1970. Until NET has sent the time, it is the time on the
+    // hardware timer.
+    let data = &mut task_data.random;
+    let now = timer::current_time();
+    data.clock.update(now);
+    let time = data.clock.unix_us().unwrap_or(now.as_u64());
+    data.add_event(&time.to_le_bytes(), bsp);
 }
 
 impl Task for RandomTask {
@@ -224,6 +232,9 @@ impl Task for RandomTask {
         task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
+        // The clock has to be updated at least once an hour.
+        task_data.random.clock.update(timer::current_time());
+
         if task_data.random.drbg.is_none() {
             init(bsp, task_data);
         } else {
@@ -305,25 +316,42 @@ mod tests {
     }
 
     #[test]
-    fn test_event_data() {
-        // every message, value and time gives different data
-        let now = MicroSeconds(1000);
-        for (i, a) in EVENTS.iter().enumerate() {
-            assert_ne!(event_data(a, now), event_data(a, MicroSeconds(1001)));
-            for b in &EVENTS[..i] {
-                assert_ne!(event_data(a, now), event_data(b, now));
-            }
-        }
-        assert_ne!(
-            event_data(&Msg::PttButton(true), now),
-            event_data(&Msg::PttButton(false), now)
-        );
-        assert_ne!(
-            event_data(&Msg::Keyboard { key: 'a' }, now),
-            event_data(&Msg::Keyboard { key: 'b' }, now)
-        );
+    fn test_event_time() {
+        const UNIX_MS: u64 = 1_715_789_109_123;
+        let (mut sender, _): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        bsp.init();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+        init(&mut bsp, &mut task_data);
 
-        assert_eq!(event_data(&Msg::MgmtPing, now), None);
+        // Returns the time that was mixed in for a message, and the hardware timer before and
+        // after it.
+        let mut event_time = |msg: Msg| {
+            let before = timer::current_time().as_u64();
+            recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+            let after = timer::current_time().as_u64();
+            let time = u64::from_le_bytes(task_data.random.last_event);
+            (time, before, after)
+        };
+
+        // The hardware timer is used until the time is known. That includes the message with the
+        // time, as what is in the message is not used.
+        for msg in [
+            Msg::Keyboard { key: 'a' },
+            Msg::CurrentTime { unix_ms: UNIX_MS },
+        ] {
+            let (time, before, after) = event_time(msg);
+            assert!((before..=after).contains(&time));
+        }
+
+        // then it is the real time, which is within a minute of when it was set
+        for msg in EVENTS {
+            let (time, ..) = event_time(msg);
+            assert!((UNIX_MS * 1000..(UNIX_MS + 60_000) * 1000).contains(&time));
+        }
+
+        mpsc::init(); // clean up after test
     }
 
     #[test]
@@ -351,6 +379,10 @@ mod tests {
         task_mgr.sender.send(Msg::BatteryLevel { percent: 50 });
         dispatch::process(receiver, &mut task_mgr);
         assert_eq!(task_mgr.data.random.num_events, EVENTS.len());
+
+        // the last event set the clock
+        let seconds = task_mgr.data.random.clock.unix_seconds();
+        assert_eq!(seconds, Some(1_715_789_109));
 
         mpsc::init(); // clean up after test
     }
