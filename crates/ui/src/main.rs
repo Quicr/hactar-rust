@@ -31,7 +31,7 @@ mod startup;
 mod tasks;
 
 pub use msg::Msg;
-use nstd::{debug, error};
+use nstd::debug;
 //use crate::tasks::text_edit_task;
 
 const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_VERSION"), ")");
@@ -175,10 +175,8 @@ fn main() {
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
 
-    match task_mgr.data.random.u128() {
-        Ok(number) => info!("Random number OK: {} {}", (number >> 64) as u64, number as u64),
-        Err(_) => error!("Random number generator not working"),
-    }
+    let number = task_mgr.data.random.u128();
+    info!("Random number OK: {} {}", (number >> 64) as u64, number as u64);
 
     if false {
         // Run quick performance test - historic results are in fib.rs file
@@ -278,7 +276,7 @@ mod tests {
         info!("Done Fib");
 
         tasks::random_task::init(task_mgr.bsp, task_mgr.data);
-        let id = task_mgr.data.random.u128().unwrap();
+        let id = task_mgr.data.random.u128();
         info!("Random id: {} {}", (id >> 64) as u64, id as u64);
 
         for i in 0..100 {

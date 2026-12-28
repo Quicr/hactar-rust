@@ -3,19 +3,18 @@
 //! This is an HMAC_DRBG. `init` seeds it from the hardware random number generator and the
 //! extra random value in the EEPROM. After that the time of each button press, key press and time
 //! update from the NET CPU is added to it. Only the time of these is used, and not which button or
-//! key it was. Each time the task runs,
-//! 4 bytes from the hardware are added too.
+//! key it was. Each time the task runs, 4 bytes from the hardware are added too.
 //!
 //! To get random numbers, which can be used as keys, call [`Data::fill`] or [`Data::u128`] on
 //! the data of this task:
 //!
 //! ```ignore
 //! let mut key = [0u8; 32];
-//! task_data.random.fill(&mut key)?;
+//! task_data.random.fill(&mut key);
 //! ```
 //!
-//! These return an error if the generator has not been seeded. A failure of the hardware random
-//! number generator panics.
+//! These panic if the generator has not been seeded. A failure of the hardware random number
+//! generator also panics.
 
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
@@ -38,12 +37,6 @@ const RANDOM_TASK_INFO: TaskInfo = TaskInfo {
     mem_budget_bytes: 1_500,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Error {
-    /// The generator has not been seeded.
-    NotSeeded,
-}
-
 pub struct Data {
     /// `None` until there is a seed.
     drbg: Option<HmacDrbg>,
@@ -55,40 +48,38 @@ impl Data {
         Data { drbg: None }
     }
 
-    /// Fills `out` with random bytes. On an error `out` is not changed, and must not be used as
-    /// if it was random.
+    /// Fills `out` with random bytes.
     ///
-    /// Panics if `out` is longer than [`nstd::hmac_drbg::MAX_REQUEST_SIZE`].
-    pub fn fill(&mut self, out: &mut [u8]) -> Result<(), Error> {
-        if self.drbg.is_none() {
-            panic!()
-        }
-        let drbg = self.drbg.as_mut().ok_or(Error::NotSeeded)?;
+    /// Panics if the generator has not been seeded by [`init`], or if `out` is longer than
+    /// [`nstd::hmac_drbg::MAX_REQUEST_SIZE`].
+    pub fn fill(&mut self, out: &mut [u8]) {
+        let Some(drbg) = self.drbg.as_mut() else {
+            panic!("Random number generator not seeded")
+        };
         drbg.generate_to_slice(out, None);
-        Ok(())
     }
 
-    /// Returns a random 128 bit number.
+    /// Returns a random 128 bit number. Panics like [`fill`](Self::fill).
     #[allow(dead_code)] // TODO - remove once a task uses this
-    pub fn u128(&mut self) -> Result<u128, Error> {
+    pub fn u128(&mut self) -> u128 {
         let mut bytes = [0; 16];
-        self.fill(&mut bytes)?;
-        Ok(u128::from_be_bytes(bytes))
+        self.fill(&mut bytes);
+        u128::from_be_bytes(bytes)
     }
 
-    /// Returns a random 64 bit number.
+    /// Returns a random 64 bit number. Panics like [`fill`](Self::fill).
     #[allow(dead_code)] // TODO - remove once a task uses this
-    pub fn u64(&mut self) -> Result<u64, Error> {
+    pub fn u64(&mut self) -> u64 {
         let mut bytes = [0; 8];
-        self.fill(&mut bytes)?;
-        Ok(u64::from_be_bytes(bytes))
+        self.fill(&mut bytes);
+        u64::from_be_bytes(bytes)
     }
 
     /// Mixes an event into the generator.
     #[inline(never)]
     fn add_event(&mut self, event: &[u8; EVENT_SIZE]) {
         let Some(drbg) = self.drbg.as_mut() else {
-            return; // run will try to seed it again
+            return; // not seeded yet
         };
 
         drbg.add_entropy(event);
@@ -218,16 +209,18 @@ mod tests {
         bsp.init();
         let mut task_data = TaskData::new();
 
-        // no random numbers without a seed
-        let mut out = [7; 40];
-        assert_eq!(task_data.random.fill(&mut out), Err(Error::NotSeeded));
-        assert_eq!(out, [7; 40]);
-        assert_eq!(task_data.random.u128(), Err(Error::NotSeeded));
-
         init(&mut bsp, &mut task_data);
-        assert_eq!(task_data.random.fill(&mut out), Ok(()));
+        let mut out = [7; 40];
+        task_data.random.fill(&mut out);
         assert_ne!(out, [7; 40]);
         assert_ne!(task_data.random.u128(), task_data.random.u128());
+        assert_ne!(task_data.random.u64(), task_data.random.u64());
+    }
+
+    #[test]
+    #[should_panic(expected = "not seeded")]
+    fn test_not_seeded() {
+        Data::new().fill(&mut [0; 16]);
     }
 
     #[test]
@@ -246,10 +239,7 @@ mod tests {
             &mut task_data,
             &mut metrics,
         );
-        assert_eq!(task_data.random.u128(), Err(Error::NotSeeded));
-
-        init(&mut bsp, &mut task_data);
-        assert!(task_data.random.u128().is_ok());
+        assert!(task_data.random.drbg.is_none());
 
         // running adds to the generator, so a known one gives different output
         let known = || HmacDrbg::new(&[1; 48], &[], &[]);
@@ -257,7 +247,7 @@ mod tests {
         RandomTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
         let mut expected = [0; 16];
         known().generate_to_slice(&mut expected, None);
-        assert_ne!(task_data.random.u128(), Ok(u128::from_be_bytes(expected)));
+        assert_ne!(task_data.random.u128(), u128::from_be_bytes(expected));
 
         mpsc::init(); // clean up after test
     }
@@ -289,10 +279,7 @@ mod tests {
         dispatch::process(receiver, &mut task_mgr);
         let mut expected = [0; 16];
         known().generate_to_slice(&mut expected, None);
-        assert_eq!(
-            task_mgr.data.random.u128(),
-            Ok(u128::from_be_bytes(expected))
-        );
+        assert_eq!(task_mgr.data.random.u128(), u128::from_be_bytes(expected));
 
         mpsc::init(); // clean up after test
     }

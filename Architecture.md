@@ -153,10 +153,9 @@ flowchart LR
 
 The Random task keeps the random number generator, an HMAC_DRBG, that the other
 tasks use. At startup it is seeded from the hardware random number generator and
-the extra random value in the EEPROM. The task then reseeds it with new values from
-the hardware every 400 ms. Each of the messages below also reseeds it, with the
-time it arrived and new values from the hardware, but not with what is in the
-message. Tasks get random numbers by calling `task_data.random.fill()` or `task_data.random.u128()`, not by
+the extra random value in the EEPROM. The task then adds 4 bytes from the hardware
+to it every 400 ms. Each of the messages below adds the time it arrived, but not
+what is in the message. Tasks get random numbers by calling `task_data.random.fill()` or `task_data.random.u128()`, not by
 sending a message.
 
 ```mermaid
