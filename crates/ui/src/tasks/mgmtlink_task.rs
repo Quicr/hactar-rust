@@ -18,6 +18,9 @@ const MAX_RX_DATA: usize = 16;
 /// Size of the SFrame key, an AES-128 key
 const SFRAME_KEY_SIZE: usize = 16;
 
+/// The hardware versions that a set version request can set
+const VALID_VERSIONS: core::ops::RangeInclusive<u16> = 12..=200;
+
 // A set SFrame key request has to fit in rx_data
 const _: () = assert!(SFRAME_KEY_SIZE <= MAX_RX_DATA);
 
@@ -27,7 +30,7 @@ const RX_HEADER_SIZE: usize = 10;
 /// Tags of the TLVs from MGMT.
 const TAG_PING: u16 = 0x20; // any data
 const TAG_GET_VERSION: u16 = 34; // no data
-const TAG_SET_VERSION: u16 = 35; // 4 bytes, little endian u32
+const TAG_SET_VERSION: u16 = 35; // 4 bytes, big endian u32 in VALID_VERSIONS
 const TAG_GET_SFRAME_KEY: u16 = 0x24; // no data
 const TAG_SET_SFRAME_KEY: u16 = 0x25; // SFRAME_KEY_SIZE bytes
 const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
@@ -37,7 +40,7 @@ const TAG_SET_DEVICE_ID: u16 = 0x3E; // 4 bytes, big endian u32
 
 /// Tags of the TLVs sent to MGMT.
 const TAG_PONG: u16 = 0x30; // the data from the ping
-const TAG_VERSION: u16 = 0x32; // 4 bytes, little endian u32
+const TAG_VERSION: u16 = 0x32; // 4 bytes, big endian u32
 const TAG_SFRAME_KEY: u16 = 0x33; // SFRAME_KEY_SIZE bytes
 const TAG_ACK: u16 = 0x34; // no data
 const TAG_ERROR: u16 = 0x35; // text
@@ -133,8 +136,7 @@ pub fn recv(
 fn send(message: MgmtLinkMessage) {
     match message {
         MgmtLinkMessage::OutVersion { version } => {
-            // little endian, unlike the tag and length, as that is what ctl uses
-            write_tlv(TAG_VERSION, &u32::from(version).to_le_bytes());
+            write_tlv(TAG_VERSION, &u32::from(version).to_be_bytes());
         }
         MgmtLinkMessage::OutSframeKey { key } => write_tlv(TAG_SFRAME_KEY, &key),
         MgmtLinkMessage::OutDeviceId { device_id } => {
@@ -204,12 +206,14 @@ fn parse_tlv(
             }
         },
         (TAG_SET_VERSION, &[a, b, c, d]) => {
-            // little endian, unlike the tag and length, as that is what ctl uses
-            let version = u32::from_le_bytes([a, b, c, d]);
+            let version = u32::from_be_bytes([a, b, c, d]);
             // The EEPROM only has space for a u16
-            let Ok(version) = u16::try_from(version) else {
-                error!("MgmtLink hardware version {} is too big", version);
-                return MgmtLinkMessage::OutError { reason: b"version" };
+            let version = match u16::try_from(version) {
+                Ok(version) if VALID_VERSIONS.contains(&version) => version,
+                _ => {
+                    error!("MgmtLink hardware version {} is out of range", version);
+                    return MgmtLinkMessage::OutError { reason: b"version" };
+                }
             };
             if info.set_hardware_version(version).is_err() {
                 error!("MgmtLink could not write hardware version to EEPROM");
@@ -401,9 +405,16 @@ mod tests {
         // The simulator has no EEPROM, so valid requests get as far as that.
         assert!(parse(34, &[]) == failed(b"eeprom"));
         assert!(parse(34, &[1]) == failed(b"length"));
-        assert!(parse(35, &[19, 0, 0, 0]) == failed(b"eeprom"));
-        assert!(parse(35, &[0xFF, 0xFF, 0, 0]) == failed(b"eeprom"));
-        assert!(parse(35, &[0, 0, 1, 0]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 19]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 12]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 200]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 0]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 11]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 201]) == failed(b"version"));
+        // 19 in the low bits must not hide that the rest is too big
+        assert!(parse(35, &[0, 0, 1, 19]) == failed(b"version"));
+        assert!(parse(35, &[0, 1, 0, 19]) == failed(b"version"));
+        assert!(parse(35, &[0, 1, 0, 0]) == failed(b"version"));
         assert!(parse(35, &[0, 19]) == failed(b"length"));
 
         assert!(parse(0x24, &[]) == failed(b"eeprom"));
