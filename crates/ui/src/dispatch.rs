@@ -143,6 +143,18 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
+            msg::Msg::PrintStatusMsg { .. } => {
+                // not debug, as this is sent every second
+                nstd::trace!("PrintStatusMsg dispatched");
+
+                tasks::render_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
             msg::Msg::PrintClearMsg => {
                 debug!("PrintClearMsg dispatched");
 
@@ -216,6 +228,26 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 debug!("WifiStatus {} dispatched", connected as u8);
 
                 tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::CurrentTime { unix_ms } => {
+                let _ = unix_ms;
+                debug!("CurrentTime {} dispatched", unix_ms);
+
+                tasks::status_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+
+                tasks::chat_mocha_task::recv(
                     &msg,
                     &mut task_mgr.sender,
                     &mut task_mgr.bsp,

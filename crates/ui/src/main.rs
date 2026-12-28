@@ -18,6 +18,7 @@ use bsp::led::Color;
 use nstd::log::{self, Level, info};
 
 mod channel;
+mod clock;
 mod dispatch;
 mod fib;
 mod font;

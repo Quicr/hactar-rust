@@ -93,6 +93,7 @@ flowchart LR
     A[NetLink] -->|MoqGotObject| C[ChatMocha]
     C -->|MoqGetObject| F[NET CPU]
     A -->|MoqObject| C
+    A -->|CurrentTime| C
     C -->|print| J[Render]
 ```
 
@@ -131,7 +132,9 @@ flowchart LR
 ### Status Data Flow
 
 The Status task keeps track of the status of the device and sets the LED
-to show it.
+to show it. It also shows the time of day on the top row of the display. NET sends
+the `CurrentTime` about once a minute, and the task counts on from that each
+second.
 
 ```mermaid
 flowchart LR
@@ -140,6 +143,8 @@ flowchart LR
     C[MgmtLink] -->|BatteryLevel| B
     C -->|UsbConnected| B
     D[Crypto] -->|TxtMsgIn| B
+    F[NetLink] -->|CurrentTime| B
+    B -->|print_status| J[Render]
     E[Keyboard] -->|Keypress| B
 ```
 

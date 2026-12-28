@@ -65,6 +65,10 @@ pub enum Msg {
     PrintInputMsg {
         text: Vec<u8, 160>,
     },
+    /// Replaces the text of the status row, which is the top row of the display.
+    PrintStatusMsg {
+        text: Vec<u8, 160>,
+    },
     /// The MGMT CPU is checking that the UI CPU is alive.
     MgmtPing,
     /// Battery charge reported by the MGMT CPU, as a number between 0 and 100.
@@ -95,6 +99,11 @@ pub enum Msg {
         group_id: u64,
         object_id: u64,
         payload: Vec<u8, MAX_PAYLOAD_SIZE>,
+    },
+    /// The real time from the NET CPU, in ms since 1970. NET sends this each time that it
+    /// gets the time from a server, and once a minute.
+    CurrentTime {
+        unix_ms: u64,
     },
     //Shutdown,
     //AiButton(bool),
