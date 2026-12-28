@@ -37,6 +37,7 @@ block-beta
         NetLinkTask
         MgmtLinkTask
         StatusTask
+        RandomTask
         MetricsTask
       PttTask
       CodecTask
@@ -146,6 +147,25 @@ flowchart LR
     F[NetLink] -->|CurrentTime| B
     B -->|print_status| J[Render]
     E[Keyboard] -->|Keypress| B
+```
+
+### Random Number Data Flow
+
+The Random task keeps the random number generator, an HMAC_DRBG, that the other
+tasks use. At startup it is seeded from the hardware random number generator and
+the extra random value in the EEPROM. The task then adds 4 bytes from the hardware
+to it every 400 ms. Each button and key message below adds the time it arrived, but
+not which button or key it was. CurrentTime adds the time in the message. Tasks get random numbers by calling `task_data.random.fill()` or `task_data.random.u128()`, not by
+sending a message.
+
+```mermaid
+flowchart LR
+    A[Buttons] -->|PttButton| B[Random]
+    A -->|AiButton| B
+    A -->|VolUpButton| B
+    A -->|VolDownButton| B
+    E[Keyboard] -->|Keypress| B
+    F[NetLink] -->|CurrentTime| B
 ```
 
 ### Group Selection Data Flow

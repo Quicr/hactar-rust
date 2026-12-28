@@ -11,8 +11,9 @@ use nstd::vec::Vec;
 /// send messages to the dispatcher, which will then dispatch them to other task.
 /// Each type of message is represented by a variant of this enumeration.
 /// The dispatcher decides which tasks get each type of message. Most go to only
-/// one task, but the status task also gets `Keyboard` and `TxtMsgIn`. Multiple
-/// tasks can send the same type of message.
+/// one task, but the status task also gets `Keyboard` and `TxtMsgIn`, and the
+/// random task gets the buttons, `Keyboard` and `CurrentTime`. Multiple tasks can
+/// send the same type of message.
 ///
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub enum Msg {

@@ -593,6 +593,150 @@ pub mod USART {
     }
 }
 
+pub mod RTC {
+    pub mod tr {
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod dr {
+        pub const YT: u8 = 20;
+        pub const YU: u8 = 16;
+        pub const WDU: u8 = 13;
+        pub const MT: u8 = 12;
+        pub const MU: u8 = 8;
+        pub const DT: u8 = 4;
+        pub const DU: u8 = 0;
+    }
+    pub mod cr {
+        pub const TSEDGE: u8 = 3;
+        pub const REFCKON: u8 = 4;
+        pub const BYPSHAD: u8 = 5;
+        pub const FMT: u8 = 6;
+        pub const ALRAE: u8 = 8;
+        pub const TSE: u8 = 11;
+        pub const ALRAIE: u8 = 12;
+        pub const TSIE: u8 = 15;
+        pub const ADD1H: u8 = 16;
+        pub const SUB1H: u8 = 17;
+        pub const BKP: u8 = 18;
+        pub const COSEL: u8 = 19;
+        pub const POL: u8 = 20;
+        pub const OSEL: u8 = 21;
+        pub const COE: u8 = 23;
+    }
+    pub mod isr {
+        pub const ALRAWF: u8 = 0;
+        pub const SHPF: u8 = 3;
+        pub const INITS: u8 = 4;
+        pub const RSF: u8 = 5;
+        pub const INITF: u8 = 6;
+        pub const INIT: u8 = 7;
+        pub const ALRAF: u8 = 8;
+        pub const TSF: u8 = 11;
+        pub const TSOVF: u8 = 12;
+        pub const TAMP1F: u8 = 13;
+        pub const TAMP2F: u8 = 14;
+        pub const RECALPF: u8 = 16;
+    }
+    pub mod prer {
+        pub const PREDIV_A: u8 = 16;
+        pub const PREDIV_S: u8 = 0;
+    }
+    pub mod alrmar {
+        pub const MSK4: u8 = 31;
+        pub const WDSEL: u8 = 30;
+        pub const DT: u8 = 28;
+        pub const DU: u8 = 24;
+        pub const MSK3: u8 = 23;
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MSK2: u8 = 15;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const MSK1: u8 = 7;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod wpr {
+        pub const KEY: u8 = 0;
+    }
+    pub mod ssr {
+        pub const SS: u8 = 0;
+    }
+    pub mod shiftr {
+        pub const ADD1S: u8 = 31;
+        pub const SUBFS: u8 = 0;
+    }
+    pub mod tstr {
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod tsdr {
+        pub const WDU: u8 = 13;
+        pub const MT: u8 = 12;
+        pub const MU: u8 = 8;
+        pub const DT: u8 = 4;
+        pub const DU: u8 = 0;
+    }
+    pub mod tsssr {
+        pub const SS: u8 = 0;
+    }
+    pub mod calr {
+        pub const CALP: u8 = 15;
+        pub const CALW8: u8 = 14;
+        pub const CALW16: u8 = 13;
+        pub const CALM: u8 = 0;
+    }
+    pub mod tafcr {
+        pub const PC15MODE: u8 = 23;
+        pub const PC15VALUE: u8 = 22;
+        pub const PC14MODE: u8 = 21;
+        pub const PC14VALUE: u8 = 20;
+        pub const PC13MODE: u8 = 19;
+        pub const PC13VALUE: u8 = 18;
+        pub const TAMP_PUDIS: u8 = 15;
+        pub const TAMP_PRCH: u8 = 13;
+        pub const TAMPFLT: u8 = 11;
+        pub const TAMPFREQ: u8 = 8;
+        pub const TAMPTS: u8 = 7;
+        pub const TAMP2_TRG: u8 = 4;
+        pub const TAMP2E: u8 = 3;
+        pub const TAMPIE: u8 = 2;
+        pub const TAMP1TRG: u8 = 1;
+        pub const TAMP1E: u8 = 0;
+    }
+    pub mod alrmassr {
+        pub const MASKSS: u8 = 24;
+        pub const SS: u8 = 0;
+    }
+    pub mod bkp0r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp1r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp2r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp3r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp4r {
+        pub const BKP: u8 = 0;
+    }
+}
+
 pub mod FLASH {
     pub mod acr {
         pub const LATENCY: u8 = 0;
@@ -936,6 +1080,35 @@ pub struct UsartReg {
 }
 
 #[repr(C)]
+pub struct RtcReg {
+    pub tr: u32,
+    pub dr: u32,
+    pub cr: u32,
+    pub isr: u32,
+    pub prer: u32,
+    reserved1: u32,
+    reserved2: u32,
+    pub alrmar: u32,
+    reserved3: u32,
+    pub wpr: u32,
+    pub ssr: u32,
+    pub shiftr: u32,
+    pub tstr: u32,
+    pub tsdr: u32,
+    pub tsssr: u32,
+    pub calr: u32,
+    pub tafcr: u32,
+    pub alrmassr: u32,
+    reserved4: u32,
+    reserved5: u32,
+    pub bkp0r: u32,
+    pub bkp1r: u32,
+    pub bkp2r: u32,
+    pub bkp3r: u32,
+    pub bkp4r: u32,
+}
+
+#[repr(C)]
 pub struct FlashReg {
     pub acr: u32,
     pub keyr: u32,
@@ -993,7 +1166,8 @@ pub const USART1: *mut UsartReg = 0x40013800 as *mut UsartReg;
 pub const USART2: *mut UsartReg = 0x40004400 as *mut UsartReg;
 // Skipped peripheral: USART3
 // Skipped peripheral: USART4
-// Skipped peripheral: RTC
+
+pub const RTC: *mut RtcReg = 0x40002800 as *mut RtcReg;
 // Skipped peripheral: TIM15
 // Skipped peripheral: TIM16
 // Skipped peripheral: TIM17

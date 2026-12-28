@@ -110,6 +110,8 @@ fn main() {
 
     data.junk_data[0] = 1;
 
+    tasks::random_task::init(&mut bsp, data);
+
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
     let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
@@ -139,8 +141,8 @@ fn main() {
     let status_task = tasks::status_task::StatusTask {};
     task_mgr.add_task(&status_task);
 
-    //let fib_task = tasks::fib_task::FibTask {};
-    //task_mgr.add_task(&fib_task);
+    let random_task = tasks::random_task::RandomTask {};
+    task_mgr.add_task(&random_task);
 
     // Keep this last. Stack usage is only reset at the start of each pass over
     // the tasks, so the stack used to print the metrics would be counted
@@ -170,14 +172,16 @@ fn main() {
         );
     }
 
+    //let fib_task = tasks::fib_task::FibTask {};
+    //task_mgr.add_task(&fib_task);
+
+    let number = task_mgr.data.random.u128();
+    info!("Random number OK: {} {}", (number >> 64) as u64, number as u64);
+
     if false {
         // Run quick performance test - historic results are in fib.rs file
         fib::fib_test();
     }
-
-    // _ = task_mgr.bsp.info.set_device_id(1);
-    // _ = task_mgr.bsp.info.set_hardware_version(19);
-
 
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
@@ -261,10 +265,19 @@ mod tests {
         let status_task = tasks::status_task::StatusTask {};
         task_mgr.add_task(&status_task);
 
+        let random_task = tasks::random_task::RandomTask {};
+        task_mgr.add_task(&random_task);
+
         let fib_task = tasks::fib_task::FibTask {};
         task_mgr.add_task(&fib_task);
 
+        info!("Start Fib");
         crate::fib::fib_test();
+        info!("Done Fib");
+
+        tasks::random_task::init(task_mgr.bsp, task_mgr.data);
+        let id = task_mgr.data.random.u128();
+        info!("Random id: {} {}", (id >> 64) as u64, id as u64);
 
         for i in 0..100 {
             task_mgr.run();

@@ -12,6 +12,7 @@ pub mod keyboard_task;
 pub mod metrics_task;
 pub mod mgmtlink_task;
 pub mod netlink_task;
+pub mod random_task;
 pub mod render_task;
 pub mod status_task;
 pub mod text_edit_task;
@@ -50,6 +51,7 @@ pub struct TaskData {
     pub netlink: netlink_task::Data,
     pub mgmtlink: mgmtlink_task::Data,
     pub status: status_task::Data,
+    pub random: random_task::Data,
 }
 
 impl TaskData {
@@ -63,6 +65,7 @@ impl TaskData {
             netlink: netlink_task::Data::new(),
             mgmtlink: mgmtlink_task::Data::new(),
             status: status_task::Data::new(),
+            random: random_task::Data::new(),
             junk_data: [0; JUNK_DATA_SIZE],
         }
     }
@@ -84,7 +87,7 @@ pub trait Task {
 }
 
 /// The maximum number of tasks that can be managed by the `TaskMgr`.
-pub const MAX_TASKS: usize = 11;
+pub const MAX_TASKS: usize = 12;
 
 /// Structure that manages the execution of tasks.
 pub struct TaskMgr<'a> {
