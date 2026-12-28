@@ -31,7 +31,7 @@ mod startup;
 mod tasks;
 
 pub use msg::Msg;
-use nstd::debug;
+use nstd::{debug, error};
 //use crate::tasks::text_edit_task;
 
 const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_VERSION"), ")");
@@ -110,6 +110,8 @@ fn main() {
 
     data.junk_data[0] = 1;
 
+    tasks::random_task::init(&mut bsp, data);
+
     let mut task_mgr = tasks::TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
     let chat_mocha_task = tasks::chat_mocha_task::ChatMochaTask {};
@@ -139,8 +141,16 @@ fn main() {
     let status_task = tasks::status_task::StatusTask {};
     task_mgr.add_task(&status_task);
 
+    let random_task = tasks::random_task::RandomTask {};
+    task_mgr.add_task(&random_task);
+
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
+
+    match task_mgr.data.random.u128() {
+        Ok(number) => info!("Random number OK: {} {}", (number >> 64) as u64, number as u64),
+        Err(_) => error!("Random number generator not broken"),
+    }
 
     // Keep this last. Stack usage is only reset at the start of each pass over
     // the tasks, so the stack used to print the metrics would be counted
@@ -261,10 +271,18 @@ mod tests {
         let status_task = tasks::status_task::StatusTask {};
         task_mgr.add_task(&status_task);
 
+        let random_task = tasks::random_task::RandomTask {};
+        task_mgr.add_task(&random_task);
+
         let fib_task = tasks::fib_task::FibTask {};
         task_mgr.add_task(&fib_task);
 
+        info!("Start Fib");
         crate::fib::fib_test();
+        info!("Done Fib");
+
+        let id = task_data.random.u128()?;
+        info!("****************** random id: {}", id);
 
         for i in 0..100 {
             task_mgr.run();

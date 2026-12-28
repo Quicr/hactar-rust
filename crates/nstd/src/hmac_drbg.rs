@@ -146,9 +146,8 @@ impl HmacDrbg {
             self.update(&[additional]);
         }
 
-        let mac = keyed(&self.k);
         for chunk in out.chunks_mut(OUT_SIZE) {
-            self.v = mac.clone().chain_update(self.v).finalize().into_bytes();
+            self.v = hmac(&self.k, &self.v, &[], &[]);
             chunk.copy_from_slice(&self.v[..chunk.len()]);
         }
 
@@ -168,20 +167,24 @@ impl HmacDrbg {
     }
 
     fn update_round(&mut self, round: u8, data: &[&[u8]]) {
-        let mut mac = keyed(&self.k).chain_update(self.v).chain_update([round]);
-        for part in data {
-            mac.update(part);
-        }
-        self.k = mac.finalize().into_bytes();
-        self.v = keyed(&self.k).chain_update(self.v).finalize().into_bytes();
+        self.k = hmac(&self.k, &self.v, &[round], data);
+        self.v = hmac(&self.k, &self.v, &[], &[]);
     }
 }
 
-fn keyed(key: &[u8; OUT_SIZE]) -> Hmac<Sha256> {
-    match Hmac::new_from_slice(key) {
-        Ok(mac) => mac,
-        Err(_) => unreachable!(), // every key length is allowed
+/// Return the HMAC of `v`, `round` and `data` joined together. This is not inlined
+/// so that the stack it needs is not used more than once at a time.
+#[inline(never)]
+fn hmac(k: &[u8; OUT_SIZE], v: &[u8; OUT_SIZE], round: &[u8], data: &[&[u8]]) -> [u8; OUT_SIZE] {
+    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(k) else {
+        unreachable!() // every key length is allowed
+    };
+    mac.update(v);
+    mac.update(round);
+    for part in data {
+        mac.update(part);
     }
+    mac.finalize().into_bytes()
 }
 
 #[cfg(test)]

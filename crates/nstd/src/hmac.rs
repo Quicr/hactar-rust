@@ -114,10 +114,16 @@ impl KeyInit for Hmac<Sha256> {
         } else {
             block[..key.len()].copy_from_slice(key);
         }
-        Ok(Hmac {
-            inner: Sha256::new_with_prefix(block.map(|b| b ^ 0x36)),
-            outer: Sha256::new_with_prefix(block.map(|b| b ^ 0x5c)),
-        })
+        // Change the block in place, as copies of it would use a lot of stack.
+        let mut mac = Hmac {
+            inner: Sha256::new(),
+            outer: Sha256::new(),
+        };
+        block.iter_mut().for_each(|b| *b ^= 0x36);
+        mac.inner.update(&block);
+        block.iter_mut().for_each(|b| *b ^= 0x36 ^ 0x5c);
+        mac.outer.update(&block);
+        Ok(mac)
     }
 }
 
