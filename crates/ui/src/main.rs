@@ -144,14 +144,6 @@ fn main() {
     let random_task = tasks::random_task::RandomTask {};
     task_mgr.add_task(&random_task);
 
-    //let fib_task = tasks::fib_task::FibTask {};
-    //task_mgr.add_task(&fib_task);
-
-    match task_mgr.data.random.u128() {
-        Ok(number) => info!("Random number OK: {} {}", (number >> 64) as u64, number as u64),
-        Err(_) => error!("Random number generator not broken"),
-    }
-
     // Keep this last. Stack usage is only reset at the start of each pass over
     // the tasks, so the stack used to print the metrics would be counted
     // against any task that ran after it.
@@ -180,14 +172,18 @@ fn main() {
         );
     }
 
+    //let fib_task = tasks::fib_task::FibTask {};
+    //task_mgr.add_task(&fib_task);
+
+    match task_mgr.data.random.u128() {
+        Ok(number) => info!("Random number OK: {} {}", (number >> 64) as u64, number as u64),
+        Err(_) => error!("Random number generator not working"),
+    }
+
     if false {
         // Run quick performance test - historic results are in fib.rs file
         fib::fib_test();
     }
-
-    // _ = task_mgr.bsp.info.set_device_id(1);
-    // _ = task_mgr.bsp.info.set_hardware_version(19);
-
 
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
@@ -281,8 +277,9 @@ mod tests {
         crate::fib::fib_test();
         info!("Done Fib");
 
-        let id = task_data.random.u128()?;
-        info!("****************** random id: {}", id);
+        tasks::random_task::init(task_mgr.bsp, task_mgr.data);
+        let id = task_mgr.data.random.u128().unwrap();
+        info!("Random id: {} {}", (id >> 64) as u64, id as u64);
 
         for i in 0..100 {
             task_mgr.run();

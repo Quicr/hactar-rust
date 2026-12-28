@@ -1,8 +1,8 @@
 //! The `random_task` module keeps the random number generator that the other tasks use.
 //!
 //! This is an HMAC_DRBG. `init` seeds it from the hardware random number generator and the
-//! extra random value in the EEPROM. After that, each button press, key press and time update
-//! from the NET CPU reseeds it.
+//! extra random value in the EEPROM. After that it is reseeded from the hardware each time the
+//! task runs, and by each button press, key press and time update from the NET CPU.
 //!
 //! To get random numbers, which can be used as keys, call [`Data::fill`] or [`Data::u128`] on
 //! the data of this task:
@@ -20,7 +20,7 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use hal::timer::{self, MicroSeconds};
 use nstd::hmac_drbg::{self, HmacDrbg};
-use nstd::log::{error, info, warn};
+use nstd::log::{error, info};
 use nstd::sha2::{Digest, Sha256};
 
 /// Structure representing the random task.
@@ -39,7 +39,7 @@ const EVENT_SIZE: usize = 17;
 /// Information about the random task.
 const RANDOM_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Random__",
-    run_every_us: 1_000_000,
+    run_every_us: 400_000,
     time_budget_us: 10_000,
     mem_budget_bytes: 1_500,
 };
@@ -55,6 +55,8 @@ pub enum Error {
 pub struct Data {
     /// `None` until there is a seed.
     drbg: Option<HmacDrbg>,
+    /// Whether the hardware random number generator failed the last time it was used.
+    hardware_failed: bool,
     /// The number of events mixed in.
     #[cfg(test)]
     num_events: usize,
@@ -65,6 +67,7 @@ impl Data {
     pub const fn new() -> Self {
         Data {
             drbg: None,
+            hardware_failed: false,
             #[cfg(test)]
             num_events: 0,
         }
@@ -85,9 +88,39 @@ impl Data {
         Ok(u128::from_be_bytes(bytes))
     }
 
+    /// Returns 32 bytes of entropy from the hardware, or `None` if it failed. This is used
+    /// often, so it only logs when the hardware stops or starts working.
+    fn hardware_entropy(&mut self, bsp: &mut bsp::BSP) -> Option<[u8; 32]> {
+        let result = hardware_entropy(bsp);
+        if result.is_err() != self.hardware_failed {
+            self.hardware_failed = result.is_err();
+            if self.hardware_failed {
+                error!("Hardware random number generator failed");
+            } else {
+                info!("Hardware random number generator is working again");
+            }
+        }
+        result.ok()
+    }
+
+    /// Mixes new entropy from the hardware into the generator.
+    #[inline(never)]
+    fn reseed(&mut self, bsp: &mut bsp::BSP) {
+        let Some(entropy) = self.hardware_entropy(bsp) else {
+            error!("Random hardware number generator reseed failed");
+            return; // the generator is still good without it
+        };
+        if let Some(drbg) = self.drbg.as_mut() {
+            if drbg.reseed(&entropy, None).is_err() {
+                error!("Random number generator reseed failed");
+            }
+        }
+    }
+
     /// Mixes an event into the generator, along with new entropy from the hardware.
     #[inline(never)]
     fn add_event(&mut self, event: &[u8; EVENT_SIZE], bsp: &mut bsp::BSP) {
+        let entropy = self.hardware_entropy(bsp);
         let Some(drbg) = self.drbg.as_mut() else {
             return; // run will try to seed it again
         };
@@ -95,12 +128,9 @@ impl Data {
         // An event is too easy to guess to be the entropy of a reseed, so it goes in as the
         // additional data. If the hardware fails, the event is still mixed in, by a request for
         // no output.
-        let result = match hardware_entropy(bsp) {
-            Ok(entropy) => drbg.reseed(&entropy, Some(event)),
-            Err(_) => {
-                warn!("Hardware random number generator failed, only using event");
-                drbg.generate_to_slice(&mut [], Some(event))
-            }
+        let result = match entropy {
+            Some(entropy) => drbg.reseed(&entropy, Some(event)),
+            None => drbg.generate_to_slice(&mut [], Some(event)),
         };
         if result.is_err() {
             error!("Random number generator reseed failed");
@@ -117,9 +147,11 @@ impl Data {
 /// and the extra random value in the EEPROM. Call this once, after `bsp.init`.
 #[inline(never)]
 pub fn init(bsp: &mut bsp::BSP, task_data: &mut TaskData) {
-    let (Ok(entropy), Ok(nonce)) = (hardware_entropy(bsp), hardware_entropy(bsp)) else {
-        error!("Hardware random number generator failed, no random numbers");
-        return;
+    let data = &mut task_data.random;
+    let (Some(entropy), Some(nonce)) = (data.hardware_entropy(bsp), data.hardware_entropy(bsp))
+    else {
+        error!("Hardware random number generator reseed failed");
+        return; // run will try again
     };
 
     // The extra random value never changes but adds to the entropy and helps
@@ -130,11 +162,11 @@ pub fn init(bsp: &mut bsp::BSP, task_data: &mut TaskData) {
         Ok(extra) => {
             personalization[PERSONALIZATION.len()..].copy_from_slice(&extra.to_be_bytes());
         }
-        Err(_) => info!("Extra random value not available"),
+        Err(_) => error!("Extra random value not available"),
     }
 
     match HmacDrbg::new(&entropy, &nonce, &personalization) {
-        Ok(drbg) => task_data.random.drbg = Some(drbg),
+        Ok(drbg) => data.drbg = Some(drbg),
         Err(_) => error!("Random number generator seed failed"),
     }
 }
@@ -183,7 +215,8 @@ pub fn recv(
 
 impl Task for RandomTask {
     /// Method to execute the random task.
-    /// Tries to seed the generator again if that has not worked yet.
+    /// Reseeds the generator with new entropy from the hardware, or tries to seed it again if
+    /// that has not worked yet.
     fn run(
         &self,
         _sender: &mut crate::mpsc::Sender<Msg>,
@@ -193,6 +226,8 @@ impl Task for RandomTask {
     ) {
         if task_data.random.drbg.is_none() {
             init(bsp, task_data);
+        } else {
+            task_data.random.reseed(bsp);
         }
     }
 
@@ -238,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn test_run_seeds_once() {
+    fn test_run() {
         let (mut sender, _): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
         let mut bsp = bsp::BSP::new();
         bsp.init();
@@ -258,13 +293,13 @@ mod tests {
         RandomTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
         assert!(task_data.random.u128().is_ok());
 
-        // with a seed it is left alone, so a known one still gives the same output
+        // with a seed it is reseeded, so a known one gives different output
         let known = || HmacDrbg::new(&[1; 48], &[], &[]).unwrap();
         task_data.random.drbg = Some(known());
         RandomTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
         let mut expected = [0; 16];
         known().generate_to_slice(&mut expected, None).unwrap();
-        assert_eq!(task_data.random.u128(), Ok(u128::from_be_bytes(expected)));
+        assert_ne!(task_data.random.u128(), Ok(u128::from_be_bytes(expected)));
 
         mpsc::init(); // clean up after test
     }
