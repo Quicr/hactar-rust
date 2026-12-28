@@ -3,6 +3,8 @@
 
 #![no_std]
 
+pub mod hmac;
+pub mod hmac_drbg;
 pub mod log;
 pub mod ring;
 pub mod sha2;
