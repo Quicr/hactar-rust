@@ -1,9 +1,9 @@
 //! The `random_task` module keeps the random number generator that the other tasks use.
 //!
 //! This is an HMAC_DRBG. `init` seeds it from the hardware random number generator and the
-//! extra random value in the EEPROM. After that it is reseeded from the hardware each time the
-//! task runs, and by each button press, key press and time update from the NET CPU. Only the time
-//! of these is used, and not which button or key it was.
+//! extra random value in the EEPROM. After that it is reseeded from the hardware by each button
+//! press, key press and time update from the NET CPU. Only the time of these is used, and not
+//! which button or key it was.
 //!
 //! To get random numbers, which can be used as keys, call [`Data::fill`] or [`Data::u128`] on
 //! the data of this task:
@@ -17,7 +17,6 @@
 //! number generator panics.
 
 use super::{Task, TaskData};
-use crate::clock::Clock;
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
@@ -47,17 +46,12 @@ pub enum Error {
 pub struct Data {
     /// `None` until there is a seed.
     drbg: Option<HmacDrbg>,
-    /// Used to get the time of events.
-    clock: Clock,
 }
 
 impl Data {
     /// Creates a new `Data` instance that is not seeded yet.
     pub const fn new() -> Self {
-        Data {
-            drbg: None,
-            clock: Clock::new(),
-        }
+        Data { drbg: None }
     }
 
     /// Fills `out` with random bytes. On an error `out` is not changed, and must not be used as
@@ -80,19 +74,10 @@ impl Data {
 
     /// Returns a random 64 bit number.
     #[allow(dead_code)] // TODO - remove once a task uses this
-    pub fn u64(&mut self) -> Result<u128, Error> {
+    pub fn u64(&mut self) -> Result<u64, Error> {
         let mut bytes = [0; 8];
         self.fill(&mut bytes)?;
         Ok(u64::from_be_bytes(bytes))
-    }
-
-    /// Mixes new entropy from the hardware into the generator.
-    #[inline(never)]
-    fn reseed(&mut self, bsp: &mut bsp::BSP) {
-        let entropy = hardware_entropy(bsp);
-        if let Some(drbg) = self.drbg.as_mut() {
-            drbg.reseed(&entropy, None);
-        }
     }
 
     /// Mixes an event into the generator, along with new entropy from the hardware.
@@ -104,7 +89,7 @@ impl Data {
 
         // An event is too easy to guess to be the entropy of a reseed, so it goes in as the
         // additional data.
-        drbg.reseed(&hardware_entropy(bsp), Some(event));
+        drbg.reseed(&hardware_entropy::<32>(bsp), Some(event));
     }
 }
 
@@ -114,8 +99,8 @@ impl Data {
 /// Panics if the board has an EEPROM and the device ID or the extra value can not be read from it.
 #[inline(never)]
 pub fn init(bsp: &mut bsp::BSP, task_data: &mut TaskData) {
-    let entropy = hardware_entropy(bsp);
-    let nonce = hardware_entropy(bsp); // need at least 16 bytes
+    let entropy: [u8; 32] = hardware_entropy(bsp);
+    let nonce: [u8; 16] = hardware_entropy(bsp);
 
     // get device id from info
     let device_id = match bsp.info.get_device_id() {
@@ -142,15 +127,19 @@ pub fn init(bsp: &mut bsp::BSP, task_data: &mut TaskData) {
         .add_entropy(&config_entropy);
 }
 
-/// Returns 32 bytes straight from the hardware random number generator. They have less than 256
-/// bits of entropy if the hardware values are not fully random.
+/// Returns `N` bytes straight from the hardware random number generator, where `N` is a multiple
+/// of 4 and at most 32. They have less than `8 * N` bits of entropy if the hardware values are not
+/// fully random.
 #[inline(never)]
-fn hardware_entropy(bsp: &mut bsp::BSP) -> [u8; 32] {
-    let mut words = [0; 8];
-    bsp.random.fill(&mut words);
+fn hardware_entropy<const N: usize>(bsp: &mut bsp::BSP) -> [u8; N] {
+    const { assert!(N % 4 == 0 && N <= 32) };
 
-    let mut bytes = [0; 32];
-    for (chunk, word) in bytes.chunks_exact_mut(4).zip(words) {
+    let mut words = [0; 8];
+    let words = &mut words[..N / 4];
+    bsp.random.fill(words);
+
+    let mut bytes = [0; N];
+    for (chunk, word) in bytes.chunks_exact_mut(4).zip(words.iter()) {
         chunk.copy_from_slice(&word.to_le_bytes());
     }
     bytes
@@ -175,24 +164,14 @@ pub fn recv(
         _ => return,
     }
 
-    // The time is in microseconds since 1970. Until NET has sent the time, it is the time on the
-    // hardware timer.
-    let data = &mut task_data.random;
-    let timer_now = timer::current_time();
-    data.clock.update(timer_now);
-    let now = data.clock.unix_us().unwrap_or(timer_now.as_u64());
-    data.add_event(&now.to_le_bytes(), bsp);
-
-    // Do this last. The time that this message happened is then from the clock, which counts
-    // microseconds, and is not just the time in the message, which others may know.
-    if let Msg::CurrentTime { unix_ms } = msg {
-        data.clock.set(*unix_ms, timer_now);
-    }
+    // The time is the one on the hardware timer, in microseconds.
+    let now = timer::current_time().as_u64();
+    task_data.random.add_event(&now.to_le_bytes(), bsp);
 }
 
 impl Task for RandomTask {
     /// Method to execute the random task.
-    /// Reseeds the generator with new entropy from the hardware, or seeds it if it has not been.
+    /// Seeds the generator if it has not been.
     fn run(
         &self,
         _sender: &mut crate::mpsc::Sender<Msg>,
@@ -200,13 +179,8 @@ impl Task for RandomTask {
         task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
-        // The clock has to be updated at least once an hour.
-        task_data.random.clock.update(timer::current_time());
-
         if task_data.random.drbg.is_none() {
             init(bsp, task_data);
-        } else {
-            task_data.random.reseed(bsp);
         }
     }
 
@@ -272,13 +246,13 @@ mod tests {
         RandomTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
         assert!(task_data.random.u128().is_ok());
 
-        // with a seed it is reseeded, so a known one gives different output
+        // with a seed it is left as it is, so a known one gives the known output
         let known = || HmacDrbg::new(&[1; 48], &[], &[]);
         task_data.random.drbg = Some(known());
         RandomTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
         let mut expected = [0; 16];
         known().generate_to_slice(&mut expected, None);
-        assert_ne!(task_data.random.u128(), Ok(u128::from_be_bytes(expected)));
+        assert_eq!(task_data.random.u128(), Ok(u128::from_be_bytes(expected)));
 
         mpsc::init(); // clean up after test
     }
@@ -302,10 +276,6 @@ mod tests {
             dispatch::process(receiver, &mut task_mgr);
             assert_ne!(task_mgr.data.random.u128(), without_event);
         }
-
-        // the last event set the clock
-        let seconds = task_mgr.data.random.clock.unix_seconds();
-        assert_eq!(seconds, Some(1_715_789_109));
 
         // other messages do not
         let known = || HmacDrbg::new(&[1; 48], &[], &[]);

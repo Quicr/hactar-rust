@@ -38,6 +38,7 @@ impl Clock {
     }
 
     /// The time in microseconds since 1970.
+    #[allow(dead_code)] // TODO - remove once something uses this
     pub fn unix_us(&self) -> Option<u64> {
         self.unix_us
     }
