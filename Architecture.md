@@ -93,6 +93,7 @@ flowchart LR
     A[NetLink] -->|MoqGotObject| C[ChatMocha]
     C -->|MoqGetObject| F[NET CPU]
     A -->|MoqObject| C
+    A -->|CurrentTime| C
     C -->|print| J[Render]
 ```
 

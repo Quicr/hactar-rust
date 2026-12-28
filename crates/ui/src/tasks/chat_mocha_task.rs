@@ -48,31 +48,43 @@ struct Channel {
     state: MoqChannelState,
 }
 
-/// Counts minutes, for the group ids.
-///
-/// TODO The MOCHA chat draft says that a group id is the NTP time in minutes, but there is no
-/// source of the real time yet. This counts from when the device started, so the same ids are
-/// used again after a restart.
-struct MinuteClock {
+/// The seconds from 1900, where NTP time starts, to 1970.
+const NTP_TO_UNIX_SECONDS: u64 = 2_208_988_800;
+
+/// Keeps the real time, for the group ids. NET sends the time, and in between this counts on
+/// with the hardware timer.
+struct Clock {
     last_update: MicroSeconds,
-    elapsed_us: u64,
+    /// Microseconds since 1970, or `None` if NET has not sent the time yet.
+    unix_us: Option<u64>,
 }
 
-impl MinuteClock {
+impl Clock {
+    /// Sets the time to the one from NET. One that is too big to be real is ignored.
+    fn set(&mut self, unix_ms: u64, now: MicroSeconds) {
+        if let Some(unix_us) = unix_ms.checked_mul(1000) {
+            self.unix_us = Some(unix_us);
+            self.last_update = now;
+        }
+    }
+
     /// Call this at least once an hour, as the hardware timer wraps around every hour.
     fn update(&mut self, now: MicroSeconds) {
-        self.elapsed_us += now.sub(self.last_update).as_u64();
+        let elapsed = now.sub(self.last_update).as_u64();
+        self.unix_us = self.unix_us.map(|time| time.saturating_add(elapsed));
         self.last_update = now;
     }
 
-    fn minutes(&self) -> u64 {
-        self.elapsed_us / 60_000_000
+    /// The NTP time in minutes, so since 1900.
+    fn ntp_minutes(&self) -> Option<u64> {
+        self.unix_us
+            .map(|time| (time / 1_000_000 + NTP_TO_UNIX_SECONDS) / 60)
     }
 }
 
 pub struct Data {
     channels: [Channel; NUM_CHANNELS],
-    clock: MinuteClock,
+    clock: Clock,
     /// The group of the last object published on the chat channel.
     group_id: u64,
     /// The id for the next object in that group.
@@ -86,9 +98,9 @@ impl Data {
             channels: [Channel {
                 state: MoqChannelState::Unused,
             }; NUM_CHANNELS],
-            clock: MinuteClock {
+            clock: Clock {
                 last_update: MicroSeconds(0),
-                elapsed_us: 0,
+                unix_us: None,
             },
             group_id: 0,
             next_object_id: 0,
@@ -104,23 +116,31 @@ impl Data {
         }
     }
 
-    /// Makes the message that publishes `text` on the chat channel, or returns `None` if the
-    /// channel is not ready.
+    /// Makes the message that publishes `text` on the chat channel, or returns `None` if it
+    /// can not be sent now.
     ///
-    /// As in sections 3.4 and 3.5 of the MOCHA chat draft, there is a new group every minute,
-    /// and the object ids in each group count up from 0.
+    /// As in sections 3.4 and 3.5 of the MOCHA chat draft, the group id is the NTP time in
+    /// minutes, and the object ids in each group count up from 0.
+    ///
+    /// TODO If the UI restarts and publishes again in the same minute, it uses the same ids again.
     fn publish_text<'a>(
         &mut self,
         text: &'a [u8],
         now: MicroSeconds,
     ) -> Option<MoqPublishObject<'a>> {
         if self.channels[usize::from(CHAT_CHANNEL_ID)].state != MoqChannelState::Ready {
+            warn!("ChatMocha channel is not ready, text not sent");
             return None;
         }
 
         self.clock.update(now);
-        let minutes = self.clock.minutes();
-        if minutes != self.group_id {
+        let Some(minutes) = self.clock.ntp_minutes() else {
+            warn!("ChatMocha has no time from NET, text not sent");
+            return None;
+        };
+        // NET can correct the time to just before the start of this group. Stay in the group
+        // then, as going back to the one before it would use the same object ids again.
+        if minutes != self.group_id && minutes + 1 != self.group_id {
             self.group_id = minutes;
             self.next_object_id = 0;
         }
@@ -225,17 +245,22 @@ pub fn recv(
         Msg::MoqChannelStatus { channel_id, state } => {
             task_data.chat_mocha.set_state(*channel_id, *state);
         }
+        Msg::CurrentTime { unix_ms } => {
+            task_data
+                .chat_mocha
+                .clock
+                .set(*unix_ms, timer::current_time());
+        }
         Msg::TextInput { input } => {
             let text = &input.data[..input.len()];
             // show the user their own text, even if it can not be sent
             sender.send(print_msg(OUTBOUND_PREFIX, text));
 
-            match task_data
+            if let Some(message) = task_data
                 .chat_mocha
                 .publish_text(text, timer::current_time())
             {
-                Some(message) => message.send(),
-                None => warn!("ChatMocha channel is not ready, text not sent"),
+                message.send();
             }
         }
         Msg::MoqGotObject {
@@ -334,10 +359,15 @@ mod tests {
         mpsc::init(); // clean up after test
     }
 
+    /// 2024-05-15 16:00 UTC, which is the start of minute 65412960 since 1900
+    const START_MS: u64 = 1_715_788_800_000;
+    const START_MINUTES: u64 = 65_412_960;
+
     #[test]
     fn test_publish_text() {
         let now = MicroSeconds(0);
         let mut data = Data::new();
+        data.clock.set(START_MS, now);
         for state in [
             MoqChannelState::Unused,
             MoqChannelState::Pending,
@@ -354,7 +384,7 @@ mod tests {
         data.set_state(0, MoqChannelState::Ready);
         assert_eq!(
             data.publish_text(b"Hi", now),
-            Some(MoqPublishObject::new(0, 0, 0, b"Hi"))
+            Some(MoqPublishObject::new(0, START_MINUTES, 0, b"Hi"))
         );
         // the longest text that can be entered
         assert!(data.publish_text(&[b'x'; 160], now).is_some());
@@ -363,32 +393,79 @@ mod tests {
     #[test]
     fn test_ids() {
         const SECOND: u64 = 1_000_000;
+        const HOUR: u64 = 3600 * SECOND;
+        // the timer is not at 0 when the time arrives
+        const TIMER_START: u64 = 3000 * SECOND;
         let mut data = Data::new();
         data.set_state(0, MoqChannelState::Ready);
+        data.clock.update(MicroSeconds(TIMER_START));
+        data.clock.set(START_MS, MicroSeconds(TIMER_START));
 
-        // (time in seconds, group id, object id)
-        for (seconds, group_id, object_id) in [
+        // (time in seconds, minutes after the start, object id)
+        let mut updated = 0;
+        for (seconds, minutes, object_id) in [
             (5, 0, 0),
             (6, 0, 1),
             (59, 0, 2),
             (60, 1, 0), // the first object of the next minute
             (119, 1, 1),
             (300, 5, 0), // nothing was published in some minutes
-            (3599, 59, 0),
-            (3600, 60, 0), // the hardware timer wrapped around
-            (3601, 60, 1),
+            (599, 9, 0),
+            (600, 10, 0), // the hardware timer wrapped around
+            (601, 10, 1),
             (3 * 3600 + 61, 181, 0),
         ] {
             // the task runs often enough to see every time that the hardware timer wraps around
-            while data.clock.elapsed_us + 1000 * SECOND < seconds * SECOND {
-                let next = data.clock.elapsed_us + 1000 * SECOND;
-                data.clock.update(MicroSeconds(next % (3600 * SECOND)));
+            while updated + 1000 < seconds {
+                updated += 1000;
+                data.clock
+                    .update(MicroSeconds((TIMER_START + updated * SECOND) % HOUR));
             }
-            let now = MicroSeconds(seconds * SECOND % (3600 * SECOND));
+            updated = seconds;
+            let now = MicroSeconds((TIMER_START + seconds * SECOND) % HOUR);
             assert_eq!(
                 data.publish_text(b"Hi", now),
-                Some(MoqPublishObject::new(0, group_id, object_id, b"Hi")),
+                Some(MoqPublishObject::new(
+                    0,
+                    START_MINUTES + minutes,
+                    object_id,
+                    b"Hi"
+                )),
                 "at {seconds} seconds"
+            );
+        }
+    }
+
+    #[test]
+    fn test_time_changes() {
+        let now = MicroSeconds(0);
+        let mut data = Data::new();
+        data.set_state(0, MoqChannelState::Ready);
+
+        // there is no time yet, and one that is too big does not count
+        assert_eq!(data.publish_text(b"Hi", now), None);
+        data.clock.set(u64::MAX, now);
+        assert_eq!(data.publish_text(b"Hi", now), None);
+
+        // (new time in ms after the start, minutes after the start, object id)
+        for (ms, minutes, object_id) in [
+            (59_999, 0, 0),
+            (60_000, 1, 0),
+            (59_998, 1, 1), // back to the minute before, but the ids of that one were used
+            (60_001, 1, 2),
+            (3_600_000, 60, 0),
+            (600_000, 10, 0), // a large correction is followed, even if it is backwards
+        ] {
+            data.clock.set(START_MS + ms, now);
+            assert_eq!(
+                data.publish_text(b"Hi", now),
+                Some(MoqPublishObject::new(
+                    0,
+                    START_MINUTES + minutes,
+                    object_id,
+                    b"Hi"
+                )),
+                "at {ms} ms"
             );
         }
     }
@@ -419,6 +496,10 @@ mod tests {
             channel_id: 0,
             state: MoqChannelState::Ready,
         });
+        receive(Msg::TextInput { input });
+        assert_eq!(hal::read!(USART2.dr), 0);
+        assert!(receiver.recv() == print_msg(b"", b"> Hi")); // not sent without the time
+        receive(Msg::CurrentTime { unix_ms: START_MS });
         receive(Msg::TextInput { input });
         assert_eq!(hal::read!(USART2.dr), u32::from(b'i'));
         assert!(receiver.recv() == print_msg(b"", b"> Hi"));

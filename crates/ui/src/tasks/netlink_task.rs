@@ -31,6 +31,7 @@ const TAG_AUDIO_FRAME: u16 = 113; // variable length, not handled yet
 const TAG_WIFI_STATUS: u16 = 114; // 1 byte, 0 or 1
 const TAG_MOQ_RELAY_STATUS: u16 = 115; // 1 byte, 0 or 1
 // The other MoQ messages are in moq.rs
+const TAG_CURRENT_TIME: u16 = 119; // 8 bytes, ms since 1970
 
 /// Which part of a TLV the next byte belongs to.
 #[derive(Copy, Clone)]
@@ -140,7 +141,11 @@ fn parse_tlv(
             debug!("NetLink moq relay status {}", ready);
             msg.send(Msg::MoqRelayStatus(ready == 1));
         }
-        (TAG_WIFI_STATUS | TAG_MOQ_RELAY_STATUS, _) => {
+        (TAG_CURRENT_TIME, Some(&[a, b, c, d, e, f, g, h])) => {
+            let unix_ms = u64::from_be_bytes([a, b, c, d, e, f, g, h]);
+            msg.send(Msg::CurrentTime { unix_ms });
+        }
+        (TAG_WIFI_STATUS | TAG_MOQ_RELAY_STATUS | TAG_CURRENT_TIME, _) => {
             error!("NetLink invalid data for tag={} len={}", tag, len);
         }
         (moq::TAG_MOQ_CHANNEL_STATUS | moq::TAG_MOQ_GOT_OBJECT | moq::TAG_MOQ_OBJECT, value) => {
@@ -268,6 +273,13 @@ mod tests {
 
         // noise before the sync word is skipped
         assert!(receive(b"xxLILINK\0\x73\0\0\0\x01\x01") == Msg::MoqRelayStatus(true));
+
+        // every byte of the time is different
+        let unix_ms = 0x0102030405060708;
+        let time = b"LINK\0\x77\0\0\0\x08\x01\x02\x03\x04\x05\x06\x07\x08";
+        assert!(receive(time) == Msg::CurrentTime { unix_ms });
+        assert!(receive(b"LINK\0\x77\0\0\0\x07\x01\x02\x03\x04\x05\x06\x07") == Msg::None);
+        assert!(receive(b"LINK\0\x77\0\0\0\x09\x01\x02\x03\x04\x05\x06\x07\x08\x09") == Msg::None);
 
         // bad values and lengths are dropped
         assert!(receive(b"LINK\0\x72\0\0\0\x01\x02") == Msg::None);

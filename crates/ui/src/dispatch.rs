@@ -223,6 +223,18 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
+            msg::Msg::CurrentTime { unix_ms } => {
+                let _ = unix_ms;
+                debug!("CurrentTime {} dispatched", unix_ms);
+
+                tasks::chat_mocha_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
             msg::Msg::MoqRelayStatus(ready) => {
                 let _ = ready;
                 debug!("MoqRelayStatus {} dispatched", ready as u8);

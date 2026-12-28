@@ -96,6 +96,11 @@ pub enum Msg {
         object_id: u64,
         payload: Vec<u8, MAX_PAYLOAD_SIZE>,
     },
+    /// The real time from the NET CPU, in ms since 1970. NET sends this each time that it
+    /// gets the time from a server, and once a minute.
+    CurrentTime {
+        unix_ms: u64,
+    },
     //Shutdown,
     //AiButton(bool),
     //MoqObject { name: u128, group: u64, id: u64 },
