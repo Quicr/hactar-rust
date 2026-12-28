@@ -119,6 +119,23 @@ pub mod FPU_CPACR {
     }
 }
 
+pub mod RNG {
+    pub mod cr {
+        pub const IE: u8 = 3;
+        pub const RNGEN: u8 = 2;
+    }
+    pub mod sr {
+        pub const SEIS: u8 = 6;
+        pub const CEIS: u8 = 5;
+        pub const SECS: u8 = 2;
+        pub const CECS: u8 = 1;
+        pub const DRDY: u8 = 0;
+    }
+    pub mod dr {
+        pub const RNDATA: u8 = 0;
+    }
+}
+
 pub mod DBG {
     pub mod dbgmcu_idcode {
         pub const DEV_ID: u8 = 0;
@@ -1294,6 +1311,226 @@ pub mod WWDG {
     }
 }
 
+pub mod RTC {
+    pub mod tr {
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod dr {
+        pub const YT: u8 = 20;
+        pub const YU: u8 = 16;
+        pub const WDU: u8 = 13;
+        pub const MT: u8 = 12;
+        pub const MU: u8 = 8;
+        pub const DT: u8 = 4;
+        pub const DU: u8 = 0;
+    }
+    pub mod cr {
+        pub const COE: u8 = 23;
+        pub const OSEL: u8 = 21;
+        pub const POL: u8 = 20;
+        pub const BKP: u8 = 18;
+        pub const SUB1H: u8 = 17;
+        pub const ADD1H: u8 = 16;
+        pub const TSIE: u8 = 15;
+        pub const WUTIE: u8 = 14;
+        pub const ALRBIE: u8 = 13;
+        pub const ALRAIE: u8 = 12;
+        pub const TSE: u8 = 11;
+        pub const WUTE: u8 = 10;
+        pub const ALRBE: u8 = 9;
+        pub const ALRAE: u8 = 8;
+        pub const DCE: u8 = 7;
+        pub const FMT: u8 = 6;
+        pub const REFCKON: u8 = 4;
+        pub const TSEDGE: u8 = 3;
+        pub const WCKSEL: u8 = 0;
+    }
+    pub mod isr {
+        pub const ALRAWF: u8 = 0;
+        pub const ALRBWF: u8 = 1;
+        pub const WUTWF: u8 = 2;
+        pub const SHPF: u8 = 3;
+        pub const INITS: u8 = 4;
+        pub const RSF: u8 = 5;
+        pub const INITF: u8 = 6;
+        pub const INIT: u8 = 7;
+        pub const ALRAF: u8 = 8;
+        pub const ALRBF: u8 = 9;
+        pub const WUTF: u8 = 10;
+        pub const TSF: u8 = 11;
+        pub const TSOVF: u8 = 12;
+        pub const TAMP1F: u8 = 13;
+        pub const TAMP2F: u8 = 14;
+        pub const RECALPF: u8 = 16;
+    }
+    pub mod prer {
+        pub const PREDIV_A: u8 = 16;
+        pub const PREDIV_S: u8 = 0;
+    }
+    pub mod wutr {
+        pub const WUT: u8 = 0;
+    }
+    pub mod calibr {
+        pub const DCS: u8 = 7;
+        pub const DC: u8 = 0;
+    }
+    pub mod alrmar {
+        pub const MSK4: u8 = 31;
+        pub const WDSEL: u8 = 30;
+        pub const DT: u8 = 28;
+        pub const DU: u8 = 24;
+        pub const MSK3: u8 = 23;
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MSK2: u8 = 15;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const MSK1: u8 = 7;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod alrmbr {
+        pub const MSK4: u8 = 31;
+        pub const WDSEL: u8 = 30;
+        pub const DT: u8 = 28;
+        pub const DU: u8 = 24;
+        pub const MSK3: u8 = 23;
+        pub const PM: u8 = 22;
+        pub const HT: u8 = 20;
+        pub const HU: u8 = 16;
+        pub const MSK2: u8 = 15;
+        pub const MNT: u8 = 12;
+        pub const MNU: u8 = 8;
+        pub const MSK1: u8 = 7;
+        pub const ST: u8 = 4;
+        pub const SU: u8 = 0;
+    }
+    pub mod wpr {
+        pub const KEY: u8 = 0;
+    }
+    pub mod ssr {
+        pub const SS: u8 = 0;
+    }
+    pub mod shiftr {
+        pub const ADD1S: u8 = 31;
+        pub const SUBFS: u8 = 0;
+    }
+    pub mod tstr {
+        pub const ALARMOUTTYPE: u8 = 18;
+        pub const TSINSEL: u8 = 17;
+        pub const TAMP1INSEL: u8 = 16;
+        pub const TAMPIE: u8 = 2;
+        pub const TAMP1TRG: u8 = 1;
+        pub const TAMP1E: u8 = 0;
+    }
+    pub mod tsdr {
+        pub const WDU: u8 = 13;
+        pub const MT: u8 = 12;
+        pub const MU: u8 = 8;
+        pub const DT: u8 = 4;
+        pub const DU: u8 = 0;
+    }
+    pub mod tsssr {
+        pub const SS: u8 = 0;
+    }
+    pub mod calr {
+        pub const CALP: u8 = 15;
+        pub const CALW8: u8 = 14;
+        pub const CALW16: u8 = 13;
+        pub const CALM: u8 = 0;
+    }
+    pub mod tafcr {
+        pub const ALARMOUTTYPE: u8 = 18;
+        pub const TSINSEL: u8 = 17;
+        pub const TAMP1INSEL: u8 = 16;
+        pub const TAMPPUDIS: u8 = 15;
+        pub const TAMPPRCH: u8 = 13;
+        pub const TAMPFLT: u8 = 11;
+        pub const TAMPFREQ: u8 = 8;
+        pub const TAMPTS: u8 = 7;
+        pub const TAMP2TRG: u8 = 4;
+        pub const TAMP2E: u8 = 3;
+        pub const TAMPIE: u8 = 2;
+        pub const TAMP1TRG: u8 = 1;
+        pub const TAMP1E: u8 = 0;
+    }
+    pub mod alrmassr {
+        pub const MASKSS: u8 = 24;
+        pub const SS: u8 = 0;
+    }
+    pub mod alrmbssr {
+        pub const MASKSS: u8 = 24;
+        pub const SS: u8 = 0;
+    }
+    pub mod bkp0r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp1r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp2r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp3r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp4r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp5r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp6r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp7r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp8r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp9r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp10r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp11r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp12r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp13r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp14r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp15r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp16r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp17r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp18r {
+        pub const BKP: u8 = 0;
+    }
+    pub mod bkp19r {
+        pub const BKP: u8 = 0;
+    }
+}
+
 pub mod TIM_ADV {
     pub mod cr1 {
         pub const CKD: u8 = 8;
@@ -1871,6 +2108,13 @@ pub struct FpuCpacrReg {
 }
 
 #[repr(C)]
+pub struct RngReg {
+    pub cr: u32,
+    pub sr: u32,
+    pub dr: u32,
+}
+
+#[repr(C)]
 pub struct DbgReg {
     pub dbgmcu_idcode: u32,
     pub dbgmcu_cr: u32,
@@ -2028,6 +2272,50 @@ pub struct WwdgReg {
     pub cr: u32,
     pub cfr: u32,
     pub sr: u32,
+}
+
+#[repr(C)]
+pub struct RtcReg {
+    pub tr: u32,
+    pub dr: u32,
+    pub cr: u32,
+    pub isr: u32,
+    pub prer: u32,
+    pub wutr: u32,
+    pub calibr: u32,
+    pub alrmar: u32,
+    pub alrmbr: u32,
+    pub wpr: u32,
+    pub ssr: u32,
+    pub shiftr: u32,
+    pub tstr: u32,
+    pub tsdr: u32,
+    pub tsssr: u32,
+    pub calr: u32,
+    pub tafcr: u32,
+    pub alrmassr: u32,
+    pub alrmbssr: u32,
+    reserved1: u32,
+    pub bkp0r: u32,
+    pub bkp1r: u32,
+    pub bkp2r: u32,
+    pub bkp3r: u32,
+    pub bkp4r: u32,
+    pub bkp5r: u32,
+    pub bkp6r: u32,
+    pub bkp7r: u32,
+    pub bkp8r: u32,
+    pub bkp9r: u32,
+    pub bkp10r: u32,
+    pub bkp11r: u32,
+    pub bkp12r: u32,
+    pub bkp13r: u32,
+    pub bkp14r: u32,
+    pub bkp15r: u32,
+    pub bkp16r: u32,
+    pub bkp17r: u32,
+    pub bkp18r: u32,
+    pub bkp19r: u32,
 }
 
 #[repr(C)]
@@ -2315,7 +2603,8 @@ pub const SCB: *mut ScbReg = 0xE000ED00 as *mut ScbReg;
 // Skipped peripheral: FPU
 
 pub const FPU_CPACR: *mut FpuCpacrReg = 0xE000ED88 as *mut FpuCpacrReg;
-// Skipped peripheral: RNG
+
+pub const RNG: *mut RngReg = 0x50060800 as *mut RngReg;
 // Skipped peripheral: DCMI
 // Skipped peripheral: FSMC
 
@@ -2369,7 +2658,8 @@ pub const I2C1: *mut I2CReg = 0x40005400 as *mut I2CReg;
 // Skipped peripheral: IWDG
 
 pub const WWDG: *mut WwdgReg = 0x40002C00 as *mut WwdgReg;
-// Skipped peripheral: RTC
+
+pub const RTC: *mut RtcReg = 0x40002800 as *mut RtcReg;
 // Skipped peripheral: UART4
 // Skipped peripheral: UART5
 // Skipped peripheral: C_ADC
