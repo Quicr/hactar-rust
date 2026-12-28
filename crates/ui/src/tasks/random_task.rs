@@ -26,9 +26,6 @@ use nstd::hmac_drbg::HmacDrbg;
 /// Structure representing the random task.
 pub struct RandomTask {}
 
-/// The size of the data from an event, which is the time when it happened.
-const EVENT_SIZE: usize = 8;
-
 /// Information about the random task.
 const RANDOM_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Random__",
@@ -73,16 +70,6 @@ impl Data {
         let mut bytes = [0; 8];
         self.fill(&mut bytes);
         u64::from_be_bytes(bytes)
-    }
-
-    /// Mixes an event into the generator.
-    #[inline(never)]
-    fn add_event(&mut self, event: &[u8; EVENT_SIZE]) {
-        let Some(drbg) = self.drbg.as_mut() else {
-            return; // not seeded yet
-        };
-
-        drbg.add_entropy(event);
     }
 }
 
@@ -157,9 +144,13 @@ pub fn recv(
         _ => return,
     }
 
+    let Some(drbg) = task_data.random.drbg.as_mut() else {
+        return; // not seeded yet
+    };
+
     // The time is the one on the hardware timer, in microseconds.
     let now = timer::current_time().as_u64();
-    task_data.random.add_event(&now.to_le_bytes());
+    drbg.add_entropy(&now.to_le_bytes());
 }
 
 impl Task for RandomTask {
