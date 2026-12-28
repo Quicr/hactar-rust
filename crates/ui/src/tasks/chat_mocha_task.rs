@@ -6,6 +6,7 @@
 //! objects that NET reports.
 
 use super::{Task, TaskData};
+use crate::clock::Clock;
 use crate::metrics::Metrics;
 use crate::moq::{FullTrackName, MoqChannelState, MoqGetObject, MoqPublishObject, MoqSetupChannel};
 use crate::msg::Msg;
@@ -48,40 +49,6 @@ struct Channel {
     state: MoqChannelState,
 }
 
-/// The seconds from 1900, where NTP time starts, to 1970.
-const NTP_TO_UNIX_SECONDS: u64 = 2_208_988_800;
-
-/// Keeps the real time, for the group ids. NET sends the time, and in between this counts on
-/// with the hardware timer.
-struct Clock {
-    last_update: MicroSeconds,
-    /// Microseconds since 1970, or `None` if NET has not sent the time yet.
-    unix_us: Option<u64>,
-}
-
-impl Clock {
-    /// Sets the time to the one from NET. One that is too big to be real is ignored.
-    fn set(&mut self, unix_ms: u64, now: MicroSeconds) {
-        if let Some(unix_us) = unix_ms.checked_mul(1000) {
-            self.unix_us = Some(unix_us);
-            self.last_update = now;
-        }
-    }
-
-    /// Call this at least once an hour, as the hardware timer wraps around every hour.
-    fn update(&mut self, now: MicroSeconds) {
-        let elapsed = now.sub(self.last_update).as_u64();
-        self.unix_us = self.unix_us.map(|time| time.saturating_add(elapsed));
-        self.last_update = now;
-    }
-
-    /// The NTP time in minutes, so since 1900.
-    fn ntp_minutes(&self) -> Option<u64> {
-        self.unix_us
-            .map(|time| (time / 1_000_000 + NTP_TO_UNIX_SECONDS) / 60)
-    }
-}
-
 pub struct Data {
     channels: [Channel; NUM_CHANNELS],
     clock: Clock,
@@ -98,10 +65,7 @@ impl Data {
             channels: [Channel {
                 state: MoqChannelState::Unused,
             }; NUM_CHANNELS],
-            clock: Clock {
-                last_update: MicroSeconds(0),
-                unix_us: None,
-            },
+            clock: Clock::new(),
             group_id: 0,
             next_object_id: 0,
         }

@@ -1,6 +1,7 @@
 //! The `status_task` module contains the implementation of the status task.
 //!
-//! This task tracks the status of the device and sets the LED to show it.
+//! This task tracks the status of the device and sets the LED to show it. It also shows
+//! the time of day on the top row of the display, once NET has sent the time.
 
 
 // Color Design Info
@@ -40,10 +41,13 @@
 
 
 use super::{Task, TaskData};
+use crate::clock::Clock;
 use crate::metrics::Metrics;
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use bsp::led::{self, Color};
+use hal::timer::{self, MicroSeconds};
+use nstd::vec::Vec;
 
 /// Structure representing the status task.
 pub struct StatusTask {}
@@ -76,6 +80,9 @@ pub struct Data {
     have_message: bool,
     /// The color the LED was last set to, or `None` if it has not been set yet.
     led_color: Option<Color>,
+    clock: Clock,
+    /// The time that is on the display, in seconds since 1970.
+    shown_seconds: Option<u64>,
 }
 
 impl Data {
@@ -101,6 +108,8 @@ impl Data {
             ai_on: false,
             have_message: false,
             led_color: None,
+            clock: Clock::new(),
+            shown_seconds: None,
         }
     }
 
@@ -134,6 +143,18 @@ impl Data {
             }
             _ => {}
         }
+    }
+
+    /// Moves the clock on to `now`. Returns the text to show if the time on the display is not
+    /// right any more, which is once a second.
+    fn new_time_text(&mut self, now: MicroSeconds) -> Option<[u8; 12]> {
+        self.clock.update(now);
+        let seconds = self.clock.unix_seconds();
+        if seconds == self.shown_seconds {
+            return None;
+        }
+        self.shown_seconds = seconds;
+        seconds.map(utc_time_of_day)
     }
 
     /// Returns the LED color for the current status, most important first.
@@ -194,8 +215,19 @@ impl Data {
     }
 }
 
-/// Handles a message from the dispatcher. The LED is updated the next time the
-/// task runs.
+/// The time of day in UTC, like `16:05:09 UTC`, for a time in seconds since 1970.
+fn utc_time_of_day(unix_seconds: u64) -> [u8; 12] {
+    let seconds = unix_seconds % (24 * 60 * 60);
+    let mut text = *b"00:00:00 UTC";
+    for (start, value) in [(0, seconds / 3600), (3, seconds / 60 % 60), (6, seconds % 60)] {
+        text[start] += (value / 10) as u8;
+        text[start + 1] += (value % 10) as u8;
+    }
+    text
+}
+
+/// Handles a message from the dispatcher. The LED and the time on the display are
+/// updated the next time the task runs.
 pub fn recv(
     msg: &Msg,
     _sender: &mut crate::mpsc::Sender<Msg>,
@@ -204,22 +236,35 @@ pub fn recv(
     _metrics: &mut Metrics,
 ) {
     task_data.status.update(msg);
+
+    if let Msg::CurrentTime { unix_ms } = msg {
+        task_data.status.clock.set(*unix_ms, timer::current_time());
+    }
 }
 
 impl Task for StatusTask {
     /// Method to execute the status task.
-    /// Sets the LED if the color for the current status has changed.
+    /// Sets the LED if the color for the current status has changed, and prints the time
+    /// each second.
     fn run(
         &self,
-        _sender: &mut crate::mpsc::Sender<Msg>,
+        sender: &mut crate::mpsc::Sender<Msg>,
         _bsp: &mut bsp::BSP,
         task_data: &mut TaskData,
         _metrics: &mut Metrics,
     ) {
         let data = &mut task_data.status;
 
-        let now = hal::timer::current_time().as_u64();
-        let color = data.color((now / BLINK_HALF_PERIOD_US) % 2 == 0);
+        let now = timer::current_time();
+        if let Some(time) = data.new_time_text(now) {
+            let mut text = Vec::new(0);
+            for byte in time {
+                text.push(byte);
+            }
+            sender.send(Msg::PrintStatusMsg { text });
+        }
+
+        let color = data.color((now.as_u64() / BLINK_HALF_PERIOD_US) % 2 == 0);
         if data.led_color != Some(color) {
             led::set(color);
             data.led_color = Some(color);
@@ -242,6 +287,87 @@ mod tests {
         let data = Data::new();
         assert_eq!(data.wifi_ok, !bsp::board::info::HAS_NET);
         assert_eq!(data.moq_ok, !bsp::board::info::HAS_NET);
+    }
+
+    #[test]
+    fn test_utc_time_of_day() {
+        assert_eq!(&utc_time_of_day(0), b"00:00:00 UTC");
+        assert_eq!(&utc_time_of_day(86_399), b"23:59:59 UTC");
+        assert_eq!(&utc_time_of_day(86_400), b"00:00:00 UTC");
+        // 2024-05-15 16:05:09 UTC
+        assert_eq!(&utc_time_of_day(1_715_789_109), b"16:05:09 UTC");
+        // the largest value must not panic
+        assert_eq!(&utc_time_of_day(u64::MAX)[8..], b" UTC");
+    }
+
+    #[test]
+    fn test_time_ticks() {
+        // the hardware timer wraps around 1.5 seconds after the time arrives
+        const HOUR_US: u64 = 3_600_000_000;
+        const START_US: u64 = HOUR_US - 1_500_000;
+        let mut data = Data::new();
+        // what is printed, a time in ms after the start
+        let time_text = |data: &mut Data, ms: u64| {
+            data.new_time_text(MicroSeconds((START_US + ms * 1000) % HOUR_US))
+        };
+
+        // nothing is shown until there is a time
+        assert_eq!(time_text(&mut data, 0), None);
+        data.clock.set(1_715_789_109_700, MicroSeconds(START_US)); // 16:05:09.7
+
+        for (ms, text) in [
+            (0, Some(b"16:05:09 UTC")),
+            (100, None),
+            (299, None),
+            (300, Some(b"16:05:10 UTC")),
+            (400, None),
+            (1300, Some(b"16:05:11 UTC")),
+            (1600, None), // the timer wrapped around
+            (2300, Some(b"16:05:12 UTC")),
+            (50_299, Some(b"16:05:59 UTC")), // skips seconds if it did not run
+            (50_300, Some(b"16:06:00 UTC")),
+        ] {
+            assert_eq!(time_text(&mut data, ms), text.copied(), "at {ms} ms");
+        }
+
+        // NET corrects the time
+        let now = MicroSeconds((START_US + 50_400_000) % HOUR_US);
+        data.clock.set(1_715_789_175_000, now);
+        assert_eq!(data.new_time_text(now), Some(*b"16:06:15 UTC"));
+        assert_eq!(data.new_time_text(now), None);
+    }
+
+    #[test]
+    fn test_print_time() {
+        use crate::channel::mpsc;
+        let (mut sender, receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+        hal::init(0); // the simulated LED does not work before this
+
+        // nothing is printed before the time arrives
+        StatusTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
+        assert!(receiver.recv() == Msg::None);
+
+        recv(
+            &Msg::CurrentTime {
+                unix_ms: 1_715_789_109_123,
+            },
+            &mut sender,
+            &mut bsp,
+            &mut task_data,
+            &mut metrics,
+        );
+        assert!(receiver.recv() == Msg::None);
+        StatusTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
+        let Msg::PrintStatusMsg { text } = receiver.recv() else {
+            panic!("nothing printed");
+        };
+        assert_eq!(&text.data[..text.len()], b"16:05:09 UTC");
+        assert!(receiver.recv() == Msg::None);
+
+        mpsc::init(); // clean up after test
     }
 
     #[test]

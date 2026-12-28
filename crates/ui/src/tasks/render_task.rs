@@ -17,6 +17,11 @@ const DISPLAY_BAND_HEIGHT: usize = DISPLAY_HEIGHT / 10;
 const TEXT_ROWS: usize = DISPLAY_HEIGHT / FONT_HEIGHT;
 const TEXT_COLS: usize = DISPLAY_WIDTH / FONT_WIDTH;
 
+/// The row at the top of the display, which has the time. It does not scroll.
+const STATUS_ROW: usize = 0;
+/// The first row of the messages, which are between the status row and the input line.
+const FIRST_MSG_ROW: usize = STATUS_ROW + 1;
+
 pub struct Data {
     text: [[u8; TEXT_COLS]; TEXT_ROWS],
     dirty: [bool; TEXT_ROWS],
@@ -56,10 +61,11 @@ pub fn recv(
 
     match msg {
         Msg::PrintMsg { text } => {
-            assert!(TEXT_ROWS > 2);
-            // Scroll the message area (rows 0 ..= TEXT_ROWS-2) up by one row.
-            // The last row, TEXT_ROWS-1, is the input line and is left alone.
-            for r in 0..TEXT_ROWS - 2 {
+            assert!(TEXT_ROWS > 3);
+            // Scroll the message area (rows 1 ..= TEXT_ROWS-2) up by one row.
+            // The first row is the status row, and the last row, TEXT_ROWS-1, is the
+            // input line. Both are left alone.
+            for r in FIRST_MSG_ROW..TEXT_ROWS - 2 {
                 for c in 0..TEXT_COLS {
                     data.text[r][c] = data.text[r + 1][c];
                 }
@@ -95,8 +101,14 @@ pub fn recv(
             }
             data.dirty[row] = true;
         }
+        Msg::PrintStatusMsg { text } => {
+            for col in 0..TEXT_COLS {
+                data.text[STATUS_ROW][col] = if col < text.len() { text[col] } else { b' ' };
+            }
+            data.dirty[STATUS_ROW] = true;
+        }
         Msg::PrintClearMsg {} => {
-            for r in 0..TEXT_ROWS - 1 {
+            for r in FIRST_MSG_ROW..TEXT_ROWS - 1 {
                 for c in 0..TEXT_COLS {
                     data.text[r][c] = b' ';
                 }
@@ -282,5 +294,88 @@ impl Task for RenderTask {
     /// Returns the information about the render task.
     fn info(&self) -> &'static TaskInfo {
         &RENDER_TASK_INFO
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::channel::mpsc;
+    use nstd::vec::Vec;
+
+    #[test]
+    fn test_rows() {
+        let (mut sender, _receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+
+        fn text(bytes: &[u8]) -> Vec<u8, 160> {
+            let mut text = Vec::new(0);
+            for byte in bytes {
+                text.push(*byte);
+            }
+            text
+        }
+        // whether the row has this text, and nothing after it
+        fn has(data: &Data, row: usize, text: &[u8]) -> bool {
+            data.text[row].starts_with(text)
+                && data.text[row][text.len()..]
+                    .iter()
+                    .all(|c| *c == b' ' || *c == 0)
+        }
+        let mut receive = |msg: Msg| {
+            recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+        };
+
+        receive(Msg::PrintStatusMsg {
+            text: text(b"a longer status"),
+        });
+        receive(Msg::PrintStatusMsg {
+            text: text(b"16:05:09 UTC"),
+        });
+        receive(Msg::PrintInputMsg {
+            text: text(b"input"),
+        });
+        // more messages than there are rows, so the first ones scroll away
+        for i in 0..TEXT_ROWS as u8 {
+            receive(Msg::PrintMsg {
+                text: text(&[b'a' + i]),
+            });
+        }
+        let last = b'a' + TEXT_ROWS as u8 - 1;
+        assert!(has(&task_data.render, 0, b"16:05:09 UTC"));
+        for row in 1..TEXT_ROWS - 1 {
+            let letter = last - (TEXT_ROWS - 2 - row) as u8;
+            assert!(has(&task_data.render, row, &[letter]), "row {row}");
+        }
+        assert!(has(&task_data.render, TEXT_ROWS - 1, b"input"));
+
+        // a new time only changes its own row, and one that is too long is cut off
+        let before = task_data.render.text;
+        let mut receive = |msg: Msg| {
+            recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+        };
+        receive(Msg::PrintStatusMsg {
+            text: text(&[b'x'; 160]),
+        });
+        assert_eq!(task_data.render.text[0], [b'x'; TEXT_COLS]);
+        assert_eq!(task_data.render.text[1..], before[1..]);
+
+        // clearing the messages keeps the time and the input
+        recv(
+            &Msg::PrintClearMsg,
+            &mut sender,
+            &mut bsp,
+            &mut task_data,
+            &mut metrics,
+        );
+        assert_eq!(task_data.render.text[0], [b'x'; TEXT_COLS]);
+        for row in 1..TEXT_ROWS - 1 {
+            assert!(has(&task_data.render, row, b""));
+        }
+        assert!(has(&task_data.render, TEXT_ROWS - 1, b"input"));
+
+        mpsc::init(); // clean up after test
     }
 }
