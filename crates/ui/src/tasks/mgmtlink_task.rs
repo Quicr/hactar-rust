@@ -18,8 +18,15 @@ const MAX_RX_DATA: usize = 16;
 /// Size of the SFrame key, an AES-128 key
 const SFRAME_KEY_SIZE: usize = 16;
 
-// A set SFrame key request has to fit in rx_data
+/// The hardware versions that a set version request can set
+const VALID_VERSIONS: core::ops::RangeInclusive<u16> = 12..=200;
+
+/// Size of the extra random value
+const EXTRA_RANDOM_SIZE: usize = 16;
+
+// The set requests for these have to fit in rx_data
 const _: () = assert!(SFRAME_KEY_SIZE <= MAX_RX_DATA);
+const _: () = assert!(EXTRA_RANDOM_SIZE <= MAX_RX_DATA);
 
 /// Size of the sync, tag and length at the start of a TLV from MGMT
 const RX_HEADER_SIZE: usize = 10;
@@ -27,21 +34,24 @@ const RX_HEADER_SIZE: usize = 10;
 /// Tags of the TLVs from MGMT.
 const TAG_PING: u16 = 0x20; // any data
 const TAG_GET_VERSION: u16 = 34; // no data
-const TAG_SET_VERSION: u16 = 35; // 4 bytes, little endian u32
+const TAG_SET_VERSION: u16 = 35; // 4 bytes, big endian u32 in VALID_VERSIONS
 const TAG_GET_SFRAME_KEY: u16 = 0x24; // no data
 const TAG_SET_SFRAME_KEY: u16 = 0x25; // SFRAME_KEY_SIZE bytes
 const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
 const TAG_USB_CONNECTED: u16 = 60; // 1 byte, 0 or 1
 const TAG_GET_DEVICE_ID: u16 = 0x3D; // no data
 const TAG_SET_DEVICE_ID: u16 = 0x3E; // 4 bytes, big endian u32
+const TAG_GET_EXTRA_RANDOM: u16 = 0x3F; // no data
+const TAG_SET_EXTRA_RANDOM: u16 = 0x40; // EXTRA_RANDOM_SIZE bytes
 
 /// Tags of the TLVs sent to MGMT.
 const TAG_PONG: u16 = 0x30; // the data from the ping
-const TAG_VERSION: u16 = 0x32; // 4 bytes, little endian u32
+const TAG_VERSION: u16 = 0x32; // 4 bytes, big endian u32
 const TAG_SFRAME_KEY: u16 = 0x33; // SFRAME_KEY_SIZE bytes
 const TAG_ACK: u16 = 0x34; // no data
 const TAG_ERROR: u16 = 0x35; // text
 const TAG_DEVICE_ID: u16 = 0x42; // 4 bytes, big endian u32
+const TAG_EXTRA_RANDOM: u16 = 0x43; // EXTRA_RANDOM_SIZE bytes
 
 // The UART has to be able to hold a whole TLV, as the header and the value are
 // each only read once all of their bytes have arrived.
@@ -69,6 +79,10 @@ enum MgmtLinkMessage {
     /// Device ID, the reply to a get device ID request.
     OutDeviceId {
         device_id: u32,
+    },
+    /// Extra random value, the reply to a get extra random request.
+    OutExtraRandom {
+        extra_random: [u8; EXTRA_RANDOM_SIZE],
     },
     /// A request that has no other reply was done.
     OutAck,
@@ -133,12 +147,14 @@ pub fn recv(
 fn send(message: MgmtLinkMessage) {
     match message {
         MgmtLinkMessage::OutVersion { version } => {
-            // little endian, unlike the tag and length, as that is what ctl uses
-            write_tlv(TAG_VERSION, &u32::from(version).to_le_bytes());
+            write_tlv(TAG_VERSION, &u32::from(version).to_be_bytes());
         }
         MgmtLinkMessage::OutSframeKey { key } => write_tlv(TAG_SFRAME_KEY, &key),
         MgmtLinkMessage::OutDeviceId { device_id } => {
             write_tlv(TAG_DEVICE_ID, &device_id.to_be_bytes());
+        }
+        MgmtLinkMessage::OutExtraRandom { extra_random } => {
+            write_tlv(TAG_EXTRA_RANDOM, &extra_random);
         }
         MgmtLinkMessage::OutAck => write_tlv(TAG_ACK, &[]),
         MgmtLinkMessage::OutError { reason } => write_tlv(TAG_ERROR, reason),
@@ -204,12 +220,14 @@ fn parse_tlv(
             }
         },
         (TAG_SET_VERSION, &[a, b, c, d]) => {
-            // little endian, unlike the tag and length, as that is what ctl uses
-            let version = u32::from_le_bytes([a, b, c, d]);
+            let version = u32::from_be_bytes([a, b, c, d]);
             // The EEPROM only has space for a u16
-            let Ok(version) = u16::try_from(version) else {
-                error!("MgmtLink hardware version {} is too big", version);
-                return MgmtLinkMessage::OutError { reason: b"version" };
+            let version = match u16::try_from(version) {
+                Ok(version) if VALID_VERSIONS.contains(&version) => version,
+                _ => {
+                    error!("MgmtLink hardware version {} is out of range", version);
+                    return MgmtLinkMessage::OutError { reason: b"version" };
+                }
             };
             if info.set_hardware_version(version).is_err() {
                 error!("MgmtLink could not write hardware version to EEPROM");
@@ -256,9 +274,32 @@ fn parse_tlv(
             info!("MgmtLink set device ID {}", device_id);
             MgmtLinkMessage::OutAck
         }
+        // This is part of the seed of the random number generator. Never log it.
+        (TAG_GET_EXTRA_RANDOM, &[]) => match info.get_extra_random() {
+            Ok(extra_random) => MgmtLinkMessage::OutExtraRandom {
+                extra_random: extra_random.to_be_bytes(),
+            },
+            Err(_) => {
+                error!("MgmtLink could not read extra random from EEPROM");
+                MgmtLinkMessage::OutError { reason: b"eeprom" }
+            }
+        },
+        // The random number generator only uses the new value after a restart
+        (TAG_SET_EXTRA_RANDOM, value) if value.len() == EXTRA_RANDOM_SIZE => {
+            let mut extra_random = [0; EXTRA_RANDOM_SIZE];
+            extra_random.copy_from_slice(value);
+            // big endian, so the EEPROM holds the bytes in the order received
+            let extra_random = u128::from_be_bytes(extra_random);
+            if info.set_extra_random(extra_random).is_err() {
+                error!("MgmtLink could not write extra random to EEPROM");
+                return MgmtLinkMessage::OutError { reason: b"eeprom" };
+            }
+            info!("MgmtLink set extra random");
+            MgmtLinkMessage::OutAck
+        }
         (
             TAG_GET_VERSION | TAG_SET_VERSION | TAG_GET_SFRAME_KEY | TAG_SET_SFRAME_KEY
-            | TAG_GET_DEVICE_ID | TAG_SET_DEVICE_ID,
+            | TAG_GET_DEVICE_ID | TAG_SET_DEVICE_ID | TAG_GET_EXTRA_RANDOM | TAG_SET_EXTRA_RANDOM,
             _,
         ) => {
             error!("MgmtLink invalid length for tag={} len={}", tag, len);
@@ -401,9 +442,16 @@ mod tests {
         // The simulator has no EEPROM, so valid requests get as far as that.
         assert!(parse(34, &[]) == failed(b"eeprom"));
         assert!(parse(34, &[1]) == failed(b"length"));
-        assert!(parse(35, &[19, 0, 0, 0]) == failed(b"eeprom"));
-        assert!(parse(35, &[0xFF, 0xFF, 0, 0]) == failed(b"eeprom"));
-        assert!(parse(35, &[0, 0, 1, 0]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 19]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 12]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 200]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 0]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 11]) == failed(b"version"));
+        assert!(parse(35, &[0, 0, 0, 201]) == failed(b"version"));
+        // 19 in the low bits must not hide that the rest is too big
+        assert!(parse(35, &[0, 0, 1, 19]) == failed(b"version"));
+        assert!(parse(35, &[0, 1, 0, 19]) == failed(b"version"));
+        assert!(parse(35, &[0, 1, 0, 0]) == failed(b"version"));
         assert!(parse(35, &[0, 19]) == failed(b"length"));
 
         assert!(parse(0x24, &[]) == failed(b"eeprom"));
@@ -418,6 +466,12 @@ mod tests {
         assert!(parse(0x3E, &[1, 2, 3]) == failed(b"length"));
         assert!(parse(0x3E, &[1, 2, 3, 4, 5]) == failed(b"length"));
         assert!(parse(0x3E, &[]) == failed(b"length"));
+
+        assert!(parse(0x3F, &[]) == failed(b"eeprom"));
+        assert!(parse(0x3F, &[1]) == failed(b"length"));
+        assert!(parse(0x40, &[7; 16]) == failed(b"eeprom"));
+        assert!(parse(0x40, &[7; 15]) == failed(b"length"));
+        assert!(parse(0x40, &[]) == failed(b"length"));
 
         assert!(parse(999, &[1]) == sent(Msg::None));
 
@@ -437,6 +491,9 @@ mod tests {
         send(MgmtLinkMessage::OutVersion { version: 19 });
         send(MgmtLinkMessage::OutSframeKey { key: [7; 16] });
         send(MgmtLinkMessage::OutDeviceId { device_id: 7 });
+        send(MgmtLinkMessage::OutExtraRandom {
+            extra_random: [7; 16],
+        });
         send(MgmtLinkMessage::OutAck);
         send(MgmtLinkMessage::OutError { reason: b"eeprom" });
     }
