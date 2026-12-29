@@ -98,6 +98,17 @@ flowchart LR
     C -->|print| J[Render]
 ```
 
+### Chat Channels
+
+There is a MoQ channel for each device ID from 0 to 9, and the channel ID is
+the same as the device ID. When the relay becomes ready, ChatMocha sets up all
+10 channels, one each time that it runs, and NET subscribes to them. Messages
+from any of them are printed with the device ID in front, such as `3< Hello`.
+
+Text that the user enters is only published on the channel for the device ID in
+the EEPROM of this device. With any other device ID, or if it can not be read,
+the device can still receive messages but not send them.
+
 ### Outbound Audio Data Flow
 
 ```mermaid
