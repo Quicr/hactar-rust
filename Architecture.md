@@ -307,7 +307,7 @@ UI to NET:
 |--------|---------|--------------------|----------------------------------------|-----------------|
 | `0x60` | 96      | `CircularPing`     | any bytes                              | no              |
 | `0x61` | 97      | `AudioFrame`       | channel ID (1), audio chunk            | no              |
-| `0x64` | 100     | `MoqSetupChannel`  | channel ID (2), full track name        | yes             |
+| `0x64` | 100     | `MoqSetupChannel`  | channel ID (2), type (1), track name   | yes             |
 | `0x65` | 101     | `MoqPublishObject` | object address (18), payload (0 to 200) | yes            |
 | `0x66` | 102     | `MoqGetObject`     | object address (18)                    | yes             |
 
@@ -366,14 +366,26 @@ subscribes to the track, and answers with `MoqChannelStatus`.
 | Field                      | Bytes   | Description                           |
 |----------------------------|---------|---------------------------------------|
 | channel ID                 | 2       | chosen by the UI                      |
+| channel type               | 1       | see below                             |
 | number of namespace fields | 1       | the UI sends up to 7, NET accepts 32  |
 | for each field: length     | 2       |                                       |
 | for each field: bytes      | 1 to 16 |                                       |
 | track name length          | 2       |                                       |
-| track name                 | 1 to 32 |                                       |
+| track name                 | 0 to 32 | empty for subscribe tracks            |
 
-The limits of 16 and 32 bytes are the ones of the UI. A field or a track name can not
-be empty.
+The limits of 16 and 32 bytes are the ones of the UI. A field can not be empty.
+
+The channel type says what the channel is used for:
+
+| Value | Channel type     | Track name |
+|-------|------------------|------------|
+| 0     | publish          | not empty  |
+| 1     | subscribe        | not empty  |
+| 2     | subscribe tracks | empty      |
+
+The UI uses publish for its own roster and chat tracks, and subscribe for the chat tracks
+of the other devices. NET does not yet treat publish and subscribe differently. It does not
+support subscribe tracks, and logs an error and drops the message.
 
 
 ### MoqPublishObject (0x65)

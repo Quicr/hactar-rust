@@ -16,6 +16,7 @@ use crate::json::{RosterStatus, encode_roster, push_integer};
 use crate::metrics::Metrics;
 use crate::moq::{
     MAX_NAMESPACE_FIELD_SIZE, MAX_NAMESPACE_FIELDS, MAX_TRACK_NAME_SIZE, MoqChannelState,
+    MoqChannelType,
 };
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
@@ -138,14 +139,25 @@ impl Data {
     /// Sets up a channel for the roster track of this device, and returns the message for that.
     fn setup_roster_channel(&mut self, channel_id: u16) -> Msg {
         self.set_state(channel_id, MoqChannelState::Pending);
-        setup_track(channel_id, b"roster", ROSTER_NAME_PREFIX, self.device_id)
+        setup_track(
+            channel_id,
+            MoqChannelType::Publish,
+            b"roster",
+            ROSTER_NAME_PREFIX,
+            self.device_id,
+        )
     }
 
-    /// Sets up a channel that subscribes to the chat track of the device with id `dev_id`, and
-    /// returns the message for that.
+    /// Sets up a channel for the chat track of the device with id `dev_id`, and returns the
+    /// message for that. It publishes if that is this device, and otherwise subscribes.
     fn setup_chat_channel(&mut self, channel_id: u16, dev_id: u32) -> Msg {
         self.set_state(channel_id, MoqChannelState::Pending);
-        setup_track(channel_id, b"chat", CHAT_NAME_PREFIX, dev_id)
+        let channel_type = if dev_id == self.device_id {
+            MoqChannelType::Publish
+        } else {
+            MoqChannelType::Subscribe
+        };
+        setup_track(channel_id, channel_type, b"chat", CHAT_NAME_PREFIX, dev_id)
     }
 
     /// Makes the message that publishes the roster. This returns `None` if that was already done on this connection to the relay, or if it has to wait for the channels to be
@@ -250,7 +262,13 @@ fn device_of_channel(channel_id: u16) -> Option<u16> {
 }
 
 /// Makes the message that sets up a channel for a track of a device.
-fn setup_track(channel_id: u16, service: &[u8], name_prefix: &[u8], dev_id: u32) -> Msg {
+fn setup_track(
+    channel_id: u16,
+    channel_type: MoqChannelType,
+    service: &[u8],
+    name_prefix: &[u8],
+    dev_id: u32,
+) -> Msg {
     // TODO The MOCHA identity draft says that both of these ids are an HMAC with a key from
     // the login. There is no login yet, so use the device id for both.
     let id = to_hex(dev_id);
@@ -272,6 +290,7 @@ fn setup_track(channel_id: u16, service: &[u8], name_prefix: &[u8], dev_id: u32)
 
     Msg::MoqSetupChannel {
         channel_id,
+        channel_type,
         namespace: fields.map(to_vec::<MAX_NAMESPACE_FIELD_SIZE>),
         track_name,
     }
@@ -428,12 +447,20 @@ mod tests {
         assert_eq!(&to_hex(u32::MAX), b"ffffffff");
     }
 
+    fn channel_type(message: &Msg) -> Option<MoqChannelType> {
+        match message {
+            Msg::MoqSetupChannel { channel_type, .. } => Some(*channel_type),
+            _ => None,
+        }
+    }
+
     /// Checks a message that sets up a channel for a track
     fn check_setup(message: Msg, expected_id: u16, service: &str, id: &str, name: &str) {
         let Msg::MoqSetupChannel {
             channel_id,
             namespace,
             track_name,
+            ..
         } = message
         else {
             panic!("not a setup");
@@ -468,6 +495,7 @@ mod tests {
         let mut data = Data::new();
         data.device_id = 7;
         let message = data.setup_roster_channel(4);
+        assert_eq!(channel_type(&message), Some(MoqChannelType::Publish));
         check_setup(message, 4, "roster", "00000007", "user_00000007");
         assert_eq!(data.channels[4].state, MoqChannelState::Pending);
     }
@@ -476,8 +504,17 @@ mod tests {
     fn test_setup_chat_channel() {
         let mut data = Data::new(); // this does not need the id of this device
         let message = data.setup_chat_channel(4, 9);
+        assert_eq!(channel_type(&message), Some(MoqChannelType::Subscribe));
         check_setup(message, 4, "chat", "00000009", "msg_v1_00000009");
         assert_eq!(data.channels[4].state, MoqChannelState::Pending);
+    }
+
+    #[test]
+    fn test_setup_own_chat_channel() {
+        let mut data = Data::new();
+        data.device_id = 9;
+        let message = data.setup_chat_channel(4, 9);
+        assert_eq!(channel_type(&message), Some(MoqChannelType::Publish));
     }
 
     #[test]

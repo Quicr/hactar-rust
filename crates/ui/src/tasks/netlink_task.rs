@@ -179,11 +179,13 @@ fn parse_tlv(tag: u16, len: u32, rx_data: &[u8; MAX_RX_DATA], msg: &mut crate::m
 
 /// Writes the TLV that sets up a channel.
 ///
-/// Panics if the track name is empty, or if there is an empty namespace field before one that is
+/// Panics if the track name is empty for a channel type that needs one, if it is not empty for
+/// `SubscribeTracks`, or if there is an empty namespace field before one that is
 /// not empty, as MOQT does not allow those.
 fn write_setup_channel(
     out: &mut impl FnMut(u8),
     channel_id: u16,
+    channel_type: moq::MoqChannelType,
     namespace: &[Vec<u8, { moq::MAX_NAMESPACE_FIELD_SIZE }>],
     track_name: &Vec<u8, { moq::MAX_TRACK_NAME_SIZE }>,
 ) {
@@ -193,15 +195,20 @@ fn write_setup_channel(
         namespace[num_fields..].iter().all(|field| field.is_empty()),
         "empty track namespace field"
     );
-    assert!(!track_name.is_empty(), "empty track name");
+    if channel_type == moq::MoqChannelType::SubscribeTracks {
+        assert!(track_name.is_empty(), "subscribe tracks with a track name");
+    } else {
+        assert!(!track_name.is_empty(), "empty track name");
+    }
     let fields_size: usize = used.clone().map(|field| 2 + field.len()).sum();
 
     write_header(
         out,
         TAG_MOQ_SETUP_CHANNEL,
-        2 + 1 + fields_size + 2 + track_name.len(),
+        2 + 1 + 1 + fields_size + 2 + track_name.len(),
     );
     write_bytes(out, &channel_id.to_be_bytes());
+    write_bytes(out, &[channel_type as u8]);
     // The sizes of the message are small enough that the casts here can not lose anything
     write_bytes(out, &[num_fields as u8]);
     for field in used {
@@ -246,9 +253,10 @@ fn write_msg(out: &mut impl FnMut(u8), msg: &Msg) {
     match msg {
         Msg::MoqSetupChannel {
             channel_id,
+            channel_type,
             namespace,
             track_name,
-        } => write_setup_channel(out, *channel_id, namespace, track_name),
+        } => write_setup_channel(out, *channel_id, *channel_type, namespace, track_name),
         Msg::MoqPublishObject {
             channel_id,
             group_id,
@@ -387,12 +395,22 @@ mod tests {
     }
 
     fn setup_bytes(channel_id: u16, fields: &[&[u8]], name: &[u8]) -> std::vec::Vec<u8> {
+        typed_setup_bytes(channel_id, moq::MoqChannelType::Subscribe, fields, name)
+    }
+
+    fn typed_setup_bytes(
+        channel_id: u16,
+        channel_type: moq::MoqChannelType,
+        fields: &[&[u8]],
+        name: &[u8],
+    ) -> std::vec::Vec<u8> {
         let mut namespace = [Vec::new(0); moq::MAX_NAMESPACE_FIELDS];
         for (field, bytes) in namespace.iter_mut().zip(fields) {
             *field = to_vec(bytes);
         }
         sent(Msg::MoqSetupChannel {
             channel_id,
+            channel_type,
             namespace,
             track_name: to_vec(name),
         })
@@ -402,18 +420,37 @@ mod tests {
     fn test_setup_channel() {
         assert_eq!(
             setup_bytes(0x0102, &[b"mocha_v1", b"acme"], b"msg"),
-            b"LINK\0\x64\0\0\0\x18\x01\x02\x02\0\x08mocha_v1\0\x04acme\0\x03msg"
+            b"LINK\0\x64\0\0\0\x19\x01\x02\x01\x02\0\x08mocha_v1\0\x04acme\0\x03msg"
         );
         // no namespace fields
         assert_eq!(
             setup_bytes(7, &[], b"x"),
-            b"LINK\0\x64\0\0\0\x06\0\x07\0\0\x01x"
+            b"LINK\0\x64\0\0\0\x07\0\x07\x01\0\0\x01x"
         );
         // the longest message
         let longest = setup_bytes(1, &[&[b'n'; 16][..]; 7], &[b't'; 32]);
-        assert_eq!(longest[..10], *b"LINK\0\x64\0\0\0\xA3");
-        assert_eq!(longest.len(), 10 + 0xA3);
+        assert_eq!(longest[..10], *b"LINK\0\x64\0\0\0\xA4");
+        assert_eq!(longest.len(), 10 + 0xA4);
         assert!(longest.len() <= MAX_MESSAGE_SIZE);
+    }
+
+    #[test]
+    fn test_setup_channel_types() {
+        use moq::MoqChannelType::{Publish, SubscribeTracks};
+        assert_eq!(
+            typed_setup_bytes(1, Publish, &[b"a"], b"t"),
+            b"LINK\0\x64\0\0\0\x0A\0\x01\0\x01\0\x01a\0\x01t"
+        );
+        assert_eq!(
+            typed_setup_bytes(1, SubscribeTracks, &[b"a"], b""),
+            b"LINK\0\x64\0\0\0\x09\0\x01\x02\x01\0\x01a\0\0"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "subscribe tracks with a track name")]
+    fn test_subscribe_tracks_with_track_name() {
+        typed_setup_bytes(1, moq::MoqChannelType::SubscribeTracks, &[b"a"], b"t");
     }
 
     #[test]

@@ -6,7 +6,7 @@ extern crate std;
 
 use crate::moq::{
     MAX_NAMESPACE_FIELD_SIZE, MAX_NAMESPACE_FIELDS, MAX_PAYLOAD_SIZE, MAX_TRACK_NAME_SIZE,
-    MoqChannelState,
+    MoqChannelState, MoqChannelType,
 };
 use nstd::vec::Vec;
 
@@ -90,8 +90,10 @@ pub enum Msg {
     /// that uses the channel id.
     MoqSetupChannel {
         channel_id: u16,
+        channel_type: MoqChannelType,
         /// The track namespace fields in order. If there are fewer, the ones at the end are empty.
         namespace: [Vec<u8, MAX_NAMESPACE_FIELD_SIZE>; MAX_NAMESPACE_FIELDS],
+        /// Empty if, and only if, `channel_type` is `SubscribeTracks`.
         track_name: Vec<u8, MAX_TRACK_NAME_SIZE>,
     },
     /// Asks the NET CPU to publish one object on the track that the channel was set up for.
