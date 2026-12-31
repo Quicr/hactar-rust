@@ -159,6 +159,7 @@ pub mod info {
     pub const I2S3_SAMPLERATE: usize = 8_000;
 
     // M24C02 EEPROM
+    pub const HAS_EEPROM: bool = true;
     pub const M24C02_ADDR: u8 = 0x50 << 1;
 
     // ES8311
@@ -261,6 +262,7 @@ pub mod info {
     pub const I2S3_SAMPLERATE: usize = 8_000;
 
     // M24C02 EEPROM
+    pub const HAS_EEPROM: bool = false;
     pub const M24C02_ADDR: u8 = 0x50 << 1;
 
     // ES8311
@@ -363,6 +365,7 @@ pub mod info {
     pub const I2S3_SAMPLERATE: usize = 8_000;
 
     // M24C02 EEPROM
+    pub const HAS_EEPROM: bool = false;
     pub const M24C02_ADDR: u8 = 0x50 << 1;
 
     // ES8311

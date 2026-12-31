@@ -68,7 +68,7 @@ impl crate::info::Info {
     /// Checks that the M24C02 EEPROM is connected, and formats it if it is blank.
     #[inline(never)]
     pub fn init(&self) {
-        if !board::info::HAS_I2C1 {
+        if !board::info::HAS_EEPROM {
             return;
         }
 
@@ -167,7 +167,7 @@ impl crate::info::Info {
 
 // Reads from the EEPROM on this board. Panics if that fails.
 fn read(offset: usize, data: &mut [u8]) {
-    if !board::info::HAS_I2C1 {
+    if !board::info::HAS_EEPROM {
         data.fill(0); // no EEPROM
         return;
     }
@@ -178,7 +178,7 @@ fn read(offset: usize, data: &mut [u8]) {
 
 // Writes to the EEPROM on this board. Panics if that fails.
 fn write(offset: usize, data: &[u8]) {
-    if !board::info::HAS_I2C1 {
+    if !board::info::HAS_EEPROM {
         return; // no EEPROM
     }
     if let Err(err) = m24c02::write(board::info::M24C02_ADDR, offset, data) {
