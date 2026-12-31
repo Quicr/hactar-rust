@@ -11,13 +11,13 @@ use nstd::{debug, error, warn};
 pub struct NetLinkTask {}
 
 /// Every TLV to or from NET starts with this.
-pub(crate) const SYNC_WORD: [u8; 4] = *b"LINK";
+const SYNC_WORD: [u8; 4] = *b"LINK";
 
 /// Size of the tag and length that follow the sync word
 const RX_HEADER_SIZE: usize = 6;
 
 /// The most data kept from a TLV from NET. Longer values are skipped.
-const MAX_RX_DATA: usize = moq::MAX_VALUE_SIZE;
+const MAX_RX_DATA: usize = MAX_VALUE_SIZE;
 
 /// The most TLVs handled each time the task runs. The rest wait in the UART receive ring
 /// buffer, as sending more messages than the message queue can hold is a panic.
@@ -30,8 +30,26 @@ const MAX_TLV_LEN: u32 = 255;
 const TAG_AUDIO_FRAME: u16 = 113; // variable length, not handled yet
 const TAG_WIFI_STATUS: u16 = 114; // 1 byte, 0 or 1
 const TAG_MOQ_RELAY_STATUS: u16 = 115; // 1 byte, 0 or 1
-// The other MoQ messages are in moq.rs
 const TAG_CURRENT_TIME: u16 = 119; // 8 bytes, ms since 1970
+
+/// Tags of the TLVs sent to NET. 0x62 and 0x63 are used by other firmware for this link.
+pub const TAG_MOQ_SETUP_CHANNEL: u16 = 0x64;
+pub const TAG_MOQ_PUBLISH_OBJECT: u16 = 0x65;
+pub const TAG_MOQ_GET_OBJECT: u16 = 0x66;
+
+/// Tags of the TLVs from NET that `moq::decode` handles.
+pub const TAG_MOQ_CHANNEL_STATUS: u16 = 0x74;
+pub const TAG_MOQ_GOT_OBJECT: u16 = 0x75;
+pub const TAG_MOQ_OBJECT: u16 = 0x76;
+
+/// The most bytes in a whole message, including the sync word, tag and length.
+pub const MAX_MESSAGE_SIZE: usize = 255;
+
+/// Size of the sync word, tag and length
+const HEADER_SIZE: usize = 4 + 2 + 4;
+
+/// The most bytes in the value of a message.
+pub const MAX_VALUE_SIZE: usize = MAX_MESSAGE_SIZE - HEADER_SIZE;
 
 /// Which part of a TLV the next byte belongs to.
 #[derive(Copy, Clone)]
@@ -125,12 +143,7 @@ impl Data {
 ///
 /// Only the first `len` bytes of `rx_data` belong to this TLV, and of a value
 /// that is longer than `rx_data`, only the start is in it.
-fn parse_tlv(
-    tag: u16,
-    len: u32,
-    rx_data: &[u8; MAX_RX_DATA],
-    msg: &mut crate::mpsc::Sender<Msg>,
-) {
+fn parse_tlv(tag: u16, len: u32, rx_data: &[u8; MAX_RX_DATA], msg: &mut crate::mpsc::Sender<Msg>) {
     // The slice patterns also check that the length is right for the tag.
     match (tag, rx_data.get(..len as usize)) {
         (TAG_WIFI_STATUS, Some(&[connected])) if connected <= 1 => {
@@ -148,7 +161,7 @@ fn parse_tlv(
         (TAG_WIFI_STATUS | TAG_MOQ_RELAY_STATUS | TAG_CURRENT_TIME, _) => {
             error!("NetLink invalid data for tag={} len={}", tag, len);
         }
-        (moq::TAG_MOQ_CHANNEL_STATUS | moq::TAG_MOQ_GOT_OBJECT | moq::TAG_MOQ_OBJECT, value) => {
+        (TAG_MOQ_CHANNEL_STATUS | TAG_MOQ_GOT_OBJECT | TAG_MOQ_OBJECT, value) => {
             match value.and_then(|value| moq::decode(tag, value)) {
                 Some(message) => msg.send(message),
                 None => error!("NetLink invalid data for tag={} len={}", tag, len),
@@ -161,6 +174,107 @@ fn parse_tlv(
         _ => {
             warn!("NetLink unknown tag={} len={}", tag, len);
         }
+    }
+}
+
+/// Writes the TLV that sets up a channel.
+///
+/// Panics if the track name is empty, or if there is an empty namespace field before one that is
+/// not empty, as MOQT does not allow those.
+fn write_setup_channel(
+    out: &mut impl FnMut(u8),
+    channel_id: u16,
+    namespace: &[Vec<u8, { moq::MAX_NAMESPACE_FIELD_SIZE }>],
+    track_name: &Vec<u8, { moq::MAX_TRACK_NAME_SIZE }>,
+) {
+    let used = namespace.iter().take_while(|field| !field.is_empty());
+    let num_fields = used.clone().count();
+    assert!(
+        namespace[num_fields..].iter().all(|field| field.is_empty()),
+        "empty track namespace field"
+    );
+    assert!(!track_name.is_empty(), "empty track name");
+    let fields_size: usize = used.clone().map(|field| 2 + field.len()).sum();
+
+    write_header(
+        out,
+        TAG_MOQ_SETUP_CHANNEL,
+        2 + 1 + fields_size + 2 + track_name.len(),
+    );
+    write_bytes(out, &channel_id.to_be_bytes());
+    // The sizes of the message are small enough that the casts here can not lose anything
+    write_bytes(out, &[num_fields as u8]);
+    for field in used {
+        write_bytes(out, &(field.len() as u16).to_be_bytes());
+        write_bytes(out, &field.data[..field.len()]);
+    }
+    write_bytes(out, &(track_name.len() as u16).to_be_bytes());
+    write_bytes(out, &track_name.data[..track_name.len()]);
+}
+
+/// Writes a TLV that has the ids of an object and then `payload`.
+fn write_object(
+    out: &mut impl FnMut(u8),
+    tag: u16,
+    channel_id: u16,
+    group_id: u64,
+    object_id: u64,
+    payload: &[u8],
+) {
+    write_header(out, tag, moq::OBJECT_ID_SIZE + payload.len());
+    write_bytes(out, &channel_id.to_be_bytes());
+    write_bytes(out, &group_id.to_be_bytes());
+    write_bytes(out, &object_id.to_be_bytes());
+    write_bytes(out, payload);
+}
+
+/// Writes the start of a TLV: sync word, tag and length of the value.
+fn write_header(out: &mut impl FnMut(u8), tag: u16, value_size: usize) {
+    write_bytes(out, &SYNC_WORD);
+    write_bytes(out, &tag.to_be_bytes());
+    write_bytes(out, &(value_size as u32).to_be_bytes());
+}
+
+fn write_bytes(out: &mut impl FnMut(u8), bytes: &[u8]) {
+    for byte in bytes {
+        out(*byte);
+    }
+}
+
+/// Writes the TLV for a message to the NET CPU. Other messages are ignored.
+fn write_msg(out: &mut impl FnMut(u8), msg: &Msg) {
+    match msg {
+        Msg::MoqSetupChannel {
+            channel_id,
+            namespace,
+            track_name,
+        } => write_setup_channel(out, *channel_id, namespace, track_name),
+        Msg::MoqPublishObject {
+            channel_id,
+            group_id,
+            object_id,
+            payload,
+        } => write_object(
+            out,
+            TAG_MOQ_PUBLISH_OBJECT,
+            *channel_id,
+            *group_id,
+            *object_id,
+            &payload.data[..payload.len()],
+        ),
+        Msg::MoqGetObject {
+            channel_id,
+            group_id,
+            object_id,
+        } => write_object(
+            out,
+            TAG_MOQ_GET_OBJECT,
+            *channel_id,
+            *group_id,
+            *object_id,
+            &[],
+        ),
+        _ => {}
     }
 }
 
@@ -209,6 +323,9 @@ pub fn recv(
             };
             sender.send(msg);
         }
+        Msg::MoqSetupChannel { .. } | Msg::MoqPublishObject { .. } | Msg::MoqGetObject { .. } => {
+            write_msg(&mut uart::write2, msg);
+        }
         _ => {}
     }
 }
@@ -243,8 +360,109 @@ impl Task for NetLinkTask {
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
+
     use super::*;
     use crate::channel::mpsc;
+
+    /// Channel 0x0102, and a group id and object id where every byte is different
+    const ID: &[u8; 18] =
+        b"\x01\x02\x11\x12\x13\x14\x15\x16\x17\x18\x21\x22\x23\x24\x25\x26\x27\x28";
+    const GROUP: u64 = 0x1112131415161718;
+    const OBJECT: u64 = 0x2122232425262728;
+
+    fn to_vec<const N: usize>(bytes: &[u8]) -> Vec<u8, N> {
+        let mut out = Vec::new(0);
+        for byte in bytes {
+            out.push(*byte);
+        }
+        out
+    }
+
+    /// The bytes sent to NET for a message
+    fn sent(msg: Msg) -> std::vec::Vec<u8> {
+        let mut bytes = std::vec::Vec::new();
+        write_msg(&mut |byte| bytes.push(byte), &msg);
+        bytes
+    }
+
+    fn setup_bytes(channel_id: u16, fields: &[&[u8]], name: &[u8]) -> std::vec::Vec<u8> {
+        let mut namespace = [Vec::new(0); moq::MAX_NAMESPACE_FIELDS];
+        for (field, bytes) in namespace.iter_mut().zip(fields) {
+            *field = to_vec(bytes);
+        }
+        sent(Msg::MoqSetupChannel {
+            channel_id,
+            namespace,
+            track_name: to_vec(name),
+        })
+    }
+
+    #[test]
+    fn test_setup_channel() {
+        assert_eq!(
+            setup_bytes(0x0102, &[b"mocha_v1", b"acme"], b"msg"),
+            b"LINK\0\x64\0\0\0\x18\x01\x02\x02\0\x08mocha_v1\0\x04acme\0\x03msg"
+        );
+        // no namespace fields
+        assert_eq!(
+            setup_bytes(7, &[], b"x"),
+            b"LINK\0\x64\0\0\0\x06\0\x07\0\0\x01x"
+        );
+        // the longest message
+        let longest = setup_bytes(1, &[&[b'n'; 16][..]; 7], &[b't'; 32]);
+        assert_eq!(longest[..10], *b"LINK\0\x64\0\0\0\xA3");
+        assert_eq!(longest.len(), 10 + 0xA3);
+        assert!(longest.len() <= MAX_MESSAGE_SIZE);
+    }
+
+    #[test]
+    #[should_panic(expected = "empty track namespace field")]
+    fn test_empty_namespace_field() {
+        setup_bytes(1, &[b"a", b"", b"b"], b"t");
+    }
+
+    #[test]
+    #[should_panic(expected = "empty track name")]
+    fn test_empty_track_name() {
+        setup_bytes(1, &[b"a"], b"");
+    }
+
+    #[test]
+    fn test_publish_object() {
+        let publish = |payload: &[u8]| {
+            sent(Msg::MoqPublishObject {
+                channel_id: 0x0102,
+                group_id: GROUP,
+                object_id: OBJECT,
+                payload: to_vec(payload),
+            })
+        };
+        assert_eq!(
+            publish(b"Hi"),
+            [b"LINK\0\x65\0\0\0\x14", &ID[..], b"Hi"].concat()
+        );
+        // no payload
+        assert_eq!(publish(b""), [b"LINK\0\x65\0\0\0\x12", &ID[..]].concat());
+
+        // the longest payload
+        let longest = publish(&[b'p'; 200]);
+        assert_eq!(longest[..10], *b"LINK\0\x65\0\0\0\xDA");
+        assert_eq!(longest.len(), 10 + 0xDA);
+        assert!(longest.len() <= MAX_MESSAGE_SIZE);
+    }
+
+    #[test]
+    fn test_get_object() {
+        let get = Msg::MoqGetObject {
+            channel_id: 0x0102,
+            group_id: GROUP,
+            object_id: OBJECT,
+        };
+        assert_eq!(sent(get), [b"LINK\0\x66\0\0\0\x12", &ID[..]].concat());
+        // nothing is sent for a message that is not to NET
+        assert!(sent(Msg::MgmtPing).is_empty());
+    }
 
     #[test]
     fn test_receive() {

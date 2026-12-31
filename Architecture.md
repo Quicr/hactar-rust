@@ -84,7 +84,8 @@ flowchart LR
     B -->|print_input| J[Render]
     B -->|print_clear_input| J[Render]
     C -->|print| J[Render]
-    C -->|MoqPublishObject| F[NET CPU]
+    C -->|MoqPublishObject| F[NetLink]
+    F --> G[NET CPU]
 ```
 
 ### Inbound Text Message Data Flow
@@ -92,22 +93,29 @@ flowchart LR
 ```mermaid
 flowchart LR
     A[NetLink] -->|MoqGotObject| C[ChatMocha]
-    C -->|MoqGetObject| F[NET CPU]
+    C -->|MoqGetObject| A
     A -->|MoqObject| C
     A -->|CurrentTime| C
     C -->|print| J[Render]
 ```
 
-### Chat Channels
+### Chat and Roster Channels
 
-There is a MoQ channel for each device ID from 0 to 9, and the channel ID is
-the same as the device ID. When the relay becomes ready, ChatMocha sets up all
-10 channels, one each time that it runs, and NET subscribes to them. Messages
-from any of them are printed with the device ID in front, such as `3< Hello`.
+MoQ channel 0 is the roster track of this device. Channels 1 to 10 are the chat
+tracks of the devices with ID 0 to 9, so the channel ID is the device ID plus 1.
+When the relay becomes ready, ChatMocha sets up all 11 channels, one each time
+that it runs, with a `MoqSetupChannel` message that NetLink sends to NET. NET
+subscribes to them. Messages from any of the chat channels are printed with the
+device ID in front, such as `3< Hello`.
+
+After that, and once NET has sent the time, ChatMocha publishes one roster object.
+It is JSON with the user ID, display name, device ID, time of joining and status.
+For now the user ID is the device ID, and both are integers. It is published again
+each time that the relay becomes ready. NET sends it back, and that is ignored.
 
 Text that the user enters is only published on the channel for the device ID in
-the EEPROM of this device. With any other device ID, or if it can not be read,
-the device can still receive messages but not send them.
+the EEPROM of this device. With any other device ID, the device can still receive
+messages and publish its roster, but not send text.
 
 ### Outbound Audio Data Flow
 
@@ -263,3 +271,399 @@ block-beta
     UART --> CH340
 ```
 
+
+# Messages Between UI and NET
+
+The UI and NET CPUs are connected by a UART that runs at 460800 baud, with 8 data
+bits, no parity and 1 stop bit. On the UI it is USART2.
+
+In the UI, `netlink_task.rs` sends and receives these messages, and `moq.rs` decodes
+the MoQ messages from NET. In the NET firmware, the tags are in `ui_net_link.hh` and
+the MoQ formats are in `ui_moq_messages.hh`.
+
+## Framing
+
+Every message has a 10 byte header and then a value:
+
+| Field  | Bytes  | Description                                     |
+|--------|--------|-------------------------------------------------|
+| sync   | 4      | `LINK` in ASCII, which is `4C 49 4E 4B`         |
+| tag    | 2      | which message this is, from the tables below    |
+| length | 4      | number of bytes in the value, without the header |
+| value  | length | depends on the tag                              |
+
+All integers are unsigned and big endian, except inside `AudioFrame`.
+
+A whole message is at most 255 bytes, so a value is at most 245 bytes. `AudioFrame`
+and `CircularPing` do not have this limit in NET. If a length from NET is more than
+255, the UI takes the header as garbage and looks for the next sync word. There is no
+checksum, and messages are not acknowledged.
+
+## Message Summary
+
+UI to NET:
+
+| Tag    | Decimal | Message            | Value                                  | Used by this UI |
+|--------|---------|--------------------|----------------------------------------|-----------------|
+| `0x60` | 96      | `CircularPing`     | any bytes                              | no              |
+| `0x61` | 97      | `AudioFrame`       | channel ID (1), audio chunk            | no              |
+| `0x64` | 100     | `MoqSetupChannel`  | channel ID (2), full track name        | yes             |
+| `0x65` | 101     | `MoqPublishObject` | object address (18), payload (0 to 200) | yes            |
+| `0x66` | 102     | `MoqGetObject`     | object address (18)                    | yes             |
+
+NET to UI:
+
+| Tag    | Decimal | Message            | Value                                  | Used by this UI |
+|--------|---------|--------------------|----------------------------------------|-----------------|
+| `0x70` | 112     | `CircularPing`     | any bytes                              | no, logged as unknown |
+| `0x71` | 113     | `AudioFrame`       | channel ID (1), audio chunk            | no, logged and dropped |
+| `0x72` | 114     | `WifiStatus`       | connected (1)                          | yes             |
+| `0x73` | 115     | `MoqRelayStatus`   | ready (1)                              | yes             |
+| `0x74` | 116     | `MoqChannelStatus` | channel ID (2), state (1)              | yes             |
+| `0x75` | 117     | `MoqGotObject`     | object address (18)                    | yes             |
+| `0x76` | 118     | `MoqObject`        | object address (18), payload (0 to 200) | yes            |
+| `0x77` | 119     | `CurrentTime`      | ms since 1970 (8)                      | yes             |
+
+The numbers in brackets are sizes in bytes. Tags `0x62` and `0x63` are not used here,
+as other firmware uses them for the start and end of audio.
+
+The object address says which object a message is about:
+
+| Field      | Bytes |
+|------------|-------|
+| channel ID | 2     |
+| group ID   | 8     |
+| object ID  | 8     |
+
+## MoQ Messages
+
+The usual order of the messages is:
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant NET
+    NET->>UI: WifiStatus 1
+    NET->>UI: CurrentTime
+    NET->>UI: MoqRelayStatus 1
+    loop for each channel
+        UI->>NET: MoqSetupChannel
+        NET->>UI: MoqChannelStatus
+    end
+    UI->>NET: MoqPublishObject
+    Note over UI,NET: an object arrives from the relay
+    NET->>UI: MoqGotObject
+    UI->>NET: MoqGetObject
+    NET->>UI: MoqObject
+```
+
+### MoqSetupChannel (0x64)
+
+Tells NET which track a channel ID stands for. After this, both sides use only the
+channel ID. It has to be sent before any other message that uses the channel ID. NET
+subscribes to the track, and answers with `MoqChannelStatus`.
+
+| Field                      | Bytes   | Description                           |
+|----------------------------|---------|---------------------------------------|
+| channel ID                 | 2       | chosen by the UI                      |
+| number of namespace fields | 1       | the UI sends up to 7, NET accepts 32  |
+| for each field: length     | 2       |                                       |
+| for each field: bytes      | 1 to 16 |                                       |
+| track name length          | 2       |                                       |
+| track name                 | 1 to 32 |                                       |
+
+The limits of 16 and 32 bytes are the ones of the UI. A field or a track name can not
+be empty.
+
+
+### MoqPublishObject (0x65)
+
+Asks NET to publish one object on the track of the channel. The value is the object
+address and then the payload, which is the rest of the value. NET does not answer. If
+the channel was not set up, NET logs an error and drops the object.
+
+
+The payload is the text for a chat channel, and JSON for the roster channel.
+
+### MoqGetObject (0x66)
+
+Asks NET for one object. The value is the object address. NET answers with `MoqObject`
+if the object is still in its cache. If it is not, NET only logs a warning, and the UI
+gets no answer.
+
+### MoqChannelStatus (0x74)
+
+The state of the subscription of a channel. NET sends this as the answer to
+`MoqSetupChannel`, and again each time that the state changes.
+
+| Field      | Bytes | Description          |
+|------------|-------|----------------------|
+| channel ID | 2     |                      |
+| state      | 1     | from the table below |
+
+| State | Name    | Meaning                                                      |
+|-------|---------|--------------------------------------------------------------|
+| 0     | Unused  | the channel is not set up, NET does not send this            |
+| 1     | Pending | waiting for the relay                                        |
+| 2     | Ready   | subscribed                                                   |
+| 3     | Error   | the subscription failed or the relay ended it                |
+
+### MoqGotObject (0x75)
+
+An object arrived from the relay, and is in the cache of NET. The value is the object
+address. The UI asks for the payload with `MoqGetObject`. NET drops objects that have
+a payload of more than 200 bytes, and does not tell the UI about those.
+
+### MoqObject (0x76)
+
+The answer to `MoqGetObject`. The value has the same format as the one of
+`MoqPublishObject`.
+
+## Status and Time Messages
+
+### WifiStatus (0x72)
+
+One byte, which is 1 when WiFi connected and 0 when it disconnected. NET sends this
+when it changes.
+
+### MoqRelayStatus (0x73)
+
+One byte, which is 1 when the session with the relay became ready, and 0 when it
+stopped being ready or failed to connect. The UI sets up all its channels again each
+time that it gets a 1.
+
+### CurrentTime (0x77)
+
+The time as ms since 1970, in 8 bytes. NET sends this when it gets the time from a
+server, and once a minute after that. NET does not connect to the relay before it has
+the time.
+
+## Messages That This UI Does Not Use
+
+### CircularPing (0x60 and 0x70)
+
+Tests the path through all three CPUs. The value can be any bytes, and each CPU passes
+it on without a change. `0x60` is for the path MGMT to UI to NET to MGMT, and `0x70` is
+for the path MGMT to NET to UI to MGMT.
+
+### AudioFrame (0x61 and 0x71)
+
+20 ms of audio, which is 160 bytes with 1 byte for each sample at 8 kHz. The integers
+in the chunk are little endian.
+
+The value of a frame for push to talk, which is 167 bytes:
+
+| Field        | Bytes | Description                       |
+|--------------|-------|-----------------------------------|
+| channel ID   | 1     | 0 for PTT, not a MoQ channel ID   |
+| type         | 1     | 1 for media                       |
+| last chunk   | 1     | 1 if this is the last one, else 0 |
+| audio length | 4     | 160, little endian                |
+| audio        | 160   |                                   |
+
+The value of a frame for a request to the AI, which is 171 bytes:
+
+| Field        | Bytes | Description                       |
+|--------------|-------|-----------------------------------|
+| channel ID   | 1     | 1 for PTT to the AI               |
+| type         | 1     | 2 for an AI request               |
+| request ID   | 4     | little endian                     |
+| last chunk   | 1     | 1 if this is the last one, else 0 |
+| audio length | 4     | 160, little endian                |
+| audio        | 160   |                                   |
+
+NET publishes everything after the channel ID. In the other direction it sends what it
+got from the relay after a channel ID, which is always 0 for now.
+
+# Messages Between UI and MGMT
+
+The UI and MGMT CPUs are connected by a UART with 8 data bits, no parity and 1 stop
+bit. On the EV19 board it runs at 1000000 baud. On the UI it is USART1.
+
+Most of the requests come from the `ctl` program on a computer that is connected to
+MGMT over USB. MGMT passes those on to the UI, and passes everything from the UI back
+to `ctl`. MGMT only makes `BatteryLevel` and `UsbConnected` itself.
+
+In the UI, `mgmtlink_task.rs` receives and answers these messages. The MGMT firmware
+and `ctl` are in the `link` repository, where the tags are in `protocol.rs`.
+
+## Framing Between UI and MGMT
+
+Every message has the same 10 byte header as the ones between UI and NET, and then a
+value:
+
+| Field  | Bytes  | Description                                      |
+|--------|--------|--------------------------------------------------|
+| sync   | 4      | `LINK` in ASCII, which is `4C 49 4E 4B`          |
+| tag    | 2      | which message this is, from the tables below     |
+| length | 4      | number of bytes in the value, without the header |
+| value  | length | depends on the tag                               |
+
+All integers are unsigned and big endian.
+
+The UI accepts a value of at most 16 bytes. If the length is more than that, or if the
+sync word is wrong, the UI logs an error and drops all the bytes that it has received
+so far. There is no checksum.
+
+The UI also uses this UART as its console, so the text of its log is sent between the
+messages. The receiver has to skip everything that comes before a sync word.
+
+## Message Summary Between UI and MGMT
+
+MGMT to UI:
+
+| Tag    | Decimal | Message          | Value                  | Answer from the UI       |
+|--------|---------|------------------|------------------------|--------------------------|
+| `0x20` | 32      | `Ping`           | any bytes (0 to 16)    | `Pong`                   |
+| `0x22` | 34      | `GetVersion`     | none                   | `Version`                |
+| `0x23` | 35      | `SetVersion`     | hardware version (4)   | `Ack`                    |
+| `0x24` | 36      | `GetSframeKey`   | none                   | `SframeKey`              |
+| `0x25` | 37      | `SetSframeKey`   | key (16)               | `Ack`                    |
+| `0x3B` | 59      | `BatteryLevel`   | percent (1)            | none                     |
+| `0x80` | 128     | `SetExtraRandom` | random bytes (16)      | `Ack`                    |
+| `0x81` | 129     | `GetDeviceId`    | none                   | `DeviceId`               |
+| `0x8E` | 142     | `UsbConnected`   | connected (1)          | none                     |
+| `0x8F` | 143     | `SetDeviceId`    | device ID (4)          | `Ack`                    |
+| `0x90` | 144     | `GetExtraRandom` | none                   | `ExtraRandom`            |
+
+UI to MGMT:
+
+| Tag    | Decimal | Message       | Value                       | Answer to                    |
+|--------|---------|---------------|-----------------------------|------------------------------|
+| `0x30` | 48      | `Pong`        | the bytes from the `Ping`   | `Ping`                       |
+| `0x32` | 50      | `Version`     | hardware version (4)        | `GetVersion`                 |
+| `0x33` | 51      | `SframeKey`   | key (16)                    | `GetSframeKey`               |
+| `0x34` | 52      | `Ack`         | none                        | a set request that was done  |
+| `0x35` | 53      | `Error`       | reason, as text             | a request that was not valid |
+| `0x42` | 66      | `DeviceId`    | device ID (4)               | `GetDeviceId`                |
+| `0x43` | 67      | `ExtraRandom` | random bytes (16)           | `GetExtraRandom`             |
+
+The numbers in brackets are sizes in bytes. Any request except `Ping` gets an `Error`
+instead if its value has the wrong length, and so does a `SetVersion` that is out of range.
+
+The tags from `0x80` are shared by both directions, and are not used on any other link.
+
+## Requests to the UI
+
+The UI answers each request once, in the order that they arrive. An answer does not say
+which request it is for, so wait for the answer before sending the next request.
+
+The values are kept in the EEPROM of the UI. If the UI can not read or write the EEPROM
+then it panics, and there is no answer. On a board that has no EEPROM, all the values
+are 0. A set request still gets an `Ack` there, but nothing is stored.
+
+### Ping (0x20) and Pong (0x30)
+
+Checks that the UI is running. The value can be any 0 to 16 bytes, and `Pong` has the
+same bytes.
+
+### GetVersion (0x22), SetVersion (0x23) and Version (0x32)
+
+The hardware version, as a 4 byte integer. `SetVersion` only accepts 12 to 200, and gets
+an `Error` with the reason `version` for anything else.
+
+### GetSframeKey (0x24), SetSframeKey (0x25) and SframeKey (0x33)
+
+The SFrame key, which is an AES-128 key of 16 bytes. This is a secret and the UI never
+logs it, but it is not encrypted on this link.
+
+### GetDeviceId (0x81), SetDeviceId (0x8F) and DeviceId (0x42)
+
+The device ID, as a 4 byte integer. Any value is accepted, but only devices with ID 0 to
+9 can send chat text. ChatMocha uses a new ID from the next time that the relay becomes
+ready.
+
+### GetExtraRandom (0x90), SetExtraRandom (0x80) and ExtraRandom (0x43)
+
+16 random bytes that are part of the seed of the random number generator. This is also a
+secret that the UI never logs. A new value is only used after the UI restarts.
+
+### Ack (0x34)
+
+A set request was done. This has no value.
+
+### Error (0x35)
+
+A request was not valid, and nothing was changed. The value is a short ASCII text with
+the reason, which is not terminated by a 0:
+
+| Reason    | Meaning                                       |
+|-----------|-----------------------------------------------|
+| `length`  | the value has the wrong length for this tag   |
+| `version` | the hardware version is not from 12 to 200    |
+
+## Reports from MGMT
+
+The UI does not answer these. If the value is not valid, the UI logs an error and
+ignores the report. MGMT only sends these on boards where it can measure them.
+
+### BatteryLevel (0x3B)
+
+One byte, which is the charge of the battery from 0 to 100 percent. MGMT sends this
+after the UI starts, every 45 seconds, and when USB is disconnected.
+
+### UsbConnected (0x8E)
+
+One byte, which is 1 when USB power is connected and 0 when it is not. MGMT sends this
+when it changes, and also 60 seconds after the last time that it sent this.
+
+## MGMT Messages That This UI Does Not Support
+
+These tags are defined in `protocol.rs` in the `link` repository. This UI logs a warning
+and does not answer if it gets one of the first group, and never sends the second group.
+
+MGMT to UI:
+
+| Tag    | Decimal | Message                | Value                             |
+|--------|---------|------------------------|-----------------------------------|
+| `0x21` | 33      | `CircularPing`         | any bytes, to pass on to NET      |
+| `0x26` | 38      | `GetLoopback`          | none                              |
+| `0x27` | 39      | `SetLoopback`          | loopback mode (1)                 |
+| `0x28` | 40      | `GetStackInfo`         | none                              |
+| `0x29` | 41      | `RepaintStack`         | none                              |
+| `0x2A` | 42      | `GetLogsEnabled`       | none                              |
+| `0x2B` | 43      | `SetLogsEnabled`       | 0 or 1 (1)                        |
+| `0x2C` | 44      | `ClearStorage`         | none                              |
+| `0x2D` | 45      | `GetVolume`            | none                              |
+| `0x2E` | 46      | `SetVolume`            | volume (1)                        |
+| `0x2F` | 47      | `AdjVolume`            | 0 down or 1 up (1), amount (1)    |
+| `0x82` | 130     | `GetMicPreamp`         | none                              |
+| `0x84` | 132     | `SetAudioTransmitMode` | transmit mode (1)                 |
+| `0x85` | 133     | `SetMicPreamp`         | level (1)                         |
+| `0x86` | 134     | `AdjMicPreamp`         | 0 down or 1 up (1), amount (1)    |
+| `0x87` | 135     | `GetAudioTransmitMode` | none                              |
+| `0x88` | 136     | `GetAudioReceivedPath` | none                              |
+| `0x89` | 137     | `SetAudioReceivedPath` | receive path (1)                  |
+| `0x8A` | 138     | `AudioFrame`           | audio to play                     |
+| `0x8B` | 139     | `AudioStart`           | none                              |
+| `0x8C` | 140     | `AudioEnd`             | none                              |
+| `0x8D` | 141     | `BlasterSend`          | any bytes, up to 640, for testing |
+
+UI to MGMT:
+
+| Tag    | Decimal | Message                 | Value                              |
+|--------|---------|-------------------------|------------------------------------|
+| `0x31` | 49      | `CircularPing`          | the bytes that came from NET       |
+| `0x36` | 54      | `Loopback`              | loopback mode (1)                  |
+| `0x37` | 55      | `Log`                   | text for the log                   |
+| `0x38` | 56      | `StackInfo`             | JSON                               |
+| `0x39` | 57      | `LogsEnabled`           | 0 or 1 (1)                         |
+| `0x3A` | 58      | `Volume`                | volume (1)                         |
+| `0x3C` | 60      | `AudioTransmitMode`     | transmit mode (1)                  |
+| `0x3D` | 61      | `AudioReceivedPath`     | receive path (1)                   |
+| `0x3E` | 62      | `AudioStart`            | none                               |
+| `0x3F` | 63      | `AudioEnd`              | none                               |
+| `0x40` | 64      | `AudioFrame`            | channel ID (1), encrypted audio    |
+| `0x41` | 65      | `AudioFrameUnprotected` | channel ID (1), audio              |
+| `0x83` | 131     | `MicPreamp`             | level (1)                          |
+
+No tag is used in both directions between UI and MGMT.
+
+The modes are:
+
+| Value | Loopback mode | Transmit mode | Receive path     |
+|-------|---------------|---------------|------------------|
+| 0     | off           | to NET        | none             |
+| 1     | raw audio     | to `ctl`      | headphones       |
+| 2     | A-law         | to both       | to `ctl`         |
+| 3     | SFrame        |               | headphones and `ctl` |

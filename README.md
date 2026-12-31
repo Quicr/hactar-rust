@@ -38,7 +38,7 @@ Connect up the stlink to board. Note the first version of dev board
 has stlink clk and data pins swaped. 
 
 ```sh
-make flash-ev19
+make flash-ev19-dev
 ```
 
 In a separate window, on a mac, can monitor USB console with the ctl 

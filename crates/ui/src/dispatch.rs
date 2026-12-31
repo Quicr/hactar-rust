@@ -323,6 +323,60 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     &mut task_mgr.metrics,
                 );
             }
+            msg::Msg::MoqSetupChannel { channel_id, .. } => {
+                let _ = channel_id;
+                debug!("MoqSetupChannel channel {} dispatched", channel_id);
+
+                tasks::netlink_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqPublishObject {
+                channel_id,
+                group_id,
+                object_id,
+                payload,
+            } => {
+                let _ = (channel_id, group_id, object_id, payload);
+                debug!(
+                    "MoqPublishObject channel {} group {} object {} length {} dispatched",
+                    channel_id,
+                    group_id,
+                    object_id,
+                    payload.len()
+                );
+
+                tasks::netlink_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
+            msg::Msg::MoqGetObject {
+                channel_id,
+                group_id,
+                object_id,
+            } => {
+                let _ = (channel_id, group_id, object_id);
+                debug!(
+                    "MoqGetObject channel {} group {} object {} dispatched",
+                    channel_id, group_id, object_id
+                );
+
+                tasks::netlink_task::recv(
+                    &msg,
+                    &mut task_mgr.sender,
+                    &mut task_mgr.bsp,
+                    &mut task_mgr.data,
+                    &mut task_mgr.metrics,
+                );
+            }
             msg::Msg::MoqChannelStatus { channel_id, state } => {
                 let _ = (channel_id, state);
                 debug!(
@@ -388,5 +442,73 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
         if loop_count > 10 {
             break;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::Metrics;
+    use crate::msg::Msg;
+    use crate::tasks::chat_mocha_task::ChatMochaTask;
+    use crate::tasks::{Task, TaskData, TaskMgr};
+    use nstd::vec::Vec;
+
+    /// The messages that ChatMocha has for NET are passed on to NetLink, which sends them
+    #[test]
+    fn test_moq_to_net() {
+        use core::ptr; // hal::read! needs this and cpu
+        use hal::cpu::{self, USART2};
+
+        let (mut sender, receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut data = TaskData::new();
+        let mut metrics = Metrics::new();
+        hal::init(0); // the simulated registers do not work before this
+        let mut task_mgr = TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
+
+        // Dispatches `msg`, runs ChatMocha once and dispatches what that sent. Returns the last
+        // byte sent to NET, as the simulated UART only has that one, or 0 if there was none.
+        let mut last_byte = |msg: Msg| {
+            hal::uart::write2(0);
+            task_mgr.sender.send(msg);
+            process(receiver, &mut task_mgr);
+            ChatMochaTask {}.run(
+                task_mgr.sender,
+                task_mgr.bsp,
+                task_mgr.data,
+                task_mgr.metrics,
+            );
+            process(receiver, &mut task_mgr);
+            assert!(receiver.recv() == Msg::None);
+            hal::read!(USART2.dr) as u8
+        };
+
+        assert_eq!(last_byte(Msg::MgmtPing), 0);
+        // MoqSetupChannel for the roster and then each chat channel, which end with a device id
+        assert_eq!(last_byte(Msg::MoqRelayStatus(true)), b'0');
+        for device_id in b'0'..=b'9' {
+            assert_eq!(last_byte(Msg::MgmtPing), device_id);
+        }
+        assert_eq!(last_byte(Msg::MgmtPing), 0);
+
+        // MoqPublishObject for the roster, once there is a time, which ends with the JSON
+        let unix_ms = 1_715_788_800_000;
+        assert_eq!(last_byte(Msg::CurrentTime { unix_ms }), b'}');
+        // and for text
+        let mut input = Vec::new(0);
+        input.push(b'H');
+        input.push(b'i');
+        assert_eq!(last_byte(Msg::TextInput { input }), b'i');
+
+        // MoqGetObject, which ends with the object id
+        let got = Msg::MoqGotObject {
+            channel_id: 1,
+            group_id: 1,
+            object_id: 0x2A,
+        };
+        assert_eq!(last_byte(got), 0x2A);
+
+        mpsc::init(); // clean up after test
     }
 }
