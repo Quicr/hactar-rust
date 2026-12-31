@@ -38,7 +38,7 @@
 //! | each field: length, then bytes   | 2, then 1 to 16  |
 //! | track name: length, then bytes   | 2, then 1 to 32  |
 //!
-//! NET does not reply to `MoqSetupChannel`.
+//! NET answers `MoqSetupChannel` with `MoqChannelStatus`.
 
 use crate::msg::Msg;
 use crate::tasks::netlink_task::{
