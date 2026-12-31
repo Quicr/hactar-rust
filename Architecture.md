@@ -474,3 +474,194 @@ The value of a frame for a request to the AI, which is 171 bytes:
 
 NET publishes everything after the channel ID. In the other direction it sends what it
 got from the relay after a channel ID, which is always 0 for now.
+
+# Messages Between UI and MGMT
+
+The UI and MGMT CPUs are connected by a UART with 8 data bits, no parity and 1 stop
+bit. On the EV19 board it runs at 1000000 baud. On the UI it is USART1.
+
+Most of the requests come from the `ctl` program on a computer that is connected to
+MGMT over USB. MGMT passes those on to the UI, and passes everything from the UI back
+to `ctl`. MGMT only makes `BatteryLevel` and `UsbConnected` itself.
+
+In the UI, `mgmtlink_task.rs` receives and answers these messages. The MGMT firmware
+and `ctl` are in the `link` repository, where the tags are in `protocol.rs`.
+
+## Framing Between UI and MGMT
+
+Every message has the same 10 byte header as the ones between UI and NET, and then a
+value:
+
+| Field  | Bytes  | Description                                      |
+|--------|--------|--------------------------------------------------|
+| sync   | 4      | `LINK` in ASCII, which is `4C 49 4E 4B`          |
+| tag    | 2      | which message this is, from the tables below     |
+| length | 4      | number of bytes in the value, without the header |
+| value  | length | depends on the tag                               |
+
+All integers are unsigned and big endian.
+
+The UI accepts a value of at most 16 bytes. If the length is more than that, or if the
+sync word is wrong, the UI logs an error and drops all the bytes that it has received
+so far. There is no checksum.
+
+The UI also uses this UART as its console, so the text of its log is sent between the
+messages. The receiver has to skip everything that comes before a sync word.
+
+## Message Summary Between UI and MGMT
+
+MGMT to UI:
+
+| Tag    | Decimal | Message          | Value                  | Answer from the UI       |
+|--------|---------|------------------|------------------------|--------------------------|
+| `0x20` | 32      | `Ping`           | any bytes (0 to 16)    | `Pong`                   |
+| `0x22` | 34      | `GetVersion`     | none                   | `Version`                |
+| `0x23` | 35      | `SetVersion`     | hardware version (4)   | `Ack`                    |
+| `0x24` | 36      | `GetSframeKey`   | none                   | `SframeKey`              |
+| `0x25` | 37      | `SetSframeKey`   | key (16)               | `Ack`                    |
+| `0x3B` | 59      | `BatteryLevel`   | percent (1)            | none                     |
+| `0x3C` | 60      | `UsbConnected`   | connected (1)          | none                     |
+| `0x3D` | 61      | `GetDeviceId`    | none                   | `DeviceId`               |
+| `0x3E` | 62      | `SetDeviceId`    | device ID (4)          | `Ack`                    |
+| `0x3F` | 63      | `GetExtraRandom` | none                   | `ExtraRandom`            |
+| `0x40` | 64      | `SetExtraRandom` | random bytes (16)      | `Ack`                    |
+
+UI to MGMT:
+
+| Tag    | Decimal | Message       | Value                       | Answer to                    |
+|--------|---------|---------------|-----------------------------|------------------------------|
+| `0x30` | 48      | `Pong`        | the bytes from the `Ping`   | `Ping`                       |
+| `0x32` | 50      | `Version`     | hardware version (4)        | `GetVersion`                 |
+| `0x33` | 51      | `SframeKey`   | key (16)                    | `GetSframeKey`               |
+| `0x34` | 52      | `Ack`         | none                        | a set request that was done  |
+| `0x35` | 53      | `Error`       | reason, as text             | a request that was not valid |
+| `0x42` | 66      | `DeviceId`    | device ID (4)               | `GetDeviceId`                |
+| `0x43` | 67      | `ExtraRandom` | random bytes (16)           | `GetExtraRandom`             |
+
+The numbers in brackets are sizes in bytes. Any request except `Ping` gets an `Error`
+instead if its value has the wrong length, and so does a `SetVersion` that is out of range.
+
+## Requests to the UI
+
+The UI answers each request once, in the order that they arrive. An answer does not say
+which request it is for, so wait for the answer before sending the next request.
+
+The values are kept in the EEPROM of the UI. If the UI can not read or write the EEPROM
+then it panics, and there is no answer. On a board that has no EEPROM, all the values
+are 0. A set request still gets an `Ack` there, but nothing is stored.
+
+### Ping (0x20) and Pong (0x30)
+
+Checks that the UI is running. The value can be any 0 to 16 bytes, and `Pong` has the
+same bytes.
+
+### GetVersion (0x22), SetVersion (0x23) and Version (0x32)
+
+The hardware version, as a 4 byte integer. `SetVersion` only accepts 12 to 200, and gets
+an `Error` with the reason `version` for anything else.
+
+### GetSframeKey (0x24), SetSframeKey (0x25) and SframeKey (0x33)
+
+The SFrame key, which is an AES-128 key of 16 bytes. This is a secret and the UI never
+logs it, but it is not encrypted on this link.
+
+### GetDeviceId (0x3D), SetDeviceId (0x3E) and DeviceId (0x42)
+
+The device ID, as a 4 byte integer. Any value is accepted, but only devices with ID 0 to
+9 can send chat text. ChatMocha uses a new ID from the next time that the relay becomes
+ready.
+
+### GetExtraRandom (0x3F), SetExtraRandom (0x40) and ExtraRandom (0x43)
+
+16 random bytes that are part of the seed of the random number generator. This is also a
+secret that the UI never logs. A new value is only used after the UI restarts.
+
+### Ack (0x34)
+
+A set request was done. This has no value.
+
+### Error (0x35)
+
+A request was not valid, and nothing was changed. The value is a short ASCII text with
+the reason, which is not terminated by a 0:
+
+| Reason    | Meaning                                       |
+|-----------|-----------------------------------------------|
+| `length`  | the value has the wrong length for this tag   |
+| `version` | the hardware version is not from 12 to 200    |
+
+## Reports from MGMT
+
+The UI does not answer these. If the value is not valid, the UI logs an error and
+ignores the report. MGMT only sends these on boards where it can measure them.
+
+### BatteryLevel (0x3B)
+
+One byte, which is the charge of the battery from 0 to 100 percent. MGMT sends this
+after the UI starts, every 45 seconds, and when USB is disconnected.
+
+### UsbConnected (0x3C)
+
+One byte, which is 1 when USB power is connected and 0 when it is not. MGMT sends this
+when it changes, and also 60 seconds after the last time that it sent this.
+
+## MGMT Messages That This UI Does Not Support
+
+These tags are defined in `protocol.rs` in the `link` repository. This UI logs a warning
+and does not answer if it gets one of the first group, and never sends the second group.
+
+MGMT to UI:
+
+| Tag    | Decimal | Message                | Value                             |
+|--------|---------|------------------------|-----------------------------------|
+| `0x21` | 33      | `CircularPing`         | any bytes, to pass on to NET      |
+| `0x26` | 38      | `GetLoopback`          | none                              |
+| `0x27` | 39      | `SetLoopback`          | loopback mode (1)                 |
+| `0x28` | 40      | `GetStackInfo`         | none                              |
+| `0x29` | 41      | `RepaintStack`         | none                              |
+| `0x2A` | 42      | `GetLogsEnabled`       | none                              |
+| `0x2B` | 43      | `SetLogsEnabled`       | 0 or 1 (1)                        |
+| `0x2C` | 44      | `ClearStorage`         | none                              |
+| `0x2D` | 45      | `GetVolume`            | none                              |
+| `0x2E` | 46      | `SetVolume`            | volume (1)                        |
+| `0x2F` | 47      | `AdjVolume`            | 0 down or 1 up (1), amount (1)    |
+| `0x30` | 48      | `GetMicPreamp`         | none                              |
+| `0x31` | 49      | `SetMicPreamp`         | level (1)                         |
+| `0x32` | 50      | `AdjMicPreamp`         | 0 down or 1 up (1), amount (1)    |
+| `0x33` | 51      | `GetAudioTransmitMode` | none                              |
+| `0x34` | 52      | `SetAudioTransmitMode` | transmit mode (1)                 |
+| `0x35` | 53      | `GetAudioReceivedPath` | none                              |
+| `0x36` | 54      | `SetAudioReceivedPath` | receive path (1)                  |
+| `0x37` | 55      | `AudioFrame`           | audio to play                     |
+| `0x38` | 56      | `AudioStart`           | none                              |
+| `0x39` | 57      | `AudioEnd`             | none                              |
+| `0x3A` | 58      | `BlasterSend`          | any bytes, up to 640, for testing |
+
+UI to MGMT:
+
+| Tag    | Decimal | Message                 | Value                              |
+|--------|---------|-------------------------|------------------------------------|
+| `0x31` | 49      | `CircularPing`          | the bytes that came from NET       |
+| `0x36` | 54      | `Loopback`              | loopback mode (1)                  |
+| `0x37` | 55      | `Log`                   | text for the log                   |
+| `0x38` | 56      | `StackInfo`             | JSON                               |
+| `0x39` | 57      | `LogsEnabled`           | 0 or 1 (1)                         |
+| `0x3A` | 58      | `Volume`                | volume (1)                         |
+| `0x3B` | 59      | `MicPreamp`             | level (1)                          |
+| `0x3C` | 60      | `AudioTransmitMode`     | transmit mode (1)                  |
+| `0x3D` | 61      | `AudioReceivedPath`     | receive path (1)                   |
+| `0x3E` | 62      | `AudioStart`            | none                               |
+| `0x3F` | 63      | `AudioEnd`              | none                               |
+| `0x40` | 64      | `AudioFrame`            | channel ID (1), encrypted audio    |
+| `0x41` | 65      | `AudioFrameUnprotected` | channel ID (1), audio              |
+
+A tag from `0x30` to `0x40` means something different in each direction.
+
+The modes are:
+
+| Value | Loopback mode | Transmit mode | Receive path     |
+|-------|---------------|---------------|------------------|
+| 0     | off           | to NET        | none             |
+| 1     | raw audio     | to `ctl`      | headphones       |
+| 2     | A-law         | to both       | to `ctl`         |
+| 3     | SFrame        |               | headphones and `ctl` |
