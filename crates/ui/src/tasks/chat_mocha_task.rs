@@ -8,11 +8,11 @@
 //! Channel 0 is the roster track of this device, which tells the others about it. Channels 1 to
 //! 10 are the chat tracks of the devices with id 0 to 9. This subscribes to all of those,
 //! including the one of this device, but only publishes on the one of this device. A device with
-//! any other device id can not publish, and has no roster track.
+//! any other device id has a roster track, but can not publish text.
 
 use super::{Task, TaskData};
 use crate::clock::Clock;
-use crate::json::{RosterStatus, encode_roster};
+use crate::json::{RosterStatus, encode_roster, push_integer};
 use crate::metrics::Metrics;
 use crate::moq::{
     FullTrackName, MAX_TRACK_NAME_SIZE, MoqChannelState, MoqGetObject, MoqPublishObject,
@@ -62,6 +62,12 @@ const CHAT_NAME_PREFIX: &[u8] = b"msg_v1_";
 /// Start of the name of a roster track. The device id follows it.
 const ROSTER_NAME_PREFIX: &[u8] = b"user_";
 
+/// Start of the display name of a device. The device id follows it.
+const NAME_PREFIX: &[u8] = b"Device ";
+
+/// The longest display name, as a device id has up to 10 digits
+const MAX_NAME_SIZE: usize = NAME_PREFIX.len() + 10;
+
 /// Size of a device id in hex
 const HEX_ID_SIZE: usize = 8;
 
@@ -72,8 +78,8 @@ struct Channel {
 
 pub struct Data {
     channels: [Channel; NUM_CHANNELS as usize],
-    /// The id of this device, or `None` if it can not publish.
-    device_id: Option<u16>,
+    /// The id of this device, from when the relay last became ready.
+    device_id: u32,
     /// The next channel to set up, or `NUM_CHANNELS` if there are none left to set up.
     next_setup: u16,
     clock: Clock,
@@ -94,7 +100,7 @@ impl Data {
             channels: [Channel {
                 state: MoqChannelState::Unused,
             }; NUM_CHANNELS as usize],
-            device_id: None,
+            device_id: 0,
             next_setup: NUM_CHANNELS,
             clock: Clock::new(),
             group_id: 0,
@@ -114,18 +120,14 @@ impl Data {
     }
 
     /// Starts setting up all the channels, which the task then does one at a time.
-    fn start_setup(&mut self, device_id: Option<u16>) {
+    fn start_setup(&mut self, device_id: u32) {
         self.device_id = device_id;
         // NET may have restarted and forgotten the channels
         for channel in &mut self.channels {
             channel.state = MoqChannelState::Unused;
         }
-        // Without a device id there is no roster track
-        self.next_setup = match device_id {
-            Some(_) => ROSTER_CHANNEL,
-            None => FIRST_CHAT_CHANNEL,
-        };
-        self.roster_due = device_id.is_some();
+        self.next_setup = 0;
+        self.roster_due = true;
     }
 
     /// Stops setting up channels, for when the relay is not ready.
@@ -135,12 +137,16 @@ impl Data {
     }
 
     /// Sets up a channel for the roster track of this device, and passes the message for that to
-    /// `send`. This does nothing if this device has no id.
+    /// `send`.
     fn setup_roster_channel(&mut self, channel_id: u16, send: impl FnOnce(MoqSetupChannel)) {
-        if let Some(dev_id) = self.device_id {
-            setup_track(channel_id, b"roster", ROSTER_NAME_PREFIX, dev_id, send);
-            self.set_state(channel_id, MoqChannelState::Pending);
-        }
+        setup_track(
+            channel_id,
+            b"roster",
+            ROSTER_NAME_PREFIX,
+            self.device_id,
+            send,
+        );
+        self.set_state(channel_id, MoqChannelState::Pending);
     }
 
     /// Sets up a channel that subscribes to the chat track of the device with id `dev_id`, and
@@ -148,7 +154,7 @@ impl Data {
     fn setup_chat_channel(
         &mut self,
         channel_id: u16,
-        dev_id: u16,
+        dev_id: u32,
         send: impl FnOnce(MoqSetupChannel),
     ) {
         setup_track(channel_id, b"chat", CHAT_NAME_PREFIX, dev_id, send);
@@ -165,17 +171,20 @@ impl Data {
         if !self.roster_due || self.next_setup < NUM_CHANNELS {
             return;
         }
-        let (Some(device_id), Some(now_ms)) = (self.device_id, self.clock.unix_ms()) else {
+        let Some(now_ms) = self.clock.unix_ms() else {
             return;
         };
         self.roster_due = false;
         let joined_at_ms = *self.joined_at_ms.get_or_insert(now_ms);
 
         // TODO get the user id and the display name from the configuration
-        let mut name = *b"Device 0";
-        name[7] += device_id as u8; // this is one digit
-        let name = core::str::from_utf8(&name).unwrap_or("Device");
-        let id = u32::from(device_id);
+        let id = self.device_id;
+        let mut name = Vec::<u8, MAX_NAME_SIZE>::new(0);
+        for byte in NAME_PREFIX {
+            name.push(*byte);
+        }
+        push_integer(&mut name, u64::from(id)); // this always fits
+        let name = core::str::from_utf8(&name.data[..name.len()]).unwrap_or("Device");
         match encode_roster(id, name, id, joined_at_ms, RosterStatus::Active) {
             Some(json) => send(MoqPublishObject::new(
                 ROSTER_CHANNEL,
@@ -203,15 +212,20 @@ impl Data {
         text: &'a [u8],
         now: MicroSeconds,
     ) -> Option<MoqPublishObject<'a>> {
-        let Some(device_id) = self.device_id else {
-            warn!("ChatMocha has no channel to publish on, text not sent");
-            return None;
+        // There is no channel if the device id is too big
+        let channel_id = self.device_id.saturating_add(u32::from(FIRST_CHAT_CHANNEL));
+        let state = match self.channels.get(channel_id as usize) {
+            Some(channel) => channel.state,
+            None => MoqChannelState::Unused,
         };
-        let channel_id = FIRST_CHAT_CHANNEL + device_id;
-        if self.channels[usize::from(channel_id)].state == MoqChannelState::Unused {
-            warn!("ChatMocha channel is not set up, text not sent");
+        if state == MoqChannelState::Unused {
+            warn!(
+                "ChatMocha channel {} is not set up, text not sent",
+                channel_id
+            );
             return None;
         }
+        let channel_id = channel_id as u16; // it is less than `NUM_CHANNELS`
 
         self.clock.update(now);
         let Some(minutes) = self.clock.ntp_minutes() else {
@@ -244,18 +258,6 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     mem_budget_bytes: 500,
 };
 
-/// The id of this device if there is a chat channel for it, or `None` if it can not publish.
-fn check_device_id(device_id: u32) -> Option<u16> {
-    if device_id >= u32::from(NUM_DEVICES) {
-        error!(
-            "ChatMocha device ID {} is too big, can not publish",
-            device_id
-        );
-        return None;
-    }
-    Some(device_id as u16)
-}
-
 /// The id of the device that a chat channel is for, or `None` if this is not a chat channel.
 /// The channel id can come from the NET CPU.
 fn device_of_channel(channel_id: u16) -> Option<u16> {
@@ -274,12 +276,12 @@ fn setup_track(
     channel_id: u16,
     service: &[u8],
     name_prefix: &[u8],
-    dev_id: u16,
+    dev_id: u32,
     send: impl FnOnce(MoqSetupChannel),
 ) {
     // TODO The MOCHA identity draft says that both of these ids are an HMAC with a key from
     // the login. There is no login yet, so use the device id for both.
-    let id = to_hex(u32::from(dev_id));
+    let id = to_hex(dev_id);
 
     let namespace = [
         b"mocha_v1",
@@ -334,8 +336,7 @@ pub fn recv(
         // NET only sends this when the status changes. Set up the channels every time, as
         // NET may have restarted and forgotten them.
         Msg::MoqRelayStatus(true) => {
-            let device_id = check_device_id(bsp.info.get_device_id());
-            task_data.chat_mocha.start_setup(device_id);
+            task_data.chat_mocha.start_setup(bsp.info.get_device_id());
         }
         Msg::MoqRelayStatus(false) => task_data.chat_mocha.stop_setup(),
         Msg::MoqChannelStatus { channel_id, state } => {
@@ -410,7 +411,7 @@ impl Task for ChatMochaTask {
         if channel_id == ROSTER_CHANNEL {
             data.setup_roster_channel(channel_id, |message| message.send());
         } else {
-            let dev_id = channel_id - FIRST_CHAT_CHANNEL;
+            let dev_id = u32::from(channel_id - FIRST_CHAT_CHANNEL);
             data.setup_chat_channel(channel_id, dev_id, |message| message.send());
         }
     }
@@ -454,10 +455,7 @@ mod tests {
     #[test]
     fn test_setup_roster_channel() {
         let mut data = Data::new();
-        data.setup_roster_channel(4, |_| panic!("there is no device id"));
-        assert_eq!(data.channels[4].state, MoqChannelState::Unused);
-
-        data.device_id = Some(7);
+        data.device_id = 7;
         let mut sent = false;
         data.setup_roster_channel(4, |message| {
             check_setup(message, 4, "roster", "00000007", "user_00000007");
@@ -514,15 +512,8 @@ mod tests {
 
         check_next(&mut task_data, None); // the relay is not ready
 
-        // it can still subscribe if it can not publish, but it has no roster track
-        task_data.chat_mocha.start_setup(None);
-        for dev_id in 0..10 {
-            check_next(&mut task_data, Some((dev_id + 1, b'0' + dev_id as u8)));
-        }
-        check_next(&mut task_data, None);
-
         // the roster is first
-        task_data.chat_mocha.start_setup(Some(7));
+        task_data.chat_mocha.start_setup(7);
         check_next(&mut task_data, Some((0, b'7')));
         for dev_id in 0..10 {
             check_next(&mut task_data, Some((dev_id + 1, b'0' + dev_id as u8)));
@@ -533,24 +524,15 @@ mod tests {
         check_next(&mut task_data, None);
 
         // the relay stops being ready part way through, and then it starts from the beginning
-        task_data.chat_mocha.start_setup(Some(7));
+        task_data.chat_mocha.start_setup(7);
         check_next(&mut task_data, Some((0, b'7')));
         check_next(&mut task_data, Some((1, b'0')));
         task_data.chat_mocha.stop_setup();
         check_next(&mut task_data, None);
-        task_data.chat_mocha.start_setup(Some(7));
+        task_data.chat_mocha.start_setup(7);
         check_next(&mut task_data, Some((0, b'7')));
 
         mpsc::init(); // clean up after test
-    }
-
-    #[test]
-    fn test_check_device_id() {
-        assert_eq!(check_device_id(0), Some(0));
-        assert_eq!(check_device_id(9), Some(9));
-        assert_eq!(check_device_id(10), None);
-        // the low 16 bits of this are 1
-        assert_eq!(check_device_id(0x10001), None);
     }
 
     #[test]
@@ -582,7 +564,7 @@ mod tests {
         // it is started again if the relay becomes ready again
         assert_eq!(receive(Msg::MoqRelayStatus(false)), (Ready, Pending));
         assert_eq!(receive(Msg::MoqRelayStatus(true)), (Pending, Unused));
-        assert_eq!(task_data.chat_mocha.device_id, Some(0)); // the simulator has no EEPROM
+        assert_eq!(task_data.chat_mocha.device_id, 0); // the simulator has no EEPROM
 
         mpsc::init(); // clean up after test
     }
@@ -596,12 +578,12 @@ mod tests {
         let now = MicroSeconds(0);
         let mut data = Data::new();
         data.clock.set(START_MS, now);
-        // without a device id there is no channel to publish on
-        data.set_state(1, MoqChannelState::Ready);
-        assert_eq!(data.publish_text(b"Hi", now), None);
 
-        // another channel being ready makes no difference
-        data.device_id = Some(9);
+        // other channels being ready makes no difference
+        for channel_id in 0..10 {
+            data.set_state(channel_id, MoqChannelState::Ready);
+        }
+        data.device_id = 9;
         assert_eq!(data.publish_text(b"Hi", now), None);
 
         // The channel only has to be set up. Text that was not sent did not use up an object id.
@@ -626,6 +608,12 @@ mod tests {
         }
         // the longest text that can be entered
         assert!(data.publish_text(&[b'x'; 160], now).is_some());
+
+        // There is no channel for a device id that is too big. The low 16 bits of 0x10001 are 1.
+        for device_id in [10, 0x10001, u32::MAX] {
+            data.device_id = device_id;
+            assert_eq!(data.publish_text(b"Hi", now), None);
+        }
     }
 
     #[test]
@@ -650,7 +638,7 @@ mod tests {
         check(&mut data, None); // the relay is not ready
 
         // it waits for the channels to be set up and for the time, and is only sent once
-        data.start_setup(Some(3));
+        data.start_setup(3);
         check(&mut data, None);
         data.next_setup = NUM_CHANNELS; // all of them are set up
         check(&mut data, None);
@@ -662,20 +650,29 @@ mod tests {
         data.stop_setup();
         data.clock.set(START_MS + 5000, now);
         check(&mut data, None);
-        data.start_setup(Some(3));
+        data.start_setup(3);
         check(&mut data, None);
         data.next_setup = NUM_CHANNELS; // all of them are set up
         check(&mut data, Some((START_MS + 5000, START_MS)));
 
         // it is not sent if the relay goes away first
-        data.start_setup(Some(3));
+        data.start_setup(3);
         data.stop_setup();
         check(&mut data, None);
 
-        // there is no roster without a device id
-        data.start_setup(None);
+        // the largest device id
+        data.start_setup(u32::MAX);
         data.next_setup = NUM_CHANNELS; // all of them are set up
-        check(&mut data, None);
+        let mut sent = false;
+        data.publish_roster(|message| {
+            let json = std::format!(
+                r#"{{"user_id":4294967295,"display_name":"Device 4294967295","dev_id":4294967295,"joined_at":{START_MS},"status":"active"}}"#
+            );
+            let expected = MoqPublishObject::new(0, START_MS + 5000, 0, json.as_bytes());
+            assert_eq!(message, expected);
+            sent = true;
+        });
+        assert!(sent);
     }
 
     #[test]
@@ -685,7 +682,7 @@ mod tests {
         // the timer is not at 0 when the time arrives
         const TIMER_START: u64 = 3000 * SECOND;
         let mut data = Data::new();
-        data.device_id = Some(0);
+        data.device_id = 0;
         data.set_state(1, MoqChannelState::Ready);
         data.clock.update(MicroSeconds(TIMER_START));
         data.clock.set(START_MS, MicroSeconds(TIMER_START));
@@ -729,7 +726,7 @@ mod tests {
     fn test_time_changes() {
         let now = MicroSeconds(0);
         let mut data = Data::new();
-        data.device_id = Some(0);
+        data.device_id = 0;
         data.set_state(1, MoqChannelState::Ready);
 
         // there is no time yet, and one that is too big does not count
@@ -769,7 +766,7 @@ mod tests {
         let mut bsp = bsp::BSP::new();
         let mut task_data = TaskData::new();
         let mut metrics = Metrics::new();
-        task_data.chat_mocha.device_id = Some(0);
+        task_data.chat_mocha.device_id = 0;
         let mut receive =
             |msg: Msg| recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
 

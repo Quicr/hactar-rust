@@ -52,7 +52,7 @@ pub fn encode_roster(
 }
 
 /// Adds the bytes, or returns `None` if they do not all fit.
-fn push_bytes(out: &mut Payload, bytes: &[u8]) -> Option<()> {
+fn push_bytes<const N: usize>(out: &mut Vec<u8, N>, bytes: &[u8]) -> Option<()> {
     if bytes.len() > out.capacity() - out.len() {
         return None;
     }
@@ -62,8 +62,8 @@ fn push_bytes(out: &mut Payload, bytes: &[u8]) -> Option<()> {
     Some(())
 }
 
-/// Adds the value in decimal.
-fn push_integer(out: &mut Payload, mut value: u64) -> Option<()> {
+/// Adds the value in decimal, or returns `None` if it does not fit.
+pub fn push_integer<const N: usize>(out: &mut Vec<u8, N>, mut value: u64) -> Option<()> {
     let mut digits = [0; MAX_DIGITS];
     let mut start = MAX_DIGITS;
     loop {
@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn test_integers() {
         for (value, expected) in [(0, "0"), (10, "10"), (u64::MAX, "18446744073709551615")] {
-            let mut out = Vec::new(0);
+            let mut out = Payload::new(0);
             push_integer(&mut out, value).unwrap();
             assert_eq!(out.data[..out.len()], *expected.as_bytes());
         }
