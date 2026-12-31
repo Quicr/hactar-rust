@@ -520,11 +520,11 @@ MGMT to UI:
 | `0x24` | 36      | `GetSframeKey`   | none                   | `SframeKey`              |
 | `0x25` | 37      | `SetSframeKey`   | key (16)               | `Ack`                    |
 | `0x3B` | 59      | `BatteryLevel`   | percent (1)            | none                     |
-| `0x3C` | 60      | `UsbConnected`   | connected (1)          | none                     |
-| `0x3D` | 61      | `GetDeviceId`    | none                   | `DeviceId`               |
-| `0x3E` | 62      | `SetDeviceId`    | device ID (4)          | `Ack`                    |
-| `0x3F` | 63      | `GetExtraRandom` | none                   | `ExtraRandom`            |
-| `0x40` | 64      | `SetExtraRandom` | random bytes (16)      | `Ack`                    |
+| `0x80` | 128     | `SetExtraRandom` | random bytes (16)      | `Ack`                    |
+| `0x81` | 129     | `GetDeviceId`    | none                   | `DeviceId`               |
+| `0x8E` | 142     | `UsbConnected`   | connected (1)          | none                     |
+| `0x8F` | 143     | `SetDeviceId`    | device ID (4)          | `Ack`                    |
+| `0x90` | 144     | `GetExtraRandom` | none                   | `ExtraRandom`            |
 
 UI to MGMT:
 
@@ -540,6 +540,32 @@ UI to MGMT:
 
 The numbers in brackets are sizes in bytes. Any request except `Ping` gets an `Error`
 instead if its value has the wrong length, and so does a `SetVersion` that is out of range.
+
+Seventeen messages have new tags, from `0x80`, that are not used for anything else on any link.
+The code has not been changed to use these yet:
+
+| Message                | New tag | Tag in the code now |
+|------------------------|---------|---------------------|
+| `SetExtraRandom`       | `0x80`  | `0x40`              |
+| `GetDeviceId`          | `0x81`  | `0x3D`              |
+| `GetMicPreamp`         | `0x82`  | `0x30`              |
+| `MicPreamp`            | `0x83`  | `0x3B`              |
+| `SetAudioTransmitMode` | `0x84`  | `0x34`              |
+| `SetMicPreamp`         | `0x85`  | `0x31`              |
+| `AdjMicPreamp`         | `0x86`  | `0x32`              |
+| `GetAudioTransmitMode` | `0x87`  | `0x33`              |
+| `GetAudioReceivedPath` | `0x88`  | `0x35`              |
+| `SetAudioReceivedPath` | `0x89`  | `0x36`              |
+| `AudioFrame`           | `0x8A`  | `0x37`              |
+| `AudioStart`           | `0x8B`  | `0x38`              |
+| `AudioEnd`             | `0x8C`  | `0x39`              |
+| `BlasterSend`          | `0x8D`  | `0x3A`              |
+| `UsbConnected`         | `0x8E`  | `0x3C`              |
+| `SetDeviceId`          | `0x8F`  | `0x3E`              |
+| `GetExtraRandom`       | `0x90`  | `0x3F`              |
+
+All of these are from MGMT to UI, except `MicPreamp`. The `AudioFrame`, `AudioStart` and
+`AudioEnd` messages from the UI keep their tags.
 
 ## Requests to the UI
 
@@ -565,13 +591,13 @@ an `Error` with the reason `version` for anything else.
 The SFrame key, which is an AES-128 key of 16 bytes. This is a secret and the UI never
 logs it, but it is not encrypted on this link.
 
-### GetDeviceId (0x3D), SetDeviceId (0x3E) and DeviceId (0x42)
+### GetDeviceId (0x81), SetDeviceId (0x8F) and DeviceId (0x42)
 
 The device ID, as a 4 byte integer. Any value is accepted, but only devices with ID 0 to
 9 can send chat text. ChatMocha uses a new ID from the next time that the relay becomes
 ready.
 
-### GetExtraRandom (0x3F), SetExtraRandom (0x40) and ExtraRandom (0x43)
+### GetExtraRandom (0x90), SetExtraRandom (0x80) and ExtraRandom (0x43)
 
 16 random bytes that are part of the seed of the random number generator. This is also a
 secret that the UI never logs. A new value is only used after the UI restarts.
@@ -600,7 +626,7 @@ ignores the report. MGMT only sends these on boards where it can measure them.
 One byte, which is the charge of the battery from 0 to 100 percent. MGMT sends this
 after the UI starts, every 45 seconds, and when USB is disconnected.
 
-### UsbConnected (0x3C)
+### UsbConnected (0x8E)
 
 One byte, which is 1 when USB power is connected and 0 when it is not. MGMT sends this
 when it changes, and also 60 seconds after the last time that it sent this.
@@ -625,17 +651,17 @@ MGMT to UI:
 | `0x2D` | 45      | `GetVolume`            | none                              |
 | `0x2E` | 46      | `SetVolume`            | volume (1)                        |
 | `0x2F` | 47      | `AdjVolume`            | 0 down or 1 up (1), amount (1)    |
-| `0x30` | 48      | `GetMicPreamp`         | none                              |
-| `0x31` | 49      | `SetMicPreamp`         | level (1)                         |
-| `0x32` | 50      | `AdjMicPreamp`         | 0 down or 1 up (1), amount (1)    |
-| `0x33` | 51      | `GetAudioTransmitMode` | none                              |
-| `0x34` | 52      | `SetAudioTransmitMode` | transmit mode (1)                 |
-| `0x35` | 53      | `GetAudioReceivedPath` | none                              |
-| `0x36` | 54      | `SetAudioReceivedPath` | receive path (1)                  |
-| `0x37` | 55      | `AudioFrame`           | audio to play                     |
-| `0x38` | 56      | `AudioStart`           | none                              |
-| `0x39` | 57      | `AudioEnd`             | none                              |
-| `0x3A` | 58      | `BlasterSend`          | any bytes, up to 640, for testing |
+| `0x82` | 130     | `GetMicPreamp`         | none                              |
+| `0x84` | 132     | `SetAudioTransmitMode` | transmit mode (1)                 |
+| `0x85` | 133     | `SetMicPreamp`         | level (1)                         |
+| `0x86` | 134     | `AdjMicPreamp`         | 0 down or 1 up (1), amount (1)    |
+| `0x87` | 135     | `GetAudioTransmitMode` | none                              |
+| `0x88` | 136     | `GetAudioReceivedPath` | none                              |
+| `0x89` | 137     | `SetAudioReceivedPath` | receive path (1)                  |
+| `0x8A` | 138     | `AudioFrame`           | audio to play                     |
+| `0x8B` | 139     | `AudioStart`           | none                              |
+| `0x8C` | 140     | `AudioEnd`             | none                              |
+| `0x8D` | 141     | `BlasterSend`          | any bytes, up to 640, for testing |
 
 UI to MGMT:
 
@@ -647,15 +673,15 @@ UI to MGMT:
 | `0x38` | 56      | `StackInfo`             | JSON                               |
 | `0x39` | 57      | `LogsEnabled`           | 0 or 1 (1)                         |
 | `0x3A` | 58      | `Volume`                | volume (1)                         |
-| `0x3B` | 59      | `MicPreamp`             | level (1)                          |
 | `0x3C` | 60      | `AudioTransmitMode`     | transmit mode (1)                  |
 | `0x3D` | 61      | `AudioReceivedPath`     | receive path (1)                   |
 | `0x3E` | 62      | `AudioStart`            | none                               |
 | `0x3F` | 63      | `AudioEnd`              | none                               |
 | `0x40` | 64      | `AudioFrame`            | channel ID (1), encrypted audio    |
 | `0x41` | 65      | `AudioFrameUnprotected` | channel ID (1), audio              |
+| `0x83` | 131     | `MicPreamp`             | level (1)                          |
 
-A tag from `0x30` to `0x40` means something different in each direction.
+No tag is used in both directions between UI and MGMT.
 
 The modes are:
 
