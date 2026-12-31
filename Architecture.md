@@ -271,3 +271,206 @@ block-beta
     UART --> CH340
 ```
 
+
+# Messages Between UI and NET
+
+The UI and NET CPUs are connected by a UART that runs at 460800 baud, with 8 data
+bits, no parity and 1 stop bit. On the UI it is USART2.
+
+In the UI, `netlink_task.rs` sends and receives these messages, and `moq.rs` decodes
+the MoQ messages from NET. In the NET firmware, the tags are in `ui_net_link.hh` and
+the MoQ formats are in `ui_moq_messages.hh`.
+
+## Framing
+
+Every message has a 10 byte header and then a value:
+
+| Field  | Bytes  | Description                                     |
+|--------|--------|-------------------------------------------------|
+| sync   | 4      | `LINK` in ASCII, which is `4C 49 4E 4B`         |
+| tag    | 2      | which message this is, from the tables below    |
+| length | 4      | number of bytes in the value, without the header |
+| value  | length | depends on the tag                              |
+
+All integers are unsigned and big endian, except inside `AudioFrame`.
+
+A whole message is at most 255 bytes, so a value is at most 245 bytes. `AudioFrame`
+and `CircularPing` do not have this limit in NET. If a length from NET is more than
+255, the UI takes the header as garbage and looks for the next sync word. There is no
+checksum, and messages are not acknowledged.
+
+## Message Summary
+
+UI to NET:
+
+| Tag    | Decimal | Message            | Value                                  | Used by this UI |
+|--------|---------|--------------------|----------------------------------------|-----------------|
+| `0x60` | 96      | `CircularPing`     | any bytes                              | no              |
+| `0x61` | 97      | `AudioFrame`       | channel ID (1), audio chunk            | no              |
+| `0x64` | 100     | `MoqSetupChannel`  | channel ID (2), full track name        | yes             |
+| `0x65` | 101     | `MoqPublishObject` | object address (18), payload (0 to 200) | yes            |
+| `0x66` | 102     | `MoqGetObject`     | object address (18)                    | yes             |
+
+NET to UI:
+
+| Tag    | Decimal | Message            | Value                                  | Used by this UI |
+|--------|---------|--------------------|----------------------------------------|-----------------|
+| `0x70` | 112     | `CircularPing`     | any bytes                              | no, logged as unknown |
+| `0x71` | 113     | `AudioFrame`       | channel ID (1), audio chunk            | no, logged and dropped |
+| `0x72` | 114     | `WifiStatus`       | connected (1)                          | yes             |
+| `0x73` | 115     | `MoqRelayStatus`   | ready (1)                              | yes             |
+| `0x74` | 116     | `MoqChannelStatus` | channel ID (2), state (1)              | yes             |
+| `0x75` | 117     | `MoqGotObject`     | object address (18)                    | yes             |
+| `0x76` | 118     | `MoqObject`        | object address (18), payload (0 to 200) | yes            |
+| `0x77` | 119     | `CurrentTime`      | ms since 1970 (8)                      | yes             |
+
+The numbers in brackets are sizes in bytes. Tags `0x62` and `0x63` are not used here,
+as other firmware uses them for the start and end of audio.
+
+The object address says which object a message is about:
+
+| Field      | Bytes |
+|------------|-------|
+| channel ID | 2     |
+| group ID   | 8     |
+| object ID  | 8     |
+
+## MoQ Messages
+
+The usual order of the messages is:
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant NET
+    NET->>UI: WifiStatus 1
+    NET->>UI: CurrentTime
+    NET->>UI: MoqRelayStatus 1
+    loop for each channel
+        UI->>NET: MoqSetupChannel
+        NET->>UI: MoqChannelStatus
+    end
+    UI->>NET: MoqPublishObject
+    Note over UI,NET: an object arrives from the relay
+    NET->>UI: MoqGotObject
+    UI->>NET: MoqGetObject
+    NET->>UI: MoqObject
+```
+
+### MoqSetupChannel (0x64)
+
+Tells NET which track a channel ID stands for. After this, both sides use only the
+channel ID. It has to be sent before any other message that uses the channel ID. NET
+subscribes to the track, and answers with `MoqChannelStatus`.
+
+| Field                      | Bytes   | Description                           |
+|----------------------------|---------|---------------------------------------|
+| channel ID                 | 2       | chosen by the UI                      |
+| number of namespace fields | 1       | the UI sends up to 7, NET accepts 32  |
+| for each field: length     | 2       |                                       |
+| for each field: bytes      | 1 to 16 |                                       |
+| track name length          | 2       |                                       |
+| track name                 | 1 to 32 |                                       |
+
+The limits of 16 and 32 bytes are the ones of the UI. A field or a track name can not
+be empty.
+
+
+### MoqPublishObject (0x65)
+
+Asks NET to publish one object on the track of the channel. The value is the object
+address and then the payload, which is the rest of the value. NET does not answer. If
+the channel was not set up, NET logs an error and drops the object.
+
+
+The payload is the text for a chat channel, and JSON for the roster channel.
+
+### MoqGetObject (0x66)
+
+Asks NET for one object. The value is the object address. NET answers with `MoqObject`
+if the object is still in its cache. If it is not, NET only logs a warning, and the UI
+gets no answer.
+
+### MoqChannelStatus (0x74)
+
+The state of the subscription of a channel. NET sends this as the answer to
+`MoqSetupChannel`, and again each time that the state changes.
+
+| Field      | Bytes | Description          |
+|------------|-------|----------------------|
+| channel ID | 2     |                      |
+| state      | 1     | from the table below |
+
+| State | Name    | Meaning                                                      |
+|-------|---------|--------------------------------------------------------------|
+| 0     | Unused  | the channel is not set up, NET does not send this            |
+| 1     | Pending | waiting for the relay                                        |
+| 2     | Ready   | subscribed                                                   |
+| 3     | Error   | the subscription failed or the relay ended it                |
+
+### MoqGotObject (0x75)
+
+An object arrived from the relay, and is in the cache of NET. The value is the object
+address. The UI asks for the payload with `MoqGetObject`. NET drops objects that have
+a payload of more than 200 bytes, and does not tell the UI about those.
+
+### MoqObject (0x76)
+
+The answer to `MoqGetObject`. The value has the same format as the one of
+`MoqPublishObject`.
+
+## Status and Time Messages
+
+### WifiStatus (0x72)
+
+One byte, which is 1 when WiFi connected and 0 when it disconnected. NET sends this
+when it changes.
+
+### MoqRelayStatus (0x73)
+
+One byte, which is 1 when the session with the relay became ready, and 0 when it
+stopped being ready or failed to connect. The UI sets up all its channels again each
+time that it gets a 1.
+
+### CurrentTime (0x77)
+
+The time as ms since 1970, in 8 bytes. NET sends this when it gets the time from a
+server, and once a minute after that. NET does not connect to the relay before it has
+the time.
+
+## Messages That This UI Does Not Use
+
+### CircularPing (0x60 and 0x70)
+
+Tests the path through all three CPUs. The value can be any bytes, and each CPU passes
+it on without a change. `0x60` is for the path MGMT to UI to NET to MGMT, and `0x70` is
+for the path MGMT to NET to UI to MGMT.
+
+### AudioFrame (0x61 and 0x71)
+
+20 ms of audio, which is 160 bytes with 1 byte for each sample at 8 kHz. The integers
+in the chunk are little endian.
+
+The value of a frame for push to talk, which is 167 bytes:
+
+| Field        | Bytes | Description                       |
+|--------------|-------|-----------------------------------|
+| channel ID   | 1     | 0 for PTT, not a MoQ channel ID   |
+| type         | 1     | 1 for media                       |
+| last chunk   | 1     | 1 if this is the last one, else 0 |
+| audio length | 4     | 160, little endian                |
+| audio        | 160   |                                   |
+
+The value of a frame for a request to the AI, which is 171 bytes:
+
+| Field        | Bytes | Description                       |
+|--------------|-------|-----------------------------------|
+| channel ID   | 1     | 1 for PTT to the AI               |
+| type         | 1     | 2 for an AI request               |
+| request ID   | 4     | little endian                     |
+| last chunk   | 1     | 1 if this is the last one, else 0 |
+| audio length | 4     | 160, little endian                |
+| audio        | 160   |                                   |
+
+NET publishes everything after the channel ID. In the other direction it sends what it
+got from the relay after a channel ID, which is always 0 for now.
