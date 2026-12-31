@@ -2,6 +2,9 @@
 //!
 //! Placeholder for the link to the MGMT CPU. The messages are sent and received by
 //! the MgmtLink task.
+//!
+//! This is weird in that the UART is shared with console
+//!
 
 extern crate hal;
 
