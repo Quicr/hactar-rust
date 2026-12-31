@@ -20,7 +20,6 @@ use crate::moq::{
 };
 use crate::msg::Msg;
 use crate::tasks::TaskInfo;
-use hal::i2c;
 use hal::timer::{self, MicroSeconds};
 use nstd::vec::Vec;
 use nstd::{error, warn};
@@ -246,21 +245,15 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
 };
 
 /// The id of this device if there is a chat channel for it, or `None` if it can not publish.
-fn check_device_id(device_id: Result<u32, i2c::Error>) -> Option<u16> {
-    match device_id {
-        Ok(device_id) if device_id < u32::from(NUM_DEVICES) => Some(device_id as u16),
-        Ok(device_id) => {
-            error!(
-                "ChatMocha device ID {} is too big, can not publish",
-                device_id
-            );
-            None
-        }
-        Err(_) => {
-            error!("ChatMocha could not read device ID from EEPROM, can not publish");
-            None
-        }
+fn check_device_id(device_id: u32) -> Option<u16> {
+    if device_id >= u32::from(NUM_DEVICES) {
+        error!(
+            "ChatMocha device ID {} is too big, can not publish",
+            device_id
+        );
+        return None;
     }
+    Some(device_id as u16)
 }
 
 /// The id of the device that a chat channel is for, or `None` if this is not a chat channel.
@@ -553,12 +546,11 @@ mod tests {
 
     #[test]
     fn test_check_device_id() {
-        assert_eq!(check_device_id(Ok(0)), Some(0));
-        assert_eq!(check_device_id(Ok(9)), Some(9));
-        assert_eq!(check_device_id(Ok(10)), None);
+        assert_eq!(check_device_id(0), Some(0));
+        assert_eq!(check_device_id(9), Some(9));
+        assert_eq!(check_device_id(10), None);
         // the low 16 bits of this are 1
-        assert_eq!(check_device_id(Ok(0x10001)), None);
-        assert_eq!(check_device_id(Err(i2c::Error::Nack)), None);
+        assert_eq!(check_device_id(0x10001), None);
     }
 
     #[test]
@@ -568,22 +560,21 @@ mod tests {
         let mut task_data = TaskData::new();
         let mut metrics = Metrics::new();
 
-        // Returns the states of the first two chat channels after receiving `msg` and running once
+        // Returns the states of the first two channels after receiving `msg` and running once
         let mut receive = |msg: Msg| {
             recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
             ChatMochaTask {}.run(&mut sender, &mut bsp, &mut task_data, &mut metrics);
             let channels = &task_data.chat_mocha.channels;
-            (channels[1].state, channels[2].state)
+            (channels[0].state, channels[1].state)
         };
         use MoqChannelState::{Pending, Ready, Unused};
 
         // the setup is only started when the relay is ready
         assert_eq!(receive(Msg::MoqRelayStatus(false)), (Unused, Unused));
-        // The simulator has no EEPROM, but it subscribes without a device id. Only one channel
-        // is set up each time that the task runs.
+        // only one channel is set up each time that the task runs
         assert_eq!(receive(Msg::MoqRelayStatus(true)), (Pending, Unused));
         let ready = Msg::MoqChannelStatus {
-            channel_id: 1,
+            channel_id: 0,
             state: Ready,
         };
         assert_eq!(receive(ready), (Ready, Pending));
@@ -591,7 +582,7 @@ mod tests {
         // it is started again if the relay becomes ready again
         assert_eq!(receive(Msg::MoqRelayStatus(false)), (Ready, Pending));
         assert_eq!(receive(Msg::MoqRelayStatus(true)), (Pending, Unused));
-        assert_eq!(task_data.chat_mocha.device_id, None);
+        assert_eq!(task_data.chat_mocha.device_id, Some(0)); // the simulator has no EEPROM
 
         mpsc::init(); // clean up after test
     }
@@ -778,7 +769,7 @@ mod tests {
         let mut bsp = bsp::BSP::new();
         let mut task_data = TaskData::new();
         let mut metrics = Metrics::new();
-        task_data.chat_mocha.device_id = Some(0); // the simulator has no EEPROM
+        task_data.chat_mocha.device_id = Some(0);
         let mut receive =
             |msg: Msg| recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
 

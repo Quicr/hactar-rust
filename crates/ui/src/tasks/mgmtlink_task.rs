@@ -212,12 +212,8 @@ fn parse_tlv(
             sender.send(Msg::UsbConnected(connected == 1));
             MgmtLinkMessage::None
         }
-        (TAG_GET_VERSION, &[]) => match info.get_hardware_version() {
-            Ok(version) => MgmtLinkMessage::OutVersion { version },
-            Err(_) => {
-                error!("MgmtLink could not read hardware version from EEPROM");
-                MgmtLinkMessage::OutError { reason: b"eeprom" }
-            }
+        (TAG_GET_VERSION, &[]) => MgmtLinkMessage::OutVersion {
+            version: info.get_hardware_version(),
         },
         (TAG_SET_VERSION, &[a, b, c, d]) => {
             let version = u32::from_be_bytes([a, b, c, d]);
@@ -229,60 +225,35 @@ fn parse_tlv(
                     return MgmtLinkMessage::OutError { reason: b"version" };
                 }
             };
-            if info.set_hardware_version(version).is_err() {
-                error!("MgmtLink could not write hardware version to EEPROM");
-                return MgmtLinkMessage::OutError { reason: b"eeprom" };
-            }
+            info.set_hardware_version(version);
             info!("MgmtLink set hardware version {}", version);
             MgmtLinkMessage::OutAck
         }
         // The key is the secret key in the EEPROM. Never log it.
-        (TAG_GET_SFRAME_KEY, &[]) => match info.get_secret_key() {
-            Ok(key) => MgmtLinkMessage::OutSframeKey {
-                key: key.to_be_bytes(),
-            },
-            Err(_) => {
-                error!("MgmtLink could not read SFrame key from EEPROM");
-                MgmtLinkMessage::OutError { reason: b"eeprom" }
-            }
+        (TAG_GET_SFRAME_KEY, &[]) => MgmtLinkMessage::OutSframeKey {
+            key: info.get_secret_key().to_be_bytes(),
         },
         (TAG_SET_SFRAME_KEY, value) if value.len() == SFRAME_KEY_SIZE => {
             let mut key = [0; SFRAME_KEY_SIZE];
             key.copy_from_slice(value);
             // big endian, so the EEPROM holds the bytes in the order received
-            if info.set_secret_key(u128::from_be_bytes(key)).is_err() {
-                error!("MgmtLink could not write SFrame key to EEPROM");
-                return MgmtLinkMessage::OutError { reason: b"eeprom" };
-            }
+            info.set_secret_key(u128::from_be_bytes(key));
             info!("MgmtLink set SFrame key");
             MgmtLinkMessage::OutAck
         }
-        (TAG_GET_DEVICE_ID, &[]) => match info.get_device_id() {
-            Ok(device_id) => MgmtLinkMessage::OutDeviceId { device_id },
-            Err(_) => {
-                error!("MgmtLink could not read device ID from EEPROM");
-                MgmtLinkMessage::OutError { reason: b"eeprom" }
-            }
+        (TAG_GET_DEVICE_ID, &[]) => MgmtLinkMessage::OutDeviceId {
+            device_id: info.get_device_id(),
         },
         (TAG_SET_DEVICE_ID, &[a, b, c, d]) => {
             // big endian, so the EEPROM holds the bytes in the order received
             let device_id = u32::from_be_bytes([a, b, c, d]);
-            if info.set_device_id(device_id).is_err() {
-                error!("MgmtLink could not write device ID to EEPROM");
-                return MgmtLinkMessage::OutError { reason: b"eeprom" };
-            }
+            info.set_device_id(device_id);
             info!("MgmtLink set device ID {}", device_id);
             MgmtLinkMessage::OutAck
         }
         // This is part of the seed of the random number generator. Never log it.
-        (TAG_GET_EXTRA_RANDOM, &[]) => match info.get_extra_random() {
-            Ok(extra_random) => MgmtLinkMessage::OutExtraRandom {
-                extra_random: extra_random.to_be_bytes(),
-            },
-            Err(_) => {
-                error!("MgmtLink could not read extra random from EEPROM");
-                MgmtLinkMessage::OutError { reason: b"eeprom" }
-            }
+        (TAG_GET_EXTRA_RANDOM, &[]) => MgmtLinkMessage::OutExtraRandom {
+            extra_random: info.get_extra_random().to_be_bytes(),
         },
         // The random number generator only uses the new value after a restart
         (TAG_SET_EXTRA_RANDOM, value) if value.len() == EXTRA_RANDOM_SIZE => {
@@ -290,10 +261,7 @@ fn parse_tlv(
             extra_random.copy_from_slice(value);
             // big endian, so the EEPROM holds the bytes in the order received
             let extra_random = u128::from_be_bytes(extra_random);
-            if info.set_extra_random(extra_random).is_err() {
-                error!("MgmtLink could not write extra random to EEPROM");
-                return MgmtLinkMessage::OutError { reason: b"eeprom" };
-            }
+            info.set_extra_random(extra_random);
             info!("MgmtLink set extra random");
             MgmtLinkMessage::OutAck
         }
@@ -439,12 +407,14 @@ mod tests {
         assert!(parse(60, &[2]) == sent(Msg::None));
         assert!(parse(60, &[]) == sent(Msg::None));
 
-        // The simulator has no EEPROM, so valid requests get as far as that.
-        assert!(parse(34, &[]) == failed(b"eeprom"));
+        // The simulator has no EEPROM, so all the values are 0 and setting them does nothing
+        let replied = |reply: MgmtLinkMessage| (Msg::None, reply);
+        let ack = || replied(MgmtLinkMessage::OutAck);
+        assert!(parse(34, &[]) == replied(MgmtLinkMessage::OutVersion { version: 0 }));
         assert!(parse(34, &[1]) == failed(b"length"));
-        assert!(parse(35, &[0, 0, 0, 19]) == failed(b"eeprom"));
-        assert!(parse(35, &[0, 0, 0, 12]) == failed(b"eeprom"));
-        assert!(parse(35, &[0, 0, 0, 200]) == failed(b"eeprom"));
+        assert!(parse(35, &[0, 0, 0, 19]) == ack());
+        assert!(parse(35, &[0, 0, 0, 12]) == ack());
+        assert!(parse(35, &[0, 0, 0, 200]) == ack());
         assert!(parse(35, &[0, 0, 0, 0]) == failed(b"version"));
         assert!(parse(35, &[0, 0, 0, 11]) == failed(b"version"));
         assert!(parse(35, &[0, 0, 0, 201]) == failed(b"version"));
@@ -454,22 +424,27 @@ mod tests {
         assert!(parse(35, &[0, 1, 0, 0]) == failed(b"version"));
         assert!(parse(35, &[0, 19]) == failed(b"length"));
 
-        assert!(parse(0x24, &[]) == failed(b"eeprom"));
+        assert!(parse(0x24, &[]) == replied(MgmtLinkMessage::OutSframeKey { key: [0; 16] }));
         assert!(parse(0x24, &[1]) == failed(b"length"));
-        assert!(parse(0x25, &[7; 16]) == failed(b"eeprom"));
+        assert!(parse(0x25, &[7; 16]) == ack());
         assert!(parse(0x25, &[7; 15]) == failed(b"length"));
         assert!(parse(0x25, &[]) == failed(b"length"));
 
-        assert!(parse(0x3D, &[]) == failed(b"eeprom"));
+        assert!(parse(0x3D, &[]) == replied(MgmtLinkMessage::OutDeviceId { device_id: 0 }));
         assert!(parse(0x3D, &[1]) == failed(b"length"));
-        assert!(parse(0x3E, &[1, 2, 3, 4]) == failed(b"eeprom"));
+        assert!(parse(0x3E, &[1, 2, 3, 4]) == ack());
         assert!(parse(0x3E, &[1, 2, 3]) == failed(b"length"));
         assert!(parse(0x3E, &[1, 2, 3, 4, 5]) == failed(b"length"));
         assert!(parse(0x3E, &[]) == failed(b"length"));
 
-        assert!(parse(0x3F, &[]) == failed(b"eeprom"));
+        assert!(
+            parse(0x3F, &[])
+                == replied(MgmtLinkMessage::OutExtraRandom {
+                    extra_random: [0; 16]
+                })
+        );
         assert!(parse(0x3F, &[1]) == failed(b"length"));
-        assert!(parse(0x40, &[7; 16]) == failed(b"eeprom"));
+        assert!(parse(0x40, &[7; 16]) == ack());
         assert!(parse(0x40, &[7; 15]) == failed(b"length"));
         assert!(parse(0x40, &[]) == failed(b"length"));
 
@@ -495,6 +470,6 @@ mod tests {
             extra_random: [7; 16],
         });
         send(MgmtLinkMessage::OutAck);
-        send(MgmtLinkMessage::OutError { reason: b"eeprom" });
+        send(MgmtLinkMessage::OutError { reason: b"length" });
     }
 }

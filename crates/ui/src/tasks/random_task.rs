@@ -83,21 +83,13 @@ pub fn init(bsp: &mut bsp::BSP, task_data: &mut TaskData) {
     let nonce: [u8; 16] = hardware_entropy(bsp);
 
     // get device id from info
-    let device_id = match bsp.info.get_device_id() {
-        Ok(id) => id.to_be_bytes(),
-        Err(_) if bsp::board::info::HAS_I2C1 => panic!("Device ID not available"),
-        Err(_) => [0; 4], // this board has no EEPROM to keep it in
-    };
+    let device_id = bsp.info.get_device_id().to_be_bytes();
 
     task_data.random.drbg = Some(HmacDrbg::new(&entropy, &nonce, &device_id));
 
     // The extra random value never changes but adds to the entropy and helps
     // backstop a broken hardware random number generator
-    let config_entropy = match bsp.info.get_extra_random() {
-        Ok(extra) => extra.to_be_bytes(),
-        Err(_) if bsp::board::info::HAS_I2C1 => panic!("Extra random value not available"),
-        Err(_) => [0; 16],
-    };
+    let config_entropy = bsp.info.get_extra_random().to_be_bytes();
     // update entropy
     task_data
         .random

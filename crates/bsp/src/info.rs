@@ -6,6 +6,8 @@
 //! It includes methods for getting and setting the device ID, secret key, extra
 //! random value, and hardware version.
 //!
+//! All of them log an error and panic if the EEPROM can not be read or written. On a board that
+//! has no EEPROM, all the fields are 0 and setting them does nothing.
 //!
 //! ## Functions
 //!
@@ -63,8 +65,7 @@ impl crate::info::Info {
         crate::info::Info {}
     }
 
-    /// Checks that the M24C02 EEPROM is connected, logs the result, and formats
-    /// the EEPROM if it is blank.
+    /// Checks that the M24C02 EEPROM is connected, and formats it if it is blank.
     #[inline(never)]
     pub fn init(&self) {
         if !board::info::HAS_I2C1 {
@@ -72,121 +73,147 @@ impl crate::info::Info {
         }
 
         let mut config_format = [0u8; 1];
-        match read(CONFIG_FORMAT_OFFSET, &mut config_format) {
-            Ok(()) => (),
-            Err(i2c::Error::Nack) => error!("M24C02 EEPROM not found: no acknowledge"),
-            Err(i2c::Error::Bus) => error!("M24C02 EEPROM check failed: I2C bus error"),
-            Err(i2c::Error::Timeout) => error!("M24C02 EEPROM check failed: I2C timeout"),
-        }
-
-        // If the read failed this is still 0, so the EEPROM is left alone
+        read(CONFIG_FORMAT_OFFSET, &mut config_format);
         if config_format[0] == CONFIG_FORMAT_BLANK {
-            if self.format().is_ok() {
-                warn!("M24C02 EEPROM was blank, formatted it");
-            }
+            self.format();
+            warn!("M24C02 EEPROM was blank, formatted it");
         }
     }
 
     /// Sets the config format to 1 and all the other fields to 0. This erases
     /// the secret key.
     #[inline(never)]
-    pub fn format(&self) -> Result<(), i2c::Error> {
+    pub fn format(&self) {
         // Write the config format last. If power is lost part way through a
         // blank EEPROM still looks blank, and is formatted at the next start.
         let zeros = [0u8; CONFIG_END - HARDWARE_VERSION_OFFSET];
-        write(HARDWARE_VERSION_OFFSET, &zeros)?;
-        write(CONFIG_FORMAT_OFFSET, &[CONFIG_FORMAT])
+        write(HARDWARE_VERSION_OFFSET, &zeros);
+        write(CONFIG_FORMAT_OFFSET, &[CONFIG_FORMAT]);
     }
 
     /// Retrieves the device ID.
     ///
     /// # Returns
-    /// A `u32` representing the device ID, or an error if the EEPROM could not
-    /// be read.
-    pub fn get_device_id(&self) -> Result<u32, i2c::Error> {
+    /// A `u32` representing the device ID.
+    pub fn get_device_id(&self) -> u32 {
         let mut data = [0u8; 4];
-        read(DEVICE_ID_OFFSET, &mut data)?;
-        Ok(u32::from_be_bytes(data))
+        read(DEVICE_ID_OFFSET, &mut data);
+        u32::from_be_bytes(data)
     }
 
     /// Sets the device ID and stores it in EEPROM.
     ///
     /// # Arguments
     /// * `device_id` - A `u32` representing the new device ID.
-    pub fn set_device_id(&self, device_id: u32) -> Result<(), i2c::Error> {
-        write(DEVICE_ID_OFFSET, &device_id.to_be_bytes())
+    pub fn set_device_id(&self, device_id: u32) {
+        write(DEVICE_ID_OFFSET, &device_id.to_be_bytes());
     }
 
     /// Retrieves the secret key.
     ///
     /// # Returns
-    /// A `u128` representing the secret key, or an error if the EEPROM could not
-    /// be read. The key is 0 if it has not been set since the last format.
-    pub fn get_secret_key(&self) -> Result<u128, i2c::Error> {
+    /// A `u128` representing the secret key. It is 0 if it has not been set
+    /// since the last format.
+    pub fn get_secret_key(&self) -> u128 {
         let mut data = [0u8; 16];
-        read(SECRET_KEY_OFFSET, &mut data)?;
-        Ok(u128::from_be_bytes(data))
+        read(SECRET_KEY_OFFSET, &mut data);
+        u128::from_be_bytes(data)
     }
 
     /// Retrieves some extra static random value stored in EEPROM.
     ///
     /// # Returns
-    /// A `u128` representing the extra random value, or an error if the EEPROM
-    /// could not be read.
-    pub fn get_extra_random(&self) -> Result<u128, i2c::Error> {
+    /// A `u128` representing the extra random value.
+    pub fn get_extra_random(&self) -> u128 {
         let mut data = [0u8; 16];
-        read(EXTRA_RANDOM_OFFSET, &mut data)?;
-        Ok(u128::from_be_bytes(data))
+        read(EXTRA_RANDOM_OFFSET, &mut data);
+        u128::from_be_bytes(data)
     }
 
     /// Sets the extra static random value and stores it in EEPROM.
     ///
     /// # Arguments
     /// * `extra_random` - A `u128` representing the new extra random value.
-    pub fn set_extra_random(&self, extra_random: u128) -> Result<(), i2c::Error> {
-        write(EXTRA_RANDOM_OFFSET, &extra_random.to_be_bytes())
+    pub fn set_extra_random(&self, extra_random: u128) {
+        write(EXTRA_RANDOM_OFFSET, &extra_random.to_be_bytes());
     }
 
     /// Sets the secret key and stores it in EEPROM.
     ///
     /// # Arguments
     /// * `key` - A `u128` representing the new secret key.
-    pub fn set_secret_key(&self, key: u128) -> Result<(), i2c::Error> {
-        write(SECRET_KEY_OFFSET, &key.to_be_bytes())
+    pub fn set_secret_key(&self, key: u128) {
+        write(SECRET_KEY_OFFSET, &key.to_be_bytes());
     }
 
     /// Retrieves the hardware version.
     ///
     /// # Returns
-    /// A `u16` representing the hardware version, or an error if the EEPROM
-    /// could not be read.
-    pub fn get_hardware_version(&self) -> Result<u16, i2c::Error> {
+    /// A `u16` representing the hardware version.
+    pub fn get_hardware_version(&self) -> u16 {
         let mut data = [0u8; 2];
-        read(HARDWARE_VERSION_OFFSET, &mut data)?;
-        Ok(u16::from_be_bytes(data))
+        read(HARDWARE_VERSION_OFFSET, &mut data);
+        u16::from_be_bytes(data)
     }
 
     /// Sets the hardware version and stores it in EEPROM.
     ///
     /// # Arguments
     /// * `version` - A `u16` representing the new hardware version.
-    pub fn set_hardware_version(&self, version: u16) -> Result<(), i2c::Error> {
-        write(HARDWARE_VERSION_OFFSET, &version.to_be_bytes())
+    pub fn set_hardware_version(&self, version: u16) {
+        write(HARDWARE_VERSION_OFFSET, &version.to_be_bytes());
     }
 }
 
-// Reads from the EEPROM on this board.
-fn read(offset: usize, data: &mut [u8]) -> Result<(), i2c::Error> {
+// Reads from the EEPROM on this board. Panics if that fails.
+fn read(offset: usize, data: &mut [u8]) {
     if !board::info::HAS_I2C1 {
-        return Err(i2c::Error::Nack); // no EEPROM to answer
+        data.fill(0); // no EEPROM
+        return;
     }
-    m24c02::read(board::info::M24C02_ADDR, offset, data)
+    if let Err(err) = m24c02::read(board::info::M24C02_ADDR, offset, data) {
+        fail(err);
+    }
 }
 
-// Writes to the EEPROM on this board.
-fn write(offset: usize, data: &[u8]) -> Result<(), i2c::Error> {
+// Writes to the EEPROM on this board. Panics if that fails.
+fn write(offset: usize, data: &[u8]) {
     if !board::info::HAS_I2C1 {
-        return Err(i2c::Error::Nack); // no EEPROM to answer
+        return; // no EEPROM
     }
-    m24c02::write(board::info::M24C02_ADDR, offset, data)
+    if let Err(err) = m24c02::write(board::info::M24C02_ADDR, offset, data) {
+        fail(err);
+    }
+}
+
+// Logs the error, as the panic handler does not print anything, and panics.
+#[inline(never)]
+fn fail(err: i2c::Error) -> ! {
+    match err {
+        i2c::Error::Nack => error!("M24C02 EEPROM failed: no acknowledge"),
+        i2c::Error::Bus => error!("M24C02 EEPROM failed: I2C bus error"),
+        i2c::Error::Timeout => error!("M24C02 EEPROM failed: I2C timeout"),
+    }
+    panic!("M24C02 EEPROM failed");
+}
+
+#[cfg(all(test, feature = "board-sim"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_no_eeprom() {
+        // the simulator has no EEPROM, so nothing is stored and nothing panics
+        let info = Info::new();
+        info.init();
+        info.format();
+        info.set_device_id(7);
+        info.set_secret_key(7);
+        info.set_extra_random(7);
+        info.set_hardware_version(7);
+        assert_eq!(info.get_device_id(), 0);
+        assert_eq!(info.get_secret_key(), 0);
+        assert_eq!(info.get_extra_random(), 0);
+        assert_eq!(info.get_hardware_version(), 0);
+    }
 }

@@ -112,8 +112,8 @@ For now the user ID is the device ID, and both are integers. It is published aga
 each time that the relay becomes ready. NET sends it back, and that is ignored.
 
 Text that the user enters is only published on the channel for the device ID in
-the EEPROM of this device. With any other device ID, or if it can not be read,
-the device can still receive messages but not send them, and has no roster track.
+the EEPROM of this device. With any other device ID, the device can still receive
+messages but not send them, and has no roster track.
 
 ### Outbound Audio Data Flow
 
