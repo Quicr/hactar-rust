@@ -541,31 +541,7 @@ UI to MGMT:
 The numbers in brackets are sizes in bytes. Any request except `Ping` gets an `Error`
 instead if its value has the wrong length, and so does a `SetVersion` that is out of range.
 
-Seventeen messages have new tags, from `0x80`, that are not used for anything else on any link.
-The code has not been changed to use these yet:
-
-| Message                | New tag | Tag in the code now |
-|------------------------|---------|---------------------|
-| `SetExtraRandom`       | `0x80`  | `0x40`              |
-| `GetDeviceId`          | `0x81`  | `0x3D`              |
-| `GetMicPreamp`         | `0x82`  | `0x30`              |
-| `MicPreamp`            | `0x83`  | `0x3B`              |
-| `SetAudioTransmitMode` | `0x84`  | `0x34`              |
-| `SetMicPreamp`         | `0x85`  | `0x31`              |
-| `AdjMicPreamp`         | `0x86`  | `0x32`              |
-| `GetAudioTransmitMode` | `0x87`  | `0x33`              |
-| `GetAudioReceivedPath` | `0x88`  | `0x35`              |
-| `SetAudioReceivedPath` | `0x89`  | `0x36`              |
-| `AudioFrame`           | `0x8A`  | `0x37`              |
-| `AudioStart`           | `0x8B`  | `0x38`              |
-| `AudioEnd`             | `0x8C`  | `0x39`              |
-| `BlasterSend`          | `0x8D`  | `0x3A`              |
-| `UsbConnected`         | `0x8E`  | `0x3C`              |
-| `SetDeviceId`          | `0x8F`  | `0x3E`              |
-| `GetExtraRandom`       | `0x90`  | `0x3F`              |
-
-All of these are from MGMT to UI, except `MicPreamp`. The `AudioFrame`, `AudioStart` and
-`AudioEnd` messages from the UI keep their tags.
+The tags from `0x80` are shared by both directions, and are not used on any other link.
 
 ## Requests to the UI
 

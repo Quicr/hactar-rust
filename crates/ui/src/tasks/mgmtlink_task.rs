@@ -38,11 +38,11 @@ const TAG_SET_VERSION: u16 = 35; // 4 bytes, big endian u32 in VALID_VERSIONS
 const TAG_GET_SFRAME_KEY: u16 = 0x24; // no data
 const TAG_SET_SFRAME_KEY: u16 = 0x25; // SFRAME_KEY_SIZE bytes
 const TAG_BATTERY_LEVEL: u16 = 59; // 1 byte, 0 to 100
-const TAG_USB_CONNECTED: u16 = 60; // 1 byte, 0 or 1
-const TAG_GET_DEVICE_ID: u16 = 0x3D; // no data
-const TAG_SET_DEVICE_ID: u16 = 0x3E; // 4 bytes, big endian u32
-const TAG_GET_EXTRA_RANDOM: u16 = 0x3F; // no data
-const TAG_SET_EXTRA_RANDOM: u16 = 0x40; // EXTRA_RANDOM_SIZE bytes
+const TAG_USB_CONNECTED: u16 = 0x8E; // 1 byte, 0 or 1
+const TAG_GET_DEVICE_ID: u16 = 0x81; // no data
+const TAG_SET_DEVICE_ID: u16 = 0x8F; // 4 bytes, big endian u32
+const TAG_GET_EXTRA_RANDOM: u16 = 0x90; // no data
+const TAG_SET_EXTRA_RANDOM: u16 = 0x80; // EXTRA_RANDOM_SIZE bytes
 
 /// Tags of the TLVs sent to MGMT.
 const TAG_PONG: u16 = 0x30; // the data from the ping
@@ -402,10 +402,10 @@ mod tests {
         assert!(parse(59, &[]) == sent(Msg::None));
         assert!(parse(59, &[1, 2]) == sent(Msg::None));
 
-        assert!(parse(60, &[0]) == sent(Msg::UsbConnected(false)));
-        assert!(parse(60, &[1]) == sent(Msg::UsbConnected(true)));
-        assert!(parse(60, &[2]) == sent(Msg::None));
-        assert!(parse(60, &[]) == sent(Msg::None));
+        assert!(parse(0x8E, &[0]) == sent(Msg::UsbConnected(false)));
+        assert!(parse(0x8E, &[1]) == sent(Msg::UsbConnected(true)));
+        assert!(parse(0x8E, &[2]) == sent(Msg::None));
+        assert!(parse(0x8E, &[]) == sent(Msg::None));
 
         // The simulator has no EEPROM, so all the values are 0 and setting them does nothing
         let replied = |reply: MgmtLinkMessage| (Msg::None, reply);
@@ -430,23 +430,23 @@ mod tests {
         assert!(parse(0x25, &[7; 15]) == failed(b"length"));
         assert!(parse(0x25, &[]) == failed(b"length"));
 
-        assert!(parse(0x3D, &[]) == replied(MgmtLinkMessage::OutDeviceId { device_id: 0 }));
-        assert!(parse(0x3D, &[1]) == failed(b"length"));
-        assert!(parse(0x3E, &[1, 2, 3, 4]) == ack());
-        assert!(parse(0x3E, &[1, 2, 3]) == failed(b"length"));
-        assert!(parse(0x3E, &[1, 2, 3, 4, 5]) == failed(b"length"));
-        assert!(parse(0x3E, &[]) == failed(b"length"));
+        assert!(parse(0x81, &[]) == replied(MgmtLinkMessage::OutDeviceId { device_id: 0 }));
+        assert!(parse(0x81, &[1]) == failed(b"length"));
+        assert!(parse(0x8F, &[1, 2, 3, 4]) == ack());
+        assert!(parse(0x8F, &[1, 2, 3]) == failed(b"length"));
+        assert!(parse(0x8F, &[1, 2, 3, 4, 5]) == failed(b"length"));
+        assert!(parse(0x8F, &[]) == failed(b"length"));
 
         assert!(
-            parse(0x3F, &[])
+            parse(0x90, &[])
                 == replied(MgmtLinkMessage::OutExtraRandom {
                     extra_random: [0; 16]
                 })
         );
-        assert!(parse(0x3F, &[1]) == failed(b"length"));
-        assert!(parse(0x40, &[7; 16]) == ack());
-        assert!(parse(0x40, &[7; 15]) == failed(b"length"));
-        assert!(parse(0x40, &[]) == failed(b"length"));
+        assert!(parse(0x90, &[1]) == failed(b"length"));
+        assert!(parse(0x80, &[7; 16]) == ack());
+        assert!(parse(0x80, &[7; 15]) == failed(b"length"));
+        assert!(parse(0x80, &[]) == failed(b"length"));
 
         assert!(parse(999, &[1]) == sent(Msg::None));
 
