@@ -43,6 +43,11 @@ impl Clock {
         self.unix_us
     }
 
+    /// The time in milliseconds since 1970.
+    pub fn unix_ms(&self) -> Option<u64> {
+        self.unix_us.map(|time| time / 1000)
+    }
+
     /// The time in seconds since 1970.
     pub fn unix_seconds(&self) -> Option<u64> {
         self.unix_us.map(|time| time / 1_000_000)

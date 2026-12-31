@@ -22,6 +22,7 @@ mod clock;
 mod dispatch;
 mod fib;
 mod font;
+mod json;
 mod metrics;
 mod moq;
 mod msg;

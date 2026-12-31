@@ -98,16 +98,22 @@ flowchart LR
     C -->|print| J[Render]
 ```
 
-### Chat Channels
+### Chat and Roster Channels
 
-There is a MoQ channel for each device ID from 0 to 9, and the channel ID is
-the same as the device ID. When the relay becomes ready, ChatMocha sets up all
-10 channels, one each time that it runs, and NET subscribes to them. Messages
-from any of them are printed with the device ID in front, such as `3< Hello`.
+MoQ channel 0 is the roster track of this device. Channels 1 to 10 are the chat
+tracks of the devices with ID 0 to 9, so the channel ID is the device ID plus 1.
+When the relay becomes ready, ChatMocha sets up all 11 channels, one each time
+that it runs, and NET subscribes to them. Messages from any of the chat channels
+are printed with the device ID in front, such as `3< Hello`.
+
+After that, and once NET has sent the time, ChatMocha publishes one roster object.
+It is JSON with the user ID, display name, device ID, time of joining and status.
+For now the user ID is the device ID, and both are integers. It is published again
+each time that the relay becomes ready. NET sends it back, and that is ignored.
 
 Text that the user enters is only published on the channel for the device ID in
 the EEPROM of this device. With any other device ID, or if it can not be read,
-the device can still receive messages but not send them.
+the device can still receive messages but not send them, and has no roster track.
 
 ### Outbound Audio Data Flow
 
