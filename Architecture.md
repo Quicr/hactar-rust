@@ -105,8 +105,8 @@ MoQ channel 0 is the roster track of this device. Channels 1 to 10 are the chat
 tracks of the devices with ID 0 to 9, so the channel ID is the device ID plus 1.
 When the relay becomes ready, ChatMocha sets up all 11 channels, one each time
 that it runs, with a `MoqSetupChannel` message that NetLink sends to NET. NET
-subscribes to them. Messages from any of the chat channels
-are printed with the device ID in front, such as `3< Hello`.
+subscribes to them. Messages from any of the chat channels are printed with the
+device ID in front, such as `3< Hello`.
 
 After that, and once NET has sent the time, ChatMocha publishes one roster object.
 It is JSON with the user ID, display name, device ID, time of joining and status.

@@ -17,7 +17,7 @@ const SYNC_WORD: [u8; 4] = *b"LINK";
 const RX_HEADER_SIZE: usize = 6;
 
 /// The most data kept from a TLV from NET. Longer values are skipped.
-const MAX_RX_DATA: usize = moq::MAX_VALUE_SIZE;
+const MAX_RX_DATA: usize = MAX_VALUE_SIZE;
 
 /// The most TLVs handled each time the task runs. The rest wait in the UART receive ring
 /// buffer, as sending more messages than the message queue can hold is a panic.
@@ -30,8 +30,26 @@ const MAX_TLV_LEN: u32 = 255;
 const TAG_AUDIO_FRAME: u16 = 113; // variable length, not handled yet
 const TAG_WIFI_STATUS: u16 = 114; // 1 byte, 0 or 1
 const TAG_MOQ_RELAY_STATUS: u16 = 115; // 1 byte, 0 or 1
-// The other MoQ messages are in moq.rs
 const TAG_CURRENT_TIME: u16 = 119; // 8 bytes, ms since 1970
+
+/// Tags of the TLVs sent to NET. 0x62 and 0x63 are used by other firmware for this link.
+pub const TAG_MOQ_SETUP_CHANNEL: u16 = 0x64;
+pub const TAG_MOQ_PUBLISH_OBJECT: u16 = 0x65;
+pub const TAG_MOQ_GET_OBJECT: u16 = 0x66;
+
+/// Tags of the TLVs from NET that `moq::decode` handles.
+pub const TAG_MOQ_CHANNEL_STATUS: u16 = 0x74;
+pub const TAG_MOQ_GOT_OBJECT: u16 = 0x75;
+pub const TAG_MOQ_OBJECT: u16 = 0x76;
+
+/// The most bytes in a whole message, including the sync word, tag and length.
+pub const MAX_MESSAGE_SIZE: usize = 255;
+
+/// Size of the sync word, tag and length
+const HEADER_SIZE: usize = 4 + 2 + 4;
+
+/// The most bytes in the value of a message.
+pub const MAX_VALUE_SIZE: usize = MAX_MESSAGE_SIZE - HEADER_SIZE;
 
 /// Which part of a TLV the next byte belongs to.
 #[derive(Copy, Clone)]
@@ -143,7 +161,7 @@ fn parse_tlv(tag: u16, len: u32, rx_data: &[u8; MAX_RX_DATA], msg: &mut crate::m
         (TAG_WIFI_STATUS | TAG_MOQ_RELAY_STATUS | TAG_CURRENT_TIME, _) => {
             error!("NetLink invalid data for tag={} len={}", tag, len);
         }
-        (moq::TAG_MOQ_CHANNEL_STATUS | moq::TAG_MOQ_GOT_OBJECT | moq::TAG_MOQ_OBJECT, value) => {
+        (TAG_MOQ_CHANNEL_STATUS | TAG_MOQ_GOT_OBJECT | TAG_MOQ_OBJECT, value) => {
             match value.and_then(|value| moq::decode(tag, value)) {
                 Some(message) => msg.send(message),
                 None => error!("NetLink invalid data for tag={} len={}", tag, len),
@@ -180,7 +198,7 @@ fn write_setup_channel(
 
     write_header(
         out,
-        moq::TAG_MOQ_SETUP_CHANNEL,
+        TAG_MOQ_SETUP_CHANNEL,
         2 + 1 + fields_size + 2 + track_name.len(),
     );
     write_bytes(out, &channel_id.to_be_bytes());
@@ -238,7 +256,7 @@ fn write_msg(out: &mut impl FnMut(u8), msg: &Msg) {
             payload,
         } => write_object(
             out,
-            moq::TAG_MOQ_PUBLISH_OBJECT,
+            TAG_MOQ_PUBLISH_OBJECT,
             *channel_id,
             *group_id,
             *object_id,
@@ -250,7 +268,7 @@ fn write_msg(out: &mut impl FnMut(u8), msg: &Msg) {
             object_id,
         } => write_object(
             out,
-            moq::TAG_MOQ_GET_OBJECT,
+            TAG_MOQ_GET_OBJECT,
             *channel_id,
             *group_id,
             *object_id,
@@ -395,7 +413,7 @@ mod tests {
         let longest = setup_bytes(1, &[&[b'n'; 16][..]; 7], &[b't'; 32]);
         assert_eq!(longest[..10], *b"LINK\0\x64\0\0\0\xA3");
         assert_eq!(longest.len(), 10 + 0xA3);
-        assert!(longest.len() <= moq::MAX_MESSAGE_SIZE);
+        assert!(longest.len() <= MAX_MESSAGE_SIZE);
     }
 
     #[test]
@@ -431,7 +449,7 @@ mod tests {
         let longest = publish(&[b'p'; 200]);
         assert_eq!(longest[..10], *b"LINK\0\x65\0\0\0\xDA");
         assert_eq!(longest.len(), 10 + 0xDA);
-        assert!(longest.len() <= moq::MAX_MESSAGE_SIZE);
+        assert!(longest.len() <= MAX_MESSAGE_SIZE);
     }
 
     #[test]

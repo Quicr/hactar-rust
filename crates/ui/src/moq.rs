@@ -14,7 +14,7 @@
 //!
 //! Each message is a TLV on the serial link: the sync word, a 16 bit tag, a 32 bit length
 //! and then the value. All integers are big endian. A whole message is at most
-//! `MAX_MESSAGE_SIZE` bytes.
+//! `MAX_MESSAGE_SIZE` bytes, see `netlink_task`.
 //!
 //! | Message            | Direction | Tag  | Value                                                 |
 //! |--------------------|-----------|------|-------------------------------------------------------|
@@ -41,26 +41,10 @@
 //! NET does not reply to `MoqSetupChannel`.
 
 use crate::msg::Msg;
+use crate::tasks::netlink_task::{
+    MAX_VALUE_SIZE, TAG_MOQ_CHANNEL_STATUS, TAG_MOQ_GOT_OBJECT, TAG_MOQ_OBJECT,
+};
 use nstd::vec::Vec;
-
-/// Tags of the TLVs sent to NET. 0x62 and 0x63 are used by other firmware for this link.
-pub const TAG_MOQ_SETUP_CHANNEL: u16 = 0x64;
-pub const TAG_MOQ_PUBLISH_OBJECT: u16 = 0x65;
-pub const TAG_MOQ_GET_OBJECT: u16 = 0x66;
-
-/// Tags of the TLVs from NET.
-pub const TAG_MOQ_CHANNEL_STATUS: u16 = 0x74;
-pub const TAG_MOQ_GOT_OBJECT: u16 = 0x75;
-pub const TAG_MOQ_OBJECT: u16 = 0x76;
-
-/// The most bytes in a whole message, including the sync word, tag and length.
-pub const MAX_MESSAGE_SIZE: usize = 255;
-
-/// Size of the sync word, tag and length
-const HEADER_SIZE: usize = 4 + 2 + 4;
-
-/// The most bytes in the value of a message.
-pub const MAX_VALUE_SIZE: usize = MAX_MESSAGE_SIZE - HEADER_SIZE;
 
 /// The most fields in a track namespace. MOQT allows 32, but MOCHA chat uses 7. With more than
 /// this, `MoqSetupChannel` would make every `Msg` bigger.
