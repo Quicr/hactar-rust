@@ -56,7 +56,6 @@ const HARDWARE_VERSION_OFFSET: usize = 1;
 const DEVICE_ID_OFFSET: usize = 3;
 const SECRET_KEY_OFFSET: usize = 7;
 const EXTRA_RANDOM_OFFSET: usize = 23;
-const CONFIG_END: usize = 39;
 
 /// Config format of the layout above.
 const CONFIG_FORMAT: u8 = 1;
@@ -101,15 +100,13 @@ impl crate::info::Info {
     /// the secret key.
     #[inline(never)]
     pub fn format(&self) {
-        self.hardware_version.set(None);
-        self.device_id.set(None);
-        self.secret_key.set(None);
-        self.extra_random.set(None);
+        self.set_hardware_version(0);
+        self.set_device_id(0);
+        self.set_secret_key(0);
+        self.set_extra_random(0);
 
         // Write the config format last. If power is lost part way through a
         // blank EEPROM still looks blank, and is formatted at the next start.
-        let zeros = [0u8; CONFIG_END - HARDWARE_VERSION_OFFSET];
-        write(HARDWARE_VERSION_OFFSET, &zeros);
         write(CONFIG_FORMAT_OFFSET, &[CONFIG_FORMAT]);
     }
 
