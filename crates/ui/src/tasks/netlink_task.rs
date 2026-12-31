@@ -33,6 +33,38 @@ const TAG_MOQ_RELAY_STATUS: u16 = 115; // 1 byte, 0 or 1
 // The other MoQ messages are in moq.rs
 const TAG_CURRENT_TIME: u16 = 119; // 8 bytes, ms since 1970
 
+/// Enum representing different types of NetLink messages.
+#[allow(dead_code)] // TODO - remove once something uses this
+pub enum NetLinkMessage {
+    None,
+    OutMoqObject {
+        object_id: u32,
+        group_id: u32,
+        key_id: u32,
+        track_alias: u128,
+
+        enc_data_len: u32,
+        enc_data: [u32; 64],
+    },
+    InMoqObject {
+        object_id: u32,
+        group_id: u32,
+        key_id: u32,
+        track_alias: u128,
+
+        enc_data_len: u32,
+        enc_data: [u32; 64],
+    },
+    FetchMoqObject {
+        object_id: u32,
+        group_id: u32,
+        track_id: u128,
+    },
+    SubMoqObject {
+        track_alias: u128,
+    },
+}
+
 /// Which part of a TLV the next byte belongs to.
 #[derive(Copy, Clone)]
 enum RxState {
