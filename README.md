@@ -50,6 +50,25 @@ cargo run -- monitor ui
 
 To exit screen, hit ESC
 
+## Decoding a Backtrace
+
+When the UI panics, `ctl` shows a line starting with `ERROR BT` that lists code addresses.
+To turn them into function names and lines, install the `addr2line` tool once:
+
+```sh
+cargo install addr2line --features bin
+```
+
+Then, from the main directory, give it the addresses and the ELF file of the exact build
+on the board:
+
+```sh
+addr2line -afipCe target/thumbv7em-none-eabihf/debug/ui 08001097 08001d1b 0800deaf
+```
+
+Don't use `arm-none-eabi-addr2line`, as it often leaves out the line for the first address.
+See "Panics and Faults" in Architecture.md for details.
+
 
 # Running with GDB
 

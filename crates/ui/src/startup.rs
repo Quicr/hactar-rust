@@ -46,6 +46,7 @@ fn panic(panic: &PanicInfo) -> ! {
         // need core::fmt.
         let text = panic.message().as_str().unwrap_or("(formatted message)");
         nstd::error!("PANIC {}:{}: {}", file.as_bytes(), line, text.as_bytes());
+        crate::crash::backtrace();
     }
     loop {
         core::hint::spin_loop();
@@ -116,6 +117,7 @@ pub extern "C" fn Default_Handler() {
             crate::crash::hex(hal::read!(SCB.hfsr)),
             crate::crash::hex(hal::read!(SCB.bfar)),
         );
+        crate::crash::backtrace();
     }
     // a fault or an unexpected interrupt is a failure
     semihost::exit(1);

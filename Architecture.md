@@ -653,8 +653,24 @@ One line of the log of the UI, without a line ending. It is at most 128 bytes.
 
 ## Panics and Faults
 
-When the UI panics or the CPU has a fault, it turns the LED red, sends one last `Log`
-message and then stops until it is reset. 
+When the UI panics or the CPU has a fault, it turns the LED red, sends its last `Log`
+messages and then stops until it is reset.
+
+The first message says what happened, and is followed by one or two with a backtrace, such
+as `ERROR BT 08001097 08001d1b 0800deaf`. It has the function  
+addresses in hex.
+
+The `addr2line` crate shows the function and line of each address. Install it once, and then
+give it the addresses and the ELF file, which has to be from the exact same build:
+
+```sh
+addr2line -afipCe target/thumbv7em-none-eabihf/debug/ui 08001097 08001d1b 0800deaf
+```
+
+Do not use `arm-none-eabi-addr2line`, as it often has no line for the first address.
+
+The addresses are found with frame pointers, which `crates/ui/.cargo/config.toml` turns on.
+If the stack is damaged, the backtrace can be short or missing.
 
 ## Reports from MGMT
 
