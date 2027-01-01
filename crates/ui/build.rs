@@ -1,8 +1,13 @@
 use std::process::Command;
 
 fn main() {
-    // Rerun when the source or the checked out commit changes.
-    for path in ["..", "../../Cargo.toml", "../../.git/logs/HEAD"] {
+    // Rerun when the source, the linker script or the checked out commit changes.
+    for path in [
+        "..",
+        "../../Cargo.toml",
+        "../../mem405.x",
+        "../../.git/logs/HEAD",
+    ] {
         println!("cargo:rerun-if-changed={path}");
     }
 
