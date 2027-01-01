@@ -146,6 +146,9 @@ impl<'a> TaskMgr<'a> {
         let (base_stack_usage, ..) = stack::usage(false);
 
         for i in 0..self.num_tasks {
+            // Repaint the stack
+            stack::usage(true);
+
             let t = self.tasks[i];
             let info = t.info();
 
@@ -154,10 +157,7 @@ impl<'a> TaskMgr<'a> {
             if now.sub(self.last_run[i]).as_u64() < info.run_every_us as u64 {
                 continue;
             }
-
-            // Repaint the stack
-            stack::usage(true);
-
+            
             let start_time = hal::timer::current_time();
             t.run(self.sender, self.bsp, self.data, self.metrics);
             let end_time = hal::timer::current_time();
