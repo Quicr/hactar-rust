@@ -489,10 +489,6 @@ mod tests {
         assert_eq!(last_byte(Msg::MoqRelayStatus(true)), b'0'); // roster pub
         assert_eq!(last_byte(Msg::MgmtPing), 0); // roster sub tracks, with an empty track name
         assert_eq!(last_byte(Msg::MgmtPing), b'0'); // chat pub
-        // chat sub, for devices 1 to 5
-        for device_id in b'1'..=b'5' {
-            assert_eq!(last_byte(Msg::MgmtPing), device_id);
-        }
         assert_eq!(last_byte(Msg::MgmtPing), 0);
 
         // MoqPublishObject for the roster, once there is a time, which ends with the JSON
@@ -504,9 +500,25 @@ mod tests {
         input.push(b'i');
         assert_eq!(last_byte(Msg::TextInput { input }), b'i');
 
+        // chat sub, once there is a roster from another device
+        let roster =
+            br#"{"user_id":4,"display_name":"A","dev_id":4,"joined_at":5,"status":"active"}"#;
+        let mut payload = Vec::new(0);
+        for byte in roster {
+            payload.push(*byte);
+        }
+        let object = Msg::MoqObject {
+            channel_id: 1,
+            group_id: 1,
+            object_id: 0,
+            payload,
+        };
+        assert_eq!(last_byte(object), b'4');
+        assert_eq!(last_byte(Msg::MgmtPing), 0);
+
         // MoqGetObject, which ends with the object id
         let got = Msg::MoqGotObject {
-            channel_id: 6,
+            channel_id: 5,
             group_id: 1,
             object_id: 0x2A,
         };
