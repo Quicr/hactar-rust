@@ -1,5 +1,4 @@
 ///! This module contains a clock that keeps the real time.
-
 use hal::timer::MicroSeconds;
 
 /// The seconds from 1900, where NTP time starts, to 1970.

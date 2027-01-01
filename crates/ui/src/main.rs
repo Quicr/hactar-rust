@@ -159,7 +159,7 @@ fn main() {
         "Hardware version {}, device ID {}",
         hardware_version, device_id
     );
-    
+
     let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
     if cfg!(not(feature = "std")) {
         _ = stack_current;
@@ -173,7 +173,11 @@ fn main() {
     //task_mgr.add_task(&fib_task);
 
     let number = task_mgr.data.random.u128();
-    info!("Random number OK: {} {}", (number >> 64) as u64, number as u64);
+    info!(
+        "Random number OK: {} {}",
+        (number >> 64) as u64,
+        number as u64
+    );
 
     if false {
         // Run quick performance test - historic results are in fib.rs file

@@ -3,10 +3,9 @@
 //! This task tracks the status of the device and sets the LED to show it. It also shows
 //! the time of day on the top row of the display, once NET has sent the time.
 
-
 // Color Design Info
 //
-// The goal we would like to get to is following but current code is not yet doing this. 
+// The goal we would like to get to is following but current code is not yet doing this.
 //
 // LED 1 Power and Network Status:
 //
@@ -37,8 +36,6 @@
 // * User error (no headset detected): Pulsing Purple
 // * Feedback for button pressed (confirmation device registered click) Solid Green when when PTT or AI pressed
 //
-
-
 
 use super::{Task, TaskData};
 use crate::clock::Clock;
@@ -170,46 +167,43 @@ impl Data {
     ///
     /// All other colors are solid.
     fn color(&self, blink_on: bool) -> Color {
-        if !self.hardware_ok  {
+        if !self.hardware_ok {
             if blink_on { Color::Red } else { Color::Black }
-        }
-        else if  !self.software_ok {
+        } else if !self.software_ok {
             Color::Red
-        }
-        else if !self.wifi_ok {
-            if blink_on { Color::Purple } else { Color::Black }
-        }
-        else if !self.moq_ok {
+        } else if !self.wifi_ok {
+            if blink_on {
+                Color::Purple
+            } else {
+                Color::Black
+            }
+        } else if !self.moq_ok {
             Color::Purple
-        }
-        else if self.ptt_on {
+        } else if self.ptt_on {
             Color::Green
-        }
-        else if self.ai_on {
+        } else if self.ai_on {
             if !self.ai_ok {
                 Color::Purple
             } else {
                 Color::Green
             }
-        }
-        else if self.have_message {
-            if self.charging  {
+        } else if self.have_message {
+            if self.charging {
                 if blink_on { Color::Blue } else { Color::Yellow }
-            }
-            else if self.battery_low {
+            } else if self.battery_low {
                 if blink_on { Color::Blue } else { Color::Yellow }
-            }
-            else {
+            } else {
                 if blink_on { Color::Blue } else { Color::Black }
             }
-        }
-        else if self.charging {
+        } else if self.charging {
             Color::Yellow
-        }
-        else if self.battery_low {
-            if blink_on { Color::Yellow } else { Color::Black }
-        }
-        else {
+        } else if self.battery_low {
+            if blink_on {
+                Color::Yellow
+            } else {
+                Color::Black
+            }
+        } else {
             Color::Blue
         }
     }
@@ -219,7 +213,11 @@ impl Data {
 fn utc_time_of_day(unix_seconds: u64) -> [u8; 12] {
     let seconds = unix_seconds % (24 * 60 * 60);
     let mut text = *b"00:00:00 UTC";
-    for (start, value) in [(0, seconds / 3600), (3, seconds / 60 % 60), (6, seconds % 60)] {
+    for (start, value) in [
+        (0, seconds / 3600),
+        (3, seconds / 60 % 60),
+        (6, seconds % 60),
+    ] {
         text[start] += (value / 10) as u8;
         text[start + 1] += (value % 10) as u8;
     }
