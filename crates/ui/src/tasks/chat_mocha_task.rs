@@ -245,7 +245,7 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     name: b"ChatMoch",
     run_every_us: 100_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 2_048,
 };
 
 /// The id of the device that a chat channel is for, or `None` if this is not a chat channel.
