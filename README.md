@@ -59,7 +59,8 @@ To turn them into function names and lines, install the `addr2line` tool once:
 cargo install addr2line --features bin
 ```
 
-Then, from the main directory, give it the addresses and the ELF file of the exact build
+Then, from the main directory, give it the addresses printed in 
+the UI ERROR BT and the ELF file of the exact build
 on the board:
 
 ```sh

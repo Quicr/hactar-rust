@@ -360,7 +360,7 @@ mod tests {
         let now = MicroSeconds((START_US + 50_400_000) % HOUR_US);
         data.clock.set(1_715_789_175_000, now);
         assert_eq!(time_text(&mut data, 50_400), Some(*b"16:06:15 UTC"));
-        assert_eq!(data.new_status_text(now), None);
+        assert!(data.new_status_text(now).is_none());
     }
 
     #[test]
