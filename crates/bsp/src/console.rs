@@ -41,6 +41,35 @@ impl Console {
     pub fn init(&self) {}
 }
 
+/// Size of the sync word, tag and length at the start of a TLV.
+const HEADER_SIZE: usize = 10;
+
+/// The start of the TLV for a log message with `len` bytes of text.
+fn log_header(len: usize) -> [u8; HEADER_SIZE] {
+    const UI_TO_CTL_LOGS: u16 = 0x37;
+    let [t0, t1] = UI_TO_CTL_LOGS.to_be_bytes();
+    let [l0, l1, l2, l3] = (len as u32).to_be_bytes();
+    [b'L', b'I', b'N', b'K', t0, t1, l0, l1, l2, l3]
+}
+
+/// Sends a log message without using interrupts, for reporting a panic. Returns once it
+/// has been sent, or if the UART does not work.
+///
+/// Turn interrupts off before calling this. `print_console` can not be used after it.
+#[cfg(not(feature = "std"))]
+pub fn panic_print(text: &[u8]) {
+    // The panic may have happened when only part of a TLV had been sent. The receiver
+    // takes what comes next as the rest of it, so first send enough to fill the longest
+    // one. Otherwise these spaces are skipped, as they are not in a TLV.
+    const PADDING: [u8; HEADER_SIZE + nstd::log::MAX_LINE] = [b' '; _];
+
+    let header = log_header(text.len());
+    let mut bytes = PADDING.iter().chain(&header).chain(text);
+    if uart::panic_begin1() && bytes.all(|b| uart::panic_write1(*b)) {
+        uart::panic_flush1();
+    }
+}
+
 pub trait Print {
     fn print_console(&self);
 }
@@ -58,21 +87,9 @@ impl Print for [u8] {
             return;
         }
 
-        const SYNC_WORD: [u8; 4] = *b"LINK";
-        for s in SYNC_WORD {
-            uart::write1(s);
-        }
-
-        // write TAG to uart
-        const UI_TO_CTL_LOGS: [u8; 2] = (0x37 as u16).to_be_bytes();
-        for t in UI_TO_CTL_LOGS {
-            uart::write1(t);
-        }
-
-        // write len to uart
-        let len: [u8; 4] = (s.len() as u32).to_be_bytes();
-        for l in len {
-            uart::write1(l);
+        // write sync word, tag and len to uart
+        for h in log_header(s.len()) {
+            uart::write1(h);
         }
 
         // write value  to uart
@@ -135,6 +152,12 @@ mod tests {
     fn test_print_console_u8_slice() {
         let message: &[u8] = b"OK";
         message.print_console();
+    }
+
+    #[test]
+    fn test_log_header() {
+        assert_eq!(log_header(0), *b"LINK\x00\x37\0\0\0\0");
+        assert_eq!(log_header(0x0102), *b"LINK\x00\x37\0\0\x01\x02");
     }
 
     #[test]

@@ -559,8 +559,8 @@ The UI accepts a value of at most 16 bytes. If the length is more than that, or 
 sync word is wrong, the UI logs an error and drops all the bytes that it has received
 so far. There is no checksum.
 
-The UI also uses this UART as its console, so the text of its log is sent between the
-messages. The receiver has to skip everything that comes before a sync word.
+The UI also uses this UART as its console, so `Log` messages are sent between the others.
+The receiver has to skip everything that comes before a sync word.
 
 ## Message Summary Between UI and MGMT
 
@@ -589,6 +589,7 @@ UI to MGMT:
 | `0x33` | 51      | `SframeKey`   | key (16)                    | `GetSframeKey`               |
 | `0x34` | 52      | `Ack`         | none                        | a set request that was done  |
 | `0x35` | 53      | `Error`       | reason, as text             | a request that was not valid |
+| `0x37` | 55      | `Log`         | text for the log            | none, sent at any time       |
 | `0x42` | 66      | `DeviceId`    | device ID (4)               | `GetDeviceId`                |
 | `0x43` | 67      | `ExtraRandom` | random bytes (16)           | `GetExtraRandom`             |
 
@@ -646,6 +647,16 @@ the reason, which is not terminated by a 0:
 | `length`  | the value has the wrong length for this tag   |
 | `version` | the hardware version is not from 12 to 200    |
 
+### Log (0x37)
+
+One line of the log of the UI, without a line ending. It is at most 128 bytes, or 256 for
+a panic or fault.
+
+## Panics and Faults
+
+When the UI panics or the CPU has a fault, it turns the LED red, sends one last `Log`
+message and then stops until it is reset. 
+
 ## Reports from MGMT
 
 The UI does not answer these. If the value is not valid, the UI logs an error and
@@ -699,7 +710,6 @@ UI to MGMT:
 |--------|---------|-------------------------|------------------------------------|
 | `0x31` | 49      | `CircularPing`          | the bytes that came from NET       |
 | `0x36` | 54      | `Loopback`              | loopback mode (1)                  |
-| `0x37` | 55      | `Log`                   | text for the log                   |
 | `0x38` | 56      | `StackInfo`             | JSON                               |
 | `0x39` | 57      | `LogsEnabled`           | 0 or 1 (1)                         |
 | `0x3A` | 58      | `Volume`                | volume (1)                         |

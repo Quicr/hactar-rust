@@ -5,8 +5,8 @@
 //! the `.bss` and `.data` sections, and then calls the `main` function.
 //!
 //! The `Default_Handler` function is an exception handler that is called
-//! when an exception with no specific handler is raised. It simply
-//! turns on the red LED and enters an infinite loop.
+//! when an exception with no specific handler is raised. It turns on
+//! the red LED, reports the fault to the MGMT CPU and stops.
 //!
 //! The `ISRXxx` functions are interrupt handlers that are called when a
 //! specific interrupt is raised. They override the weak symbols in the
@@ -33,22 +33,15 @@ use super::stack::STACK_PAINT_BYTE;
 
 #[cfg(not(feature = "std"))]
 #[allow(unused_imports)]
-use bsp::led;
-
-#[cfg(not(feature = "std"))]
-#[allow(unused_imports)]
-use bsp::led::Color;
-
-#[cfg(not(feature = "std"))]
-#[allow(unused_imports)]
 use core::panic::PanicInfo;
 
 #[cfg(target_arch = "arm")]
 #[cfg(not(feature = "std"))]
 #[inline(never)]
 #[panic_handler]
-fn panic(_panic: &PanicInfo) -> ! {
-    led::set(Color::Red);
+fn panic(panic: &PanicInfo) -> ! {
+    let (file, line) = panic.location().map_or(("?", 0), |l| (l.file(), l.line()));
+    crate::crash::report(format_args!("PANIC {}:{}: {}", file, line, panic.message()));
     loop {
         core::hint::spin_loop();
         #[cfg(feature = "exit")]
@@ -107,7 +100,16 @@ pub extern "C" fn Reset_Handler() -> ! {
 #[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn Default_Handler() {
-    led::set(Color::Red);
+    // The low 9 bits are the exception number, such as 3 for a hard fault. For an
+    // interrupt it is the interrupt number plus 16.
+    let exception = hal::read!(SCB.icsr) & 0x1FF;
+    crate::crash::report(format_args!(
+        "FAULT exception {} CFSR={:#010x} HFSR={:#010x} BFAR={:#010x}",
+        exception,
+        hal::read!(SCB.cfsr),
+        hal::read!(SCB.hfsr),
+        hal::read!(SCB.bfar),
+    ));
     // a fault or an unexpected interrupt is a failure
     semihost::exit(1);
 }

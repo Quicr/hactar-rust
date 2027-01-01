@@ -62,6 +62,16 @@ use std::collections::HashMap;
 #[cfg(feature = "std")]
 use std::sync::Mutex;
 
+/// Turns off all interrupts, except for NMI and the fault exceptions.
+#[cfg(target_arch = "arm")]
+#[inline(always)]
+pub fn disable_interrupts() {
+    // Not marked `nomem`, so that memory accesses are not moved across it.
+    unsafe {
+        core::arch::asm!("cpsid i", options(nostack, preserves_flags));
+    }
+}
+
 #[inline(always)]
 //#[inline(never)]
 pub fn update_reg(addr: *mut u32, mask: u32, val: u32) {

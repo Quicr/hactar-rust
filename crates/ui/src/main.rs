@@ -19,6 +19,7 @@ use nstd::log::{self, Level, info};
 
 mod channel;
 mod clock;
+mod crash;
 mod dispatch;
 mod fib;
 mod font;
@@ -178,6 +179,10 @@ fn main() {
         (number >> 64) as u64,
         number as u64
     );
+
+
+    // panic!("test");
+
 
     if false {
         // Run quick performance test - historic results are in fib.rs file
