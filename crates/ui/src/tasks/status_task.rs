@@ -1,7 +1,8 @@
 //! The `status_task` module contains the implementation of the status task.
 //!
 //! This task tracks the status of the device and sets the LED to show it. It also shows
-//! the time of day on the top row of the display, once NET has sent the time.
+//! the time of day on the top row of the display, once NET has sent the time, and next to
+//! it an error if WiFi or MoQ is not available.
 
 // Color Design Info
 //
@@ -78,8 +79,8 @@ pub struct Data {
     /// The color the LED was last set to, or `None` if it has not been set yet.
     led_color: Option<Color>,
     clock: Clock,
-    /// The time that is on the display, in seconds since 1970.
-    shown_seconds: Option<u64>,
+    /// The time, in seconds since 1970, and the network error that are on the display.
+    shown: (Option<u64>, Option<&'static [u8]>),
 }
 
 impl Data {
@@ -106,7 +107,7 @@ impl Data {
             have_message: false,
             led_color: None,
             clock: Clock::new(),
-            shown_seconds: None,
+            shown: (None, None),
         }
     }
 
@@ -142,16 +143,46 @@ impl Data {
         }
     }
 
-    /// Moves the clock on to `now`. Returns the text to show if the time on the display is not
-    /// right any more, which is once a second.
-    fn new_time_text(&mut self, now: MicroSeconds) -> Option<[u8; 12]> {
+    /// Returns the error to show if the network is not available. MoQ needs WiFi, so
+    /// only WiFi is reported when that is down.
+    fn net_error(&self) -> Option<&'static [u8]> {
+        if !self.wifi_ok {
+            Some(b"No WiFi")
+        } else if !self.moq_ok {
+            Some(b"No MoQ")
+        } else {
+            None
+        }
+    }
+
+    /// Moves the clock on to `now`. Returns the text for the status row if what is on the
+    /// display is not right any more, which is once a second and when the network error
+    /// changes.
+    fn new_status_text(&mut self, now: MicroSeconds) -> Option<Vec<u8, 160>> {
         self.clock.update(now);
-        let seconds = self.clock.unix_seconds();
-        if seconds == self.shown_seconds {
+        let shown = (self.clock.unix_seconds(), self.net_error());
+        if shown == self.shown {
             return None;
         }
-        self.shown_seconds = seconds;
-        seconds.map(utc_time_of_day)
+        self.shown = shown;
+
+        let (seconds, error) = shown;
+        let mut text = Vec::new(0);
+        if let Some(seconds) = seconds {
+            for byte in utc_time_of_day(seconds) {
+                text.push(byte);
+            }
+        }
+        if let Some(error) = error {
+            if !text.is_empty() {
+                text.push(b' ');
+                text.push(b' ');
+            }
+            for byte in error {
+                text.push(*byte);
+            }
+        }
+        Some(text)
     }
 
     /// Returns the LED color for the current status, most important first.
@@ -224,7 +255,7 @@ fn utc_time_of_day(unix_seconds: u64) -> [u8; 12] {
     text
 }
 
-/// Handles a message from the dispatcher. The LED and the time on the display are
+/// Handles a message from the dispatcher. The LED and the status row of the display are
 /// updated the next time the task runs.
 pub fn recv(
     msg: &Msg,
@@ -242,8 +273,8 @@ pub fn recv(
 
 impl Task for StatusTask {
     /// Method to execute the status task.
-    /// Sets the LED if the color for the current status has changed, and prints the time
-    /// each second.
+    /// Sets the LED if the color for the current status has changed, and prints the status
+    /// row if the time or the network error has changed.
     fn run(
         &self,
         sender: &mut crate::mpsc::Sender<Msg>,
@@ -254,11 +285,7 @@ impl Task for StatusTask {
         let data = &mut task_data.status;
 
         let now = timer::current_time();
-        if let Some(time) = data.new_time_text(now) {
-            let mut text = Vec::new(0);
-            for byte in time {
-                text.push(byte);
-            }
+        if let Some(text) = data.new_status_text(now) {
             sender.send(Msg::PrintStatusMsg { text });
         }
 
@@ -303,10 +330,11 @@ mod tests {
         // the hardware timer wraps around 1.5 seconds after the time arrives
         const HOUR_US: u64 = 3_600_000_000;
         const START_US: u64 = HOUR_US - 1_500_000;
-        let mut data = Data::new();
+        let mut data = Data::with_net_ok(true);
         // what is printed, a time in ms after the start
         let time_text = |data: &mut Data, ms: u64| {
-            data.new_time_text(MicroSeconds((START_US + ms * 1000) % HOUR_US))
+            data.new_status_text(MicroSeconds((START_US + ms * 1000) % HOUR_US))
+                .map(|text| <[u8; 12]>::try_from(&text.data[..text.len()]).unwrap())
         };
 
         // nothing is shown until there is a time
@@ -331,8 +359,45 @@ mod tests {
         // NET corrects the time
         let now = MicroSeconds((START_US + 50_400_000) % HOUR_US);
         data.clock.set(1_715_789_175_000, now);
-        assert_eq!(data.new_time_text(now), Some(*b"16:06:15 UTC"));
-        assert_eq!(data.new_time_text(now), None);
+        assert_eq!(time_text(&mut data, 50_400), Some(*b"16:06:15 UTC"));
+        assert_eq!(data.new_status_text(now), None);
+    }
+
+    #[test]
+    fn test_net_error_text() {
+        // what is printed, or `None` if the display does not change
+        fn check(data: &mut Data, expected: Option<&[u8]>) {
+            let text = data.new_status_text(MicroSeconds(0));
+            assert_eq!(text.as_ref().map(|t| &t.data[..t.len()]), expected);
+        }
+        let mut data = Data::with_net_ok(false);
+
+        // before there is a time, only the error is shown
+        check(&mut data, Some(b"No WiFi"));
+        check(&mut data, None);
+
+        data.clock.set(1_715_789_109_000, MicroSeconds(0)); // 16:05:09
+        check(&mut data, Some(b"16:05:09 UTC  No WiFi"));
+
+        // a change is shown without waiting for the next second
+        data.update(&Msg::WifiStatus(true));
+        check(&mut data, Some(b"16:05:09 UTC  No MoQ"));
+        data.update(&Msg::MoqRelayStatus(true));
+        check(&mut data, Some(b"16:05:09 UTC"));
+        check(&mut data, None);
+        data.update(&Msg::WifiStatus(false));
+        check(&mut data, Some(b"16:05:09 UTC  No WiFi"));
+    }
+
+    #[test]
+    fn test_net_error_cleared_without_time() {
+        let mut data = Data::with_net_ok(false);
+        assert!(data.new_status_text(MicroSeconds(0)).is_some());
+
+        data.update(&Msg::WifiStatus(true));
+        data.update(&Msg::MoqRelayStatus(true));
+        let text = data.new_status_text(MicroSeconds(0));
+        assert!(text.is_some_and(|text| text.is_empty()));
     }
 
     #[test]
