@@ -485,9 +485,12 @@ mod tests {
         };
 
         assert_eq!(last_byte(Msg::MgmtPing), 0);
-        // MoqSetupChannel for the roster and then each chat channel, which end with a device id
-        assert_eq!(last_byte(Msg::MoqRelayStatus(true)), b'0');
-        for device_id in b'0'..=b'9' {
+        // MoqSetupChannel for each channel. Most end with a device id, and this device is 0.
+        assert_eq!(last_byte(Msg::MoqRelayStatus(true)), b'0'); // roster pub
+        assert_eq!(last_byte(Msg::MgmtPing), 0); // roster sub tracks, with an empty track name
+        assert_eq!(last_byte(Msg::MgmtPing), b'0'); // chat pub
+        // chat sub, for devices 1 to 5
+        for device_id in b'1'..=b'5' {
             assert_eq!(last_byte(Msg::MgmtPing), device_id);
         }
         assert_eq!(last_byte(Msg::MgmtPing), 0);
@@ -503,7 +506,7 @@ mod tests {
 
         // MoqGetObject, which ends with the object id
         let got = Msg::MoqGotObject {
-            channel_id: 1,
+            channel_id: 6,
             group_id: 1,
             object_id: 0x2A,
         };

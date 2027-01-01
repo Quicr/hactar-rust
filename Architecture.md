@@ -101,21 +101,33 @@ flowchart LR
 
 ### Chat and Roster Channels
 
-MoQ channel 0 is the roster track of this device. Channels 1 to 10 are the chat
-tracks of the devices with ID 0 to 9, so the channel ID is the device ID plus 1.
-When the relay becomes ready, ChatMocha sets up all 11 channels, one each time
-that it runs, with a `MoqSetupChannel` message that NetLink sends to NET. NET
-subscribes to them. Messages from any of the chat channels are printed with the
-device ID in front, such as `3< Hello`.
+ChatMocha uses these MoQ channels:
+
+| Channel | Constant                    | Type             | Track                              |
+|---------|-----------------------------|------------------|------------------------------------|
+| 0       | `ROSTER_PUB_CHANNEL`        | publish          | roster of this device              |
+| 1       | `ROSTER_SUB_TRACKS_CHANNEL` | subscribe tracks | rosters of all the devices         |
+| 2       | `CHAT_PUB_CHANNEL`          | publish          | chat of this device                |
+| 3 to 4  |                             |                  | not used                           |
+| 5 to 9  | `FIRST_CHAT_SUB_CHANNEL`    | subscribe        | chat of the devices with ID 1 to 5 |
+
+When the relay becomes ready, ChatMocha sets up these channels, one each time that it
+runs, with a `MoqSetupChannel` message that NetLink sends to NET. If the ID of this
+device is 1 to 5, the channel that would subscribe to its own chat is not set up, so its
+own text does not come back. Messages from the chat subscribe channels are printed with
+the device ID in front, such as `3< Hello`.
 
 After that, and once NET has sent the time, ChatMocha publishes one roster object.
 It is JSON with the user ID, display name, device ID, time of joining and status.
 For now the user ID is the device ID, and both are integers. It is published again
-each time that the relay becomes ready. NET sends it back, and that is ignored.
+each time that the relay becomes ready.
 
-Text that the user enters is only published on the channel for the device ID in
-the EEPROM of this device. With any other device ID, the device can still receive
-messages and publish its roster, but not send text.
+NET does not support subscribe tracks yet, so channel 1 stays pending, and the UI does
+not use the rosters of the other devices. NET also subscribes to the publish channels,
+and the UI ignores the objects from those.
+
+Text that the user enters is published on channel 2. A device with any ID can send text,
+but the others only receive it from the devices with ID 1 to 5.
 
 ### Outbound Audio Data Flow
 
@@ -423,9 +435,11 @@ The channel type says what the channel is used for:
 | 1     | subscribe        | not empty  |
 | 2     | subscribe tracks | empty      |
 
-The UI uses publish for its own roster and chat tracks, and subscribe for the chat tracks
-of the other devices. NET does not yet treat publish and subscribe differently. It does not
-support subscribe tracks, and logs an error and drops the message.
+The UI uses publish for its own roster and chat tracks, subscribe for the chat tracks of
+the other devices with ID 1 to 5, and subscribe tracks for the rosters of all the devices. For subscribe
+tracks, the namespace fields are the start of the namespace of each track, so the client ID
+is left out. NET does not yet treat publish and subscribe differently. It does
+not support subscribe tracks, and logs an error and drops the message.
 
 
 ### MoqPublishObject (0x65)
