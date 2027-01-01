@@ -1,5 +1,8 @@
 //! This module contains the definition of the `Msg` enumeration, which represent
 //! different types of messages that can be sent between tasks.
+//!
+//! These are not the bytes sent to the NET and MGMT CPUs. `netlink_task` and `mgmtlink_task`
+//! convert between the two.
 
 #[cfg(feature = "std")]
 extern crate std;

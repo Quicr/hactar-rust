@@ -1,3 +1,12 @@
+//! The TLV protocol on the serial link to the NET CPU.
+//!
+//! `recv` gets a `Msg` from another task, such as ChatMocha, encodes it and sends it to NET.
+//! `run` reads the bytes from NET, decodes each TLV and sends it to the other tasks as a
+//! `Msg`. `moq::decode` decodes the messages about MoQ channels and objects.
+//!
+//! `bsp::netlink` sets up the serial port and `hal::uart` moves the bytes. See "Serial Links
+//! to NET and MGMT" in Architecture.md.
+
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::moq;

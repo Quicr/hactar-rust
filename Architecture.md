@@ -272,14 +272,54 @@ block-beta
 ```
 
 
+# Serial Links to NET and MGMT
+
+The UI has a serial link to the NET CPU and another to the MGMT CPU. Each has three
+layers:
+
+| Layer       | NET link                    | MGMT link                  | Responsible for                                        |
+|-------------|-----------------------------|----------------------------|--------------------------------------------------------|
+| Task (`ui`) | `netlink_task.rs`, `moq.rs` | `mgmtlink_task.rs`         | TLV protocol: encoding and decoding messages           |
+| BSP (`bsp`) | `netlink.rs`                | `mgmtlink.rs`, `BSP::init` | setting up the serial port: which pins, what baud rate |
+| HAL (`hal`) | `uart.rs`, USART2           | `uart.rs`, USART1          | configuring the UART, sending and receiving bytes      |
+
+The BSP knows nothing about the messages, and the HAL knows nothing about what is
+connected to the UART. Once the port is set up, the tasks call `uart.rs` directly to
+read and write bytes. The pins and baud rates for each board are in `board.rs`.
+
+The MGMT link shares USART1 with the console, so `BSP::init` sets it up, using
+`CONSOLE_BAUD`. `mgmtlink.rs` is only a placeholder.
+
+## Sending
+
+Tasks do not call the link tasks directly. They send a `Msg`, defined in `msg.rs`, and
+`dispatch.rs` passes it to the `recv` function of the right task. For example, to
+publish an object:
+
+1. ChatMocha sends `Msg::MoqPublishObject`.
+2. The dispatcher passes it to `netlink_task::recv`.
+3. `netlink_task.rs` encodes it as a TLV and writes the bytes with `uart::write2`.
+
+## Receiving
+
+1. The UART interrupt in `uart.rs` puts each received byte in a ring buffer.
+2. The `run` function of the link task reads the bytes and finds each complete TLV.
+3. `parse_tlv` decodes the TLV. In `netlink_task.rs`, it uses `moq::decode` for
+   `MoqChannelStatus`, `MoqGotObject` and `MoqObject`.
+4. The result is sent as a `Msg`, which the dispatcher passes to the tasks that need it.
+
+The MgmtLink task answers most requests from MGMT itself, without sending a `Msg`.
+
 # Messages Between UI and NET
 
 The UI and NET CPUs are connected by a UART that runs at 460800 baud, with 8 data
 bits, no parity and 1 stop bit. On the UI it is USART2.
 
-In the UI, `netlink_task.rs` sends and receives these messages, and `moq.rs` decodes
-the MoQ messages from NET. In the NET firmware, the tags are in `ui_net_link.hh` and
-the MoQ formats are in `ui_moq_messages.hh`.
+In the UI, `netlink_task.rs` sends and receives these messages. It encodes the MoQ
+messages to NET, and `moq.rs` decodes the ones from NET. See
+[Serial Links to NET and MGMT](#serial-links-to-net-and-mgmt) for how the code is divided up. In
+the NET firmware, the tags are in `ui_net_link.hh` and the MoQ formats are in
+`ui_moq_messages.hh`.
 
 ## Framing
 
@@ -496,8 +536,10 @@ Most of the requests come from the `ctl` program on a computer that is connected
 MGMT over USB. MGMT passes those on to the UI, and passes everything from the UI back
 to `ctl`. MGMT only makes `BatteryLevel` and `UsbConnected` itself.
 
-In the UI, `mgmtlink_task.rs` receives and answers these messages. The MGMT firmware
-and `ctl` are in the `link` repository, where the tags are in `protocol.rs`.
+In the UI, `mgmtlink_task.rs` receives and answers these messages. See
+[Serial Links to NET and MGMT](#serial-links-to-net-and-mgmt) for how the code is divided up. The
+MGMT firmware and `ctl` are in the `link` repository, where the tags are in
+`protocol.rs`.
 
 ## Framing Between UI and MGMT
 

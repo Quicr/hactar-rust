@@ -5,7 +5,7 @@
 //! [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/).
 //!
 //! The messages are in `Msg`. `netlink_task` encodes the ones to NET, and uses `decode` for the
-//! ones from NET.
+//! ones from NET. See "Serial Links to NET and MGMT" in Architecture.md.
 //!
 //! `MoqSetupChannel` gives a full track name a channel id. After that, the channel id
 //! is used as shorthand for the full track name in all the other messages.
