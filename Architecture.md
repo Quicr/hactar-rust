@@ -122,9 +122,7 @@ It is JSON with the user ID, display name, device ID, time of joining and status
 For now the user ID is the device ID, and both are integers. It is published again
 each time that the relay becomes ready.
 
-NET does not support subscribe tracks yet, so channel 1 stays pending, and the UI does
-not use the rosters of the other devices. NET also subscribes to the publish channels,
-and the UI ignores the objects from those.
+The ROSTER_SUB_TRACKS_CHANNEL gets the rosters of all the devices, including this one.
 
 Text that the user enters is published on channel 2. A device with any ID can send text,
 but the others only receive it from the devices with ID 1 to 5.
@@ -438,8 +436,8 @@ The channel type says what the channel is used for:
 The UI uses publish for its own roster and chat tracks, subscribe for the chat tracks of
 the other devices with ID 1 to 5, and subscribe tracks for the rosters of all the devices. For subscribe
 tracks, the namespace fields are the start of the namespace of each track, so the client ID
-is left out. NET does not yet treat publish and subscribe differently. It does
-not support subscribe tracks, and logs an error and drops the message.
+is left out. NET does not yet treat publish and subscribe differently. It handles subscribe tracks by
+subscribing to the namespace, and sends the objects of each track it gets on the channel.
 
 
 ### MoqPublishObject (0x65)

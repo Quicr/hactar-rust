@@ -8,7 +8,7 @@
 //! | Channel | Used for                                                             |
 //! |---------|----------------------------------------------------------------------|
 //! | 0       | publishes the roster track of this device                            |
-//! | 1       | subscribes to the roster tracks of all the devices                   |
+//! | 1       | subscribes to the roster tracks of all the devices, and logs them    |
 //! | 2       | publishes the chat track of this device                              |
 //! | 3 to 4  | not used                                                             |
 //! | 5 to 9  | subscribe to the chat tracks of the devices with id 1 to 5           |
@@ -18,7 +18,7 @@
 
 use super::{Task, TaskData};
 use crate::clock::Clock;
-use crate::json::{RosterStatus, encode_roster, push_integer};
+use crate::json::{RosterStatus, decode_roster, encode_roster, push_integer};
 use crate::metrics::Metrics;
 use crate::moq::{
     MAX_NAMESPACE_FIELD_SIZE, MAX_NAMESPACE_FIELDS, MAX_TRACK_NAME_SIZE, MoqChannelState,
@@ -28,7 +28,7 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use hal::timer::{self, MicroSeconds};
 use nstd::vec::Vec;
-use nstd::{debug, error, warn};
+use nstd::{debug, error, info, warn};
 
 /// Structure representing the MOCHA task.
 pub struct ChatMochaTask {}
@@ -398,6 +398,29 @@ fn print_msg(prefix: &[u8], text: &[u8]) -> Msg {
     Msg::PrintMsg { text: line }
 }
 
+/// Logs a roster object from the subscribe tracks channel. `own_dev_id` is the id of this device,
+/// so that its own roster can be marked.
+fn log_roster(payload: &[u8], own_dev_id: u32) {
+    let Some(roster) = decode_roster(payload) else {
+        error!("ChatMocha got an invalid roster, length {}", payload.len());
+        return;
+    };
+    let status: &[u8] = match roster.status {
+        RosterStatus::Active => b"active",
+        RosterStatus::Departed => b"departed",
+    };
+    let own: &[u8] = if roster.dev_id == own_dev_id {
+        b" (this device)"
+    } else {
+        b""
+    };
+    let name: &[u8] = &roster.display_name.data[..roster.display_name.len()];
+    info!(
+        "ChatMocha roster: user {} device {} name {} joined {} status {}{}",
+        roster.user_id, roster.dev_id, name, roster.joined_at_ms, status, own
+    );
+}
+
 /// Sends `msg` to another task, and logs what it is first.
 fn send(sender: &mut crate::mpsc::Sender<Msg>, msg: Msg) {
     match &msg {
@@ -473,7 +496,9 @@ pub fn recv(
             channel_id,
             group_id,
             object_id,
-        } if device_of_chat_sub(*channel_id).is_some() => {
+        } if *channel_id == ROSTER_SUB_TRACKS_CHANNEL
+            || device_of_chat_sub(*channel_id).is_some() =>
+        {
             send(
                 sender,
                 Msg::MoqGetObject {
@@ -488,6 +513,13 @@ pub fn recv(
             payload,
             ..
         } => {
+            if *channel_id == ROSTER_SUB_TRACKS_CHANNEL {
+                log_roster(
+                    &payload.data[..payload.len()],
+                    task_data.chat_mocha.device_id,
+                );
+                return;
+            }
             let Some(device_id) = device_of_chat_sub(*channel_id) else {
                 return;
             };
@@ -681,6 +713,53 @@ mod tests {
         check_next(&mut task_data, None);
         task_data.chat_mocha.start_setup(7);
         check_next(&mut task_data, Some((0, b'7')));
+
+        mpsc::init(); // clean up after test
+    }
+
+    #[test]
+    fn test_roster_objects() {
+        let (mut sender, receiver): (mpsc::Sender<Msg>, mpsc::Receiver<Msg>) = mpsc::channel();
+        let mut bsp = bsp::BSP::new();
+        let mut task_data = TaskData::new();
+        let mut metrics = Metrics::new();
+        let mut receive =
+            |msg: Msg| recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
+
+        // the roster of each device is got from NET, as for the chat of the other devices
+        receive(Msg::MoqGotObject {
+            channel_id: ROSTER_SUB_TRACKS_CHANNEL,
+            group_id: 1,
+            object_id: 0x2A,
+        });
+        assert!(
+            receiver.recv()
+                == Msg::MoqGetObject {
+                    channel_id: ROSTER_SUB_TRACKS_CHANNEL,
+                    group_id: 1,
+                    object_id: 0x2A,
+                }
+        );
+        assert!(receiver.recv() == Msg::None);
+
+        // a valid roster is logged, and not printed
+        let json = br#"{"user_id":1,"display_name":"Device 1","dev_id":1,"joined_at":5,"status":"active"}"#;
+        receive(Msg::MoqObject {
+            channel_id: ROSTER_SUB_TRACKS_CHANNEL,
+            group_id: 1,
+            object_id: 0,
+            payload: to_vec(json),
+        });
+        assert!(receiver.recv() == Msg::None);
+
+        // one that is not valid is not printed either
+        receive(Msg::MoqObject {
+            channel_id: ROSTER_SUB_TRACKS_CHANNEL,
+            group_id: 1,
+            object_id: 1,
+            payload: to_vec(b"{"),
+        });
+        assert!(receiver.recv() == Msg::None);
 
         mpsc::init(); // clean up after test
     }
@@ -965,7 +1044,7 @@ mod tests {
 
         // the tracks of this device, the rosters, and objects for channels that are not used or do
         // not exist, are ignored
-        for channel_id in [0, 1, 2, 3, 4, 10, u16::MAX] {
+        for channel_id in [0, 2, 3, 4, 10, u16::MAX] {
             receive(Msg::MoqGotObject {
                 channel_id,
                 group_id: 1,
