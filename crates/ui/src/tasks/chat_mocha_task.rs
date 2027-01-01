@@ -28,7 +28,7 @@ use crate::msg::Msg;
 use crate::tasks::TaskInfo;
 use hal::timer::{self, MicroSeconds};
 use nstd::vec::Vec;
-use nstd::{error, warn};
+use nstd::{debug, error, warn};
 
 /// Structure representing the MOCHA task.
 pub struct ChatMochaTask {}
@@ -398,6 +398,42 @@ fn print_msg(prefix: &[u8], text: &[u8]) -> Msg {
     Msg::PrintMsg { text: line }
 }
 
+/// Sends `msg` to another task, and logs what it is first.
+fn send(sender: &mut crate::mpsc::Sender<Msg>, msg: Msg) {
+    match &msg {
+        Msg::MoqSetupChannel {
+            channel_id,
+            channel_type,
+            ..
+        } => match *channel_id {
+            ROSTER_PUB_CHANNEL => debug!("ChatMocha sends setup of the roster publish channel"),
+            ROSTER_SUB_TRACKS_CHANNEL => {
+                debug!("ChatMocha sends setup of the roster subscribe tracks channel")
+            }
+            CHAT_PUB_CHANNEL => debug!("ChatMocha sends setup of the chat publish channel"),
+            _ => match device_of_chat_sub(*channel_id) {
+                Some(dev_id) => debug!(
+                    "ChatMocha sends setup of the chat subscribe channel {} for the chat of device {}",
+                    *channel_id, dev_id
+                ),
+                None => debug!(
+                    "ChatMocha sends MoqSetupChannel channel {} type {}",
+                    *channel_id, *channel_type as u8
+                ),
+            },
+        },
+        Msg::MoqPublishObject { channel_id, .. } => {
+            debug!("ChatMocha sends MoqPublishObject channel {}", *channel_id)
+        }
+        Msg::MoqGetObject { channel_id, .. } => {
+            debug!("ChatMocha sends MoqGetObject channel {}", *channel_id)
+        }
+        Msg::PrintMsg { .. } => debug!("ChatMocha sends PrintMsg"),
+        _ => debug!("ChatMocha sends another message"),
+    }
+    sender.send(msg);
+}
+
 pub fn recv(
     msg: &Msg,
     sender: &mut crate::mpsc::Sender<Msg>,
@@ -424,13 +460,13 @@ pub fn recv(
         Msg::TextInput { input } => {
             let text = &input.data[..input.len()];
             // show the user their own text, even if it can not be sent
-            sender.send(print_msg(OUTBOUND_PREFIX, text));
+            send(sender, print_msg(OUTBOUND_PREFIX, text));
 
             if let Some(message) = task_data
                 .chat_mocha
                 .publish_text(text, timer::current_time())
             {
-                sender.send(message);
+                send(sender, message);
             }
         }
         Msg::MoqGotObject {
@@ -438,11 +474,14 @@ pub fn recv(
             group_id,
             object_id,
         } if device_of_chat_sub(*channel_id).is_some() => {
-            sender.send(Msg::MoqGetObject {
-                channel_id: *channel_id,
-                group_id: *group_id,
-                object_id: *object_id,
-            });
+            send(
+                sender,
+                Msg::MoqGetObject {
+                    channel_id: *channel_id,
+                    group_id: *group_id,
+                    object_id: *object_id,
+                },
+            );
         }
         Msg::MoqObject {
             channel_id,
@@ -455,7 +494,7 @@ pub fn recv(
             let mut prefix = [0; 1 + INBOUND_PREFIX.len()];
             prefix[0] = b'0' + device_id as u8;
             prefix[1..].copy_from_slice(INBOUND_PREFIX);
-            sender.send(print_msg(&prefix, &payload.data[..payload.len()]));
+            send(sender, print_msg(&prefix, &payload.data[..payload.len()]));
         }
         _ => {}
     }
@@ -480,7 +519,7 @@ impl Task for ChatMochaTask {
         data.clock.update(timer::current_time());
 
         if let Some(message) = data.setup_next().or_else(|| data.publish_roster()) {
-            sender.send(message);
+            send(sender, message);
         }
     }
 
