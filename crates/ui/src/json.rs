@@ -14,6 +14,8 @@ const MAX_DIGITS: usize = 20;
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum RosterStatus {
     Active,
+    /// Only the tests use this until the firmware can leave a channel.
+    #[cfg_attr(not(test), expect(dead_code))]
     Departed,
 }
 
