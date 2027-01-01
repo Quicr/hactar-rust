@@ -132,7 +132,25 @@ A device keeps its channel until the UI restarts. If the relay goes away and com
 the channels of the known devices are set up again. So a device can receive text from at
 most 27 others. The text is printed with the device ID in front, such as `3< Hello`.
 
-Text that the user enters is published on channel 2.
+Text that the user enters is published on channel 2, as a JSON message in the format of
+section 4.3 of the MOCHA chat draft:
+
+```json
+{"msgId":"0f8b…","type":1,"ts":1715788800000,
+ "sender":{"userId":3,"displayName":"Device 3","devId":3},
+ "content":{"type":"text/plain","body":"Hello"},"prev":[]}
+```
+
+- `msgId` is a random version 4 UUID, as 32 hex digits. `ts` is in ms since 1970.
+- The user ID and device ID are integers, as in the roster. The draft has strings.
+- `prev` is always empty, as not even one message ID fits in the payload limit of 200 bytes.
+- The JSON without the text takes about 180 bytes of that limit, so the text can only have up
+  to 19 characters, and fewer if the device ID has more than one digit or if characters have to
+  be escaped. Longer text is shown on this device and logged, but not sent.
+
+When a message arrives, the text of types 1 (text) and 2 (edit) is printed. An edit is
+printed like a new message. Other types are only logged. A message that is not valid, or that
+has another device ID than the one that the channel is for, is logged and ignored.
 
 ### Outbound Audio Data Flow
 
@@ -452,7 +470,7 @@ address and then the payload, which is the rest of the value. NET does not answe
 the channel was not set up, NET logs an error and drops the object.
 
 
-The payload is the text for a chat channel, and JSON for the roster channel.
+The payload is JSON, for both the chat and the roster channel.
 
 ### MoqGetObject (0x66)
 

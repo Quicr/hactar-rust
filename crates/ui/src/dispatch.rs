@@ -465,6 +465,7 @@ mod tests {
         let mut data = TaskData::new();
         let mut metrics = Metrics::new();
         hal::init(0); // the simulated registers do not work before this
+        tasks::random_task::init(&mut bsp, &mut data);
         let mut task_mgr = TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
         // Dispatches `msg`, runs ChatMocha once and dispatches what that sent. Returns the last
@@ -494,11 +495,11 @@ mod tests {
         // MoqPublishObject for the roster, once there is a time, which ends with the JSON
         let unix_ms = 1_715_788_800_000;
         assert_eq!(last_byte(Msg::CurrentTime { unix_ms }), b'}');
-        // and for text
+        // and for text, which is also JSON
         let mut input = Vec::new(0);
         input.push(b'H');
         input.push(b'i');
-        assert_eq!(last_byte(Msg::TextInput { input }), b'i');
+        assert_eq!(last_byte(Msg::TextInput { input }), b'}');
 
         // chat sub, once there is a roster from another device
         let roster =

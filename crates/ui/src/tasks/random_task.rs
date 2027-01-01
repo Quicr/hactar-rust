@@ -57,7 +57,6 @@ impl Data {
     }
 
     /// Returns a random 128 bit number. Panics like [`fill`](Self::fill).
-    #[allow(dead_code)] // TODO - remove once a task uses this
     pub fn u128(&mut self) -> u128 {
         let mut bytes = [0; 16];
         self.fill(&mut bytes);
