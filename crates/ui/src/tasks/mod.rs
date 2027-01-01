@@ -155,6 +155,9 @@ impl<'a> TaskMgr<'a> {
                 continue;
             }
 
+            // Repaint the stack
+            stack::usage(true);
+
             let start_time = hal::timer::current_time();
             t.run(self.sender, self.bsp, self.data, self.metrics);
             let end_time = hal::timer::current_time();
@@ -163,8 +166,7 @@ impl<'a> TaskMgr<'a> {
             self.last_run[i] = start_time;
 
             let duration = end_time.sub(start_time).as_u64();
-            let over_time = duration > info.time_budget_us;
-            if over_time {
+            if duration > info.time_budget_us {
                 warn!(
                     "Task {} exceeded time budget: {} us, limit {} us, start {}, end {}",
                     *info.name,
@@ -176,20 +178,13 @@ impl<'a> TaskMgr<'a> {
                 //TODO panic!("Task {} overran time budget", i);
             }
 
-            let stack_usage = end_stack_usage - base_stack_usage;
-            let over_memory = stack_usage > info.mem_budget_bytes as usize;
-            if over_memory {
+            let stack_usage = end_stack_usage.saturating_sub(base_stack_usage);
+            if stack_usage > info.mem_budget_bytes as usize {
                 warn!(
                     "Task {} exceeded memory budget: {} bytes, limit {} bytes",
                     *info.name, stack_usage, info.mem_budget_bytes
                 );
                 //TODO panic!("Task {} overran memory budget", i);
-            }
-
-            if over_time || over_memory {
-                // Printing the warnings used stack too. Repaint it so that is
-                // not counted against the next task.
-                stack::usage(true);
             }
 
             // Update metrics
