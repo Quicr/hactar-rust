@@ -649,8 +649,7 @@ the reason, which is not terminated by a 0:
 
 ### Log (0x37)
 
-One line of the log of the UI, without a line ending. It is at most 128 bytes, or 256 for
-a panic or fault.
+One line of the log of the UI, without a line ending. It is at most 128 bytes.
 
 ## Panics and Faults
 

@@ -53,7 +53,8 @@ fn log_header(len: usize) -> [u8; HEADER_SIZE] {
 }
 
 /// Sends a log message without using interrupts, for reporting a panic. Returns once it
-/// has been sent, or if the UART does not work.
+/// has been sent, or if the UART does not work. Anything but printable ASCII is sent as
+/// `?`, as `ctl` does not show text that is not valid UTF-8.
 ///
 /// Turn interrupts off before calling this. `print_console` can not be used after it.
 #[cfg(not(feature = "std"))]
@@ -64,8 +65,11 @@ pub fn panic_print(text: &[u8]) {
     const PADDING: [u8; HEADER_SIZE + nstd::log::MAX_LINE] = [b' '; _];
 
     let header = log_header(text.len());
-    let mut bytes = PADDING.iter().chain(&header).chain(text);
-    if uart::panic_begin1() && bytes.all(|b| uart::panic_write1(*b)) {
+    let printable = |b: &u8| if matches!(b, b' '..=b'~') { *b } else { b'?' };
+    if uart::panic_begin1()
+        && PADDING.iter().chain(&header).all(|b| uart::panic_write1(*b))
+        && text.iter().all(|b| uart::panic_write1(printable(b)))
+    {
         uart::panic_flush1();
     }
 }

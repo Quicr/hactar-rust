@@ -299,6 +299,8 @@ mod usart1_panic {
     }
 
     /// Sends a byte. Returns false if USART1 never became ready for it.
+    // Not inlined, to save flash: it does not need to be fast.
+    #[inline(never)]
     pub fn panic_write1(c: u8) -> bool {
         if !wait_for(USART1::sr::TXE) {
             return false;

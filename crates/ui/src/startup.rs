@@ -40,8 +40,13 @@ use core::panic::PanicInfo;
 #[inline(never)]
 #[panic_handler]
 fn panic(panic: &PanicInfo) -> ! {
-    let (file, line) = panic.location().map_or(("?", 0), |l| (l.file(), l.line()));
-    crate::crash::report(format_args!("PANIC {}:{}: {}", file, line, panic.message()));
+    if crate::crash::begin() {
+        let (file, line) = panic.location().map_or(("?", 0), |l| (l.file(), l.line()));
+        // There is only a str if the message has no arguments. Anything else would
+        // need core::fmt.
+        let text = panic.message().as_str().unwrap_or("(formatted message)");
+        nstd::error!("PANIC {}:{}: {}", file.as_bytes(), line, text.as_bytes());
+    }
     loop {
         core::hint::spin_loop();
         #[cfg(feature = "exit")]
@@ -103,13 +108,15 @@ pub extern "C" fn Default_Handler() {
     // The low 9 bits are the exception number, such as 3 for a hard fault. For an
     // interrupt it is the interrupt number plus 16.
     let exception = hal::read!(SCB.icsr) & 0x1FF;
-    crate::crash::report(format_args!(
-        "FAULT exception {} CFSR={:#010x} HFSR={:#010x} BFAR={:#010x}",
-        exception,
-        hal::read!(SCB.cfsr),
-        hal::read!(SCB.hfsr),
-        hal::read!(SCB.bfar),
-    ));
+    if crate::crash::begin() {
+        nstd::error!(
+            "FAULT exception {} CFSR=0x{} HFSR=0x{} BFAR=0x{}",
+            exception,
+            crate::crash::hex(hal::read!(SCB.cfsr)),
+            crate::crash::hex(hal::read!(SCB.hfsr)),
+            crate::crash::hex(hal::read!(SCB.bfar)),
+        );
+    }
     // a fault or an unexpected interrupt is a failure
     semihost::exit(1);
 }
