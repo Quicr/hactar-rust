@@ -109,7 +109,7 @@ ChatMocha uses these MoQ channels:
 | 1       | `ROSTER_SUB_TRACKS_CHANNEL` | subscribe tracks | rosters of all the devices         |
 | 2       | `CHAT_PUB_CHANNEL`          | publish          | chat of this device                |
 | 3 to 4  |                             |                  | not used                           |
-| 5 to 9  | `FIRST_CHAT_SUB_CHANNEL`    | subscribe        | chat of one other device each      |
+| 5 to 31 | `FIRST_CHAT_SUB_CHANNEL`    | subscribe        | chat of one other device each      |
 
 When the relay becomes ready, ChatMocha sets up channels 0 to 2, one each time that it
 runs, with a `MoqSetupChannel` message that NetLink sends to NET. It does not subscribe to
@@ -124,13 +124,13 @@ connect later also get it.
 Channel 1 gets the rosters of all the devices, including this one. When one arrives:
 
 - The roster of this device, and one with the status `departed`, are ignored.
-- If there is no channel for the device yet, it gets the first free one of channels 5 to 9,
+- If there is no channel for the device yet, it gets the first free one of channels 5 to 31,
   and ChatMocha subscribes to its chat. If none is free, ChatMocha logs a warning.
 - If the channel for the device has failed, it is set up again.
 
 A device keeps its channel until the UI restarts. If the relay goes away and comes back,
 the channels of the known devices are set up again. So a device can receive text from at
-most 5 others. The text is printed with the device ID in front, such as `3< Hello`.
+most 27 others. The text is printed with the device ID in front, such as `3< Hello`.
 
 Text that the user enters is published on channel 2.
 

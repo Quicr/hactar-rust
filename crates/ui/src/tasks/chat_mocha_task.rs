@@ -11,9 +11,9 @@
 //! | 1       | subscribes to the roster tracks of all the devices                   |
 //! | 2       | publishes the chat track of this device                              |
 //! | 3 to 4  | not used                                                             |
-//! | 5 to 9  | each subscribes to the chat track of another device                  |
+//! | 5 to 31 | each subscribes to the chat track of another device                  |
 //!
-//! Channels 5 to 9 are not set up at the start. When the roster of another device arrives, and
+//! Channels 5 to 31 are not set up at the start. When the roster of another device arrives, and
 //! there is no channel for that device yet, it gets the first one that is free. It keeps that
 //! channel until this CPU restarts.
 
@@ -46,11 +46,12 @@ const CHAT_PUB_CHANNEL: u16 = 2;
 /// The first of the channels that subscribe to the chat track of another device.
 const FIRST_CHAT_SUB_CHANNEL: u16 = 5;
 
-/// The number of channels that subscribe to a chat track, each for one device.
-const NUM_CHAT_SUB_CHANNELS: u16 = 5;
-
 /// The number of channels. The channel id is the index in the array of channels.
-const NUM_CHANNELS: u16 = FIRST_CHAT_SUB_CHANNEL + NUM_CHAT_SUB_CHANNELS;
+const NUM_CHANNELS: u16 = 32;
+
+/// The number of channels that subscribe to a chat track, each for one device. These are all the
+/// channels from `FIRST_CHAT_SUB_CHANNEL`.
+const NUM_CHAT_SUB_CHANNELS: u16 = NUM_CHANNELS - FIRST_CHAT_SUB_CHANNEL;
 
 /// How often the roster is published, in ms. A device that connects later may not get the ones
 /// from before that.
@@ -172,7 +173,7 @@ impl Data {
             warn!("ChatMocha has no free channel for device {}", roster.dev_id);
             return;
         };
-        let channel_id = FIRST_CHAT_SUB_CHANNEL + index as u16; // there are only a few
+        let channel_id = FIRST_CHAT_SUB_CHANNEL + index as u16; // less than `NUM_CHANNELS`
         let channel = &mut self.channels[usize::from(channel_id)];
         if self.chat_devices[index].is_some() && channel.state != MoqChannelState::Error {
             return;
@@ -786,13 +787,14 @@ mod tests {
         check_next(&mut task_data, Some((5, b'4')));
         check_next(&mut task_data, None);
 
-        // there are only 5 channels
-        for dev_id in [1, 3, 5, 6, 9] {
+        // 25 more devices use all the channels up to 31, and there is none for the ones after that
+        let digit = |dev_id: usize| to_hex(dev_id as u32)[HEX_ID_SIZE - 1];
+        for dev_id in 100..127 {
             task_data.chat_mocha.use_roster(&roster(dev_id));
         }
-        check_next(&mut task_data, Some((7, b'1')));
-        check_next(&mut task_data, Some((8, b'3')));
-        check_next(&mut task_data, Some((9, b'5')));
+        for channel_id in 7..32 {
+            check_next(&mut task_data, Some((channel_id, digit(channel_id + 93))));
+        }
         check_next(&mut task_data, None);
 
         // the relay stops being ready part way through, and then it starts from the beginning
@@ -803,17 +805,11 @@ mod tests {
         check_next(&mut task_data, None);
         // the devices keep their channels
         task_data.chat_mocha.start_setup(7);
-        for expected in [
-            (0, b'7'),
-            (1, 0),
-            (2, b'7'),
-            (5, b'4'),
-            (6, b'2'),
-            (7, b'1'),
-            (8, b'3'),
-            (9, b'5'),
-        ] {
+        for expected in [(0, b'7'), (1, 0), (2, b'7'), (5, b'4'), (6, b'2')] {
             check_next(&mut task_data, Some(expected));
+        }
+        for channel_id in 7..32 {
+            check_next(&mut task_data, Some((channel_id, digit(channel_id + 93))));
         }
         check_next(&mut task_data, None);
 
@@ -866,7 +862,8 @@ mod tests {
 
         // only the device with the valid one got a channel
         let devices = task_data.chat_mocha.chat_devices;
-        assert_eq!(devices, [Some(1), None, None, None, None]);
+        assert_eq!(devices[0], Some(1));
+        assert!(devices[1..].iter().all(|device| device.is_none()));
 
         mpsc::init(); // clean up after test
     }
@@ -1078,7 +1075,9 @@ mod tests {
         let mut metrics = Metrics::new();
         task_data.chat_mocha.device_id = 0;
         // one channel is free
-        task_data.chat_mocha.chat_devices = [Some(1), Some(2), None, Some(12), Some(u32::MAX)];
+        let devices = &mut task_data.chat_mocha.chat_devices;
+        devices[..4].copy_from_slice(&[Some(1), Some(2), None, Some(12)]);
+        devices[26] = Some(u32::MAX); // the last one
         let mut receive =
             |msg: Msg| recv(&msg, &mut sender, &mut bsp, &mut task_data, &mut metrics);
 
@@ -1138,7 +1137,7 @@ mod tests {
             (6, "2< ", 200, 157),
             (5, "1< ", 5, 5),
             (8, "12< ", 5, 5),
-            (9, "4294967295< ", 200, 148),
+            (31, "4294967295< ", 200, 148),
         ] {
             let mut payload = Vec::new(0);
             for i in 0..size {
@@ -1161,7 +1160,7 @@ mod tests {
 
         // objects for the tracks of this device, and for channels that are free, not used or do not
         // exist, are ignored
-        for channel_id in [0, 2, 3, 4, 7, 10, u16::MAX] {
+        for channel_id in [0, 2, 3, 4, 7, 32, u16::MAX] {
             receive(Msg::MoqGotObject {
                 channel_id,
                 group_id: 1,
@@ -1183,7 +1182,7 @@ mod tests {
     #[test]
     fn test_set_state() {
         let mut data = Data::new();
-        assert_eq!(data.channels.len(), 10);
+        assert_eq!(data.channels.len(), 32);
         assert!(
             data.channels
                 .iter()
@@ -1191,13 +1190,13 @@ mod tests {
         );
 
         data.set_state(0, MoqChannelState::Pending);
-        data.set_state(9, MoqChannelState::Ready);
+        data.set_state(31, MoqChannelState::Ready);
         assert_eq!(data.channels[0].state, MoqChannelState::Pending);
         assert_eq!(data.channels[1].state, MoqChannelState::Unused);
-        assert_eq!(data.channels[9].state, MoqChannelState::Ready);
+        assert_eq!(data.channels[31].state, MoqChannelState::Ready);
 
         // channel ids that are too big must not panic
-        data.set_state(10, MoqChannelState::Ready);
+        data.set_state(32, MoqChannelState::Ready);
         data.set_state(u16::MAX, MoqChannelState::Ready);
     }
 }
