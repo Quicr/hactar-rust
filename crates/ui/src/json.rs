@@ -21,12 +21,12 @@ pub enum RosterStatus {
 /// [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/).
 ///
 /// The draft has strings for `user_id` and `dev_id`, but for now they are integers.
-/// `joined_at_ms` is in ms since 1970.
+/// `joined_at_ms` is in ms since 1970. Each byte of `display_name` that is not ASCII becomes `?`.
 ///
 /// Returns `None` if the JSON is longer than `MAX_PAYLOAD_SIZE`.
 pub fn encode_roster(
     user_id: u32,
-    display_name: &str,
+    display_name: &[u8],
     dev_id: u32,
     joined_at_ms: u64,
     status: RosterStatus,
@@ -46,7 +46,7 @@ pub fn encode_roster(
     push_bytes(&mut out, b",\"joined_at\":")?;
     push_integer(&mut out, joined_at_ms)?;
     push_bytes(&mut out, b",\"status\":")?;
-    push_string(&mut out, status)?;
+    push_string(&mut out, status.as_bytes())?;
     push_bytes(&mut out, b"}")?;
     Some(out)
 }
@@ -78,9 +78,10 @@ pub fn push_integer<const N: usize>(out: &mut Vec<u8, N>, mut value: u64) -> Opt
 }
 
 /// Adds the text in quotes, and escapes the characters that JSON does not allow in a string.
-fn push_string(out: &mut Payload, text: &str) -> Option<()> {
+/// Each byte that is not ASCII becomes `?`, so the JSON is always valid UTF-8.
+fn push_string(out: &mut Payload, text: &[u8]) -> Option<()> {
     push_bytes(out, b"\"")?;
-    for byte in text.bytes() {
+    for &byte in text {
         match byte {
             b'"' | b'\\' => push_bytes(out, &[b'\\', byte])?,
             0..=0x1F => {
@@ -89,6 +90,7 @@ fn push_string(out: &mut Payload, text: &str) -> Option<()> {
                 let low = hex[usize::from(byte & 0xF)];
                 push_bytes(out, &[b'\\', b'u', b'0', b'0', high, low])?;
             }
+            0x80.. => push_bytes(out, b"?")?,
             _ => push_bytes(out, &[byte])?,
         }
     }
@@ -102,8 +104,8 @@ mod tests {
     use super::*;
 
     /// The JSON as text, for a device where only the name and status matter
-    fn encode(display_name: &str, status: RosterStatus) -> Option<std::string::String> {
-        let payload = encode_roster(3, display_name, 4, 1_715_788_000_000, status)?;
+    fn encode(display_name: impl AsRef<[u8]>, status: RosterStatus) -> Option<std::string::String> {
+        let payload = encode_roster(3, display_name.as_ref(), 4, 1_715_788_000_000, status)?;
         let bytes = payload.data[..payload.len()].to_vec();
         Some(std::string::String::from_utf8(bytes).expect("valid UTF-8"))
     }
@@ -131,8 +133,19 @@ mod tests {
 
     #[test]
     fn test_escaped_name() {
-        let json = encode("a\"b\\c\n\u{1f}é", RosterStatus::Active).unwrap();
-        assert!(json.contains(r#""display_name":"a\"b\\c\u000a\u001fé","#));
+        let json = encode("a\"b\\c\n\u{1f}", RosterStatus::Active).unwrap();
+        assert!(json.contains(r#""display_name":"a\"b\\c\u000a\u001f","#));
+    }
+
+    #[test]
+    fn test_name_that_is_not_ascii() {
+        // each byte is replaced, and this character has 2 in UTF-8
+        let json = encode("Zoé~\u{7f}", RosterStatus::Active).unwrap();
+        assert!(json.contains("\"display_name\":\"Zo??~\u{7f}\","));
+
+        // not valid UTF-8
+        let json = encode(b"a\x80b\xFF", RosterStatus::Active).unwrap();
+        assert!(json.contains(r#""display_name":"a?b?","#));
     }
 
     #[test]
