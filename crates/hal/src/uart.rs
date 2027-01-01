@@ -13,6 +13,8 @@
 //! - `rx_capacity1`: Returns the most received bytes that can be waiting to be read (STM32F405 only).
 //! - `empty1`: Returns true if there is no received byte to read.
 //!
+//! - `panic_begin1`, `panic_write1`, `panic_flush1`: Send on USART1 without interrupts, after a panic (STM32F405 only).
+//!
 //! `init2`, `write2`, `read2`, `available2`, `flush_rx2`, `rx_capacity2` and `empty2` do the same for USART2.
 //!
 //! On the STM32F405, `write1` puts the byte in a transmit ring buffer and the USART1 interrupt sends it.
@@ -251,6 +253,70 @@ mod usart1_tx {
 
 #[cfg(all(not(feature = "std"), feature = "stm32f405"))]
 pub use usart1_tx::write1;
+
+/// USART1 transmit without interrupts, to report a panic. No wait in here can last
+/// forever. Once `panic_begin1` has been called, do not use `write1` again.
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+mod usart1_panic {
+    use super::*;
+
+    /// How many times to check a flag before giving up. Each check takes several CPU
+    /// cycles, so at 168 MHz this is over 1 ms. A byte takes 87 us at 115200 baud.
+    const MAX_CHECKS: u32 = 100_000;
+
+    /// Waits for a flag in the status register. Returns false if it was never set.
+    fn wait_for(flag: u8) -> bool {
+        for _ in 0..MAX_CHECKS {
+            if cpu::read!(USART1.sr) & (1 << flag) != 0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Takes over USART1 from the interrupt handler, and sends the bytes that `write1`
+    /// had queued. Returns false if USART1 can not be used, such as before `init1`.
+    ///
+    /// Turn interrupts off before calling this, and leave them off.
+    pub fn panic_begin1() -> bool {
+        // `init1` sets UE last
+        if cpu::read!(RCC.apb2enr[USART1EN;1]) == 0 || cpu::read!(USART1.cr1[UE;1]) == 0 {
+            return false;
+        }
+        cpu::write!(USART1.cr1[TXEIE;1], 0);
+        cpu::write!(USART1.cr3[DMAT;1], 0);
+
+        // The limit is in case the ring buffer has been overwritten
+        for _ in 0..usart1_tx::USART1_TX_RING.capacity() {
+            let Some(c) = usart1_tx::USART1_TX_RING.pop_front() else {
+                break;
+            };
+            if !panic_write1(c) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Sends a byte. Returns false if USART1 never became ready for it.
+    // Not inlined, to save flash: it does not need to be fast.
+    #[inline(never)]
+    pub fn panic_write1(c: u8) -> bool {
+        if !wait_for(USART1::sr::TXE) {
+            return false;
+        }
+        cpu::write!(USART1.dr, c as u32);
+        true
+    }
+
+    /// Waits until the last byte has left the chip. Returns false if it never did.
+    pub fn panic_flush1() -> bool {
+        wait_for(USART1::sr::TC)
+    }
+}
+
+#[cfg(all(not(feature = "std"), feature = "stm32f405"))]
+pub use usart1_panic::{panic_begin1, panic_flush1, panic_write1};
 
 /// USART1 receive using the receive register not empty (RXNE) interrupt. In the
 /// simulator there are no interrupts, so nothing is ever received.

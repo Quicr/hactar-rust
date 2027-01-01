@@ -3,6 +3,7 @@
 runner = "arm-none-eabi-gdb -q -x openocd.gdb"
 rustflags = [
     "-Clink-arg=-Tmem405.x",
+    "-Cforce-frame-pointers=yes", # for the backtrace in crash.rs
 ]
 
 [build]

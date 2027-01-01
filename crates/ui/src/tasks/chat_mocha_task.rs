@@ -177,7 +177,7 @@ impl Data {
         let id = self.device_id;
         let mut name = to_vec::<MAX_NAME_SIZE>(NAME_PREFIX);
         push_integer(&mut name, u64::from(id)); // this always fits
-        let name = core::str::from_utf8(&name.data[..name.len()]).unwrap_or("Device");
+        let name = &name.data[..name.len()];
         let Some(payload) = encode_roster(id, name, id, joined_at_ms, RosterStatus::Active) else {
             error!("ChatMocha roster is too long, not sent");
             return None;
