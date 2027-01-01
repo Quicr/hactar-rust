@@ -5,7 +5,7 @@
 //! [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/).
 //!
 //! The messages are in `Msg`. `netlink_task` encodes the ones to NET, and uses `decode` for the
-//! ones from NET.
+//! ones from NET. See "Serial Links to NET and MGMT" in Architecture.md.
 //!
 //! `MoqSetupChannel` gives a full track name a channel id. After that, the channel id
 //! is used as shorthand for the full track name in all the other messages.
@@ -34,9 +34,13 @@
 //! | Field                            | Size             |
 //! |----------------------------------|------------------|
 //! | channel id                       | 2                |
+//! | channel type (`MoqChannelType`)  | 1                |
 //! | number of track namespace fields | 1                |
 //! | each field: length, then bytes   | 2, then 1 to 16  |
-//! | track name: length, then bytes   | 2, then 1 to 32  |
+//! | track name: length, then bytes   | 2, then 0 to 32  |
+//!
+//! For `SubscribeTracks` the track name is empty, as the namespace says which tracks are
+//! wanted. For the other channel types it is not empty.
 //!
 //! NET answers `MoqSetupChannel` with `MoqChannelStatus`.
 
@@ -64,10 +68,22 @@ pub const OBJECT_ID_SIZE: usize = 2 + 8 + 8;
 
 // The longest full track name and the longest payload have to fit in a message
 const _: () = assert!(
-    2 + 1 + MAX_NAMESPACE_FIELDS * (2 + MAX_NAMESPACE_FIELD_SIZE) + 2 + MAX_TRACK_NAME_SIZE
+    2 + 1 + 1 + MAX_NAMESPACE_FIELDS * (2 + MAX_NAMESPACE_FIELD_SIZE) + 2 + MAX_TRACK_NAME_SIZE
         <= MAX_VALUE_SIZE
 );
 const _: () = assert!(OBJECT_ID_SIZE + MAX_PAYLOAD_SIZE <= MAX_VALUE_SIZE);
+
+/// What a channel is used for, as sent to NET in `MoqSetupChannel`.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MoqChannelType {
+    /// Publishes objects on one track
+    Publish = 0,
+    /// Subscribes to one track
+    Subscribe = 1,
+    /// Subscribes to all the tracks in a namespace. There is no track name.
+    SubscribeTracks = 2,
+}
 
 /// The state of a channel, as reported by NET in `MoqChannelStatus`.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]

@@ -60,3 +60,6 @@ clean:
 
 cov:
 	cargo llvm-cov --workspace --lib --tests --bin ui --features bsp/board-sim,ui/std,ui/exit  -- --test-threads=1
+
+format:
+	cargo fmt -p ui mgmt hal bsp

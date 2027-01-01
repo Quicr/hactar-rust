@@ -1,3 +1,12 @@
+//! The TLV protocol on the serial link to the MGMT CPU.
+//!
+//! `run` reads the bytes from MGMT and decodes each TLV. It answers requests itself, and
+//! sends reports such as the battery level to the other tasks as a `Msg`. `recv` gets a
+//! `Msg` from another task.
+//!
+//! `BSP::init` sets up the serial port, which is shared with the console, and `hal::uart`
+//! moves the bytes. See "Serial Links to NET and MGMT" in Architecture.md.
+
 use super::{Task, TaskData};
 use crate::metrics::Metrics;
 use crate::msg::Msg;

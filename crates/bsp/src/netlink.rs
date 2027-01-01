@@ -1,7 +1,8 @@
 //! # NetLink Module
 //!
-//! This module sets up the link to the NET CPU. The messages are sent and received by the
-//! NetLink task.
+//! Sets up the serial port to the NET CPU: USART2, with the pins and baud rate from
+//! `board::info`. `hal::uart` sends and receives the bytes, and the NetLink task encodes
+//! and decodes the messages. See "Serial Links to NET and MGMT" in Architecture.md.
 
 extern crate hal;
 

@@ -1,10 +1,9 @@
 //! # MgmtLink Module
 //!
-//! Placeholder for the link to the MGMT CPU. The messages are sent and received by
-//! the MgmtLink task.
-//!
-//! This is weird in that the UART is shared with console
-//!
+//! Placeholder for the serial port to the MGMT CPU. It shares USART1 with the console, so
+//! `BSP::init` sets it up, using `CONSOLE_BAUD`. `hal::uart` sends and receives the bytes,
+//! and the MgmtLink task encodes and decodes the messages. See "Serial Links to NET and
+//! MGMT" in Architecture.md.
 
 extern crate hal;
 

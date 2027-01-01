@@ -1,5 +1,6 @@
 <component name="ProjectCodeStyleConfiguration">
   <code_scheme name="Project" version="173">
+    <option name="AUTODETECT_INDENTS" value="false" />
     <codeStyleSettings language="Markdown">
       <option name="RIGHT_MARGIN" value="70" />
       <option name="WRAP_ON_TYPING" value="1" />
