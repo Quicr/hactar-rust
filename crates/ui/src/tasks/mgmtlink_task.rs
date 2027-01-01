@@ -128,7 +128,7 @@ const MGMTLINK_TASK_INFO: TaskInfo = TaskInfo {
     name: b"MgmtLink",
     run_every_us: 100_000,
     time_budget_us: 15_000,
-    mem_budget_bytes: 500,
+    mem_budget_bytes: 1_024,
 };
 
 pub fn recv(
