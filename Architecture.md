@@ -483,8 +483,8 @@ It can only have stored blocks and ones with the fixed Huffman codes, and the JS
 200 bytes. Any change to the dictionary needs a new version. An object with another first byte is
 logged and ignored.
 
-The UI can receive both. It sends what `SEND_SCHEME` in `chat_mocha_task.rs` says, which is JSON
-that is not compressed until all devices can receive version A.
+The UI can receive both. It sends what `SEND_SCHEME` in `chat_mocha_task.rs` says, which is version
+A. Devices with older firmware can not read that.
 
 ### MoqGetObject (0x66)
 

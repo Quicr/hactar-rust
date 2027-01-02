@@ -38,9 +38,8 @@ use nstd::{debug, error, info, warn};
 pub struct ChatMochaTask {}
 
 /// How the roster and chat messages of this device are sent. Both schemes can be received.
-///
-/// TODO use `Scheme::A` once all devices can decode it
-const SEND_SCHEME: Scheme = Scheme::J;
+/// Devices with firmware that can not decode `Scheme::A` can not read what is sent with it.
+const SEND_SCHEME: Scheme = Scheme::A;
 
 /// The channel that publishes the roster track of this device.
 const ROSTER_PUB_CHANNEL: u16 = 0;
@@ -688,7 +687,6 @@ mod tests {
 
     use super::*;
     use crate::channel::mpsc;
-    use crate::json::{decode_chat, encode_chat};
 
     #[test]
     fn test_to_hex() {
@@ -748,7 +746,9 @@ mod tests {
     fn chat(dev_id: u32, time_ms: u64, text: &[u8]) -> std::vec::Vec<u8> {
         let name = std::format!("Device {dev_id}");
         let id = uuid_v4(RANDOM);
-        let payload = encode_chat(id, dev_id, name.as_bytes(), dev_id, time_ms, text).unwrap();
+        let name = name.as_bytes();
+        let payload =
+            encode_compressed_chat(Scheme::A, id, dev_id, name, dev_id, time_ms, text).unwrap();
         payload.data[..payload.len()].to_vec()
     }
 
@@ -1071,16 +1071,23 @@ mod tests {
         assert!(data.publish_text(b"", RANDOM, now).is_none());
     }
 
+    /// The payload of the roster of this device
+    fn roster_payload(dev_id: u32, joined_at_ms: u64) -> std::vec::Vec<u8> {
+        let name = std::format!("Device {dev_id}");
+        let (name, status) = (name.as_bytes(), RosterStatus::Active);
+        let payload =
+            encode_compressed_roster(Scheme::A, dev_id, name, dev_id, joined_at_ms, status)
+                .unwrap();
+        payload.data[..payload.len()].to_vec()
+    }
+
     #[test]
     fn test_publish_roster() {
         /// Checks that the roster is published now with this group id and time of joining, or
         /// that it is not published
         fn check(data: &mut Data, expected: Option<(u64, u64)>) {
             let expected = expected.map(|(group_id, joined_at)| {
-                let json = std::format!(
-                    r#"{{"user_id":3,"display_name":"Device 3","dev_id":3,"joined_at":{joined_at},"status":"active"}}"#
-                );
-                publish(0, group_id, 0, json.as_bytes())
+                publish(0, group_id, 0, &roster_payload(3, joined_at))
             });
             assert!(data.publish_roster() == expected);
         }
@@ -1120,10 +1127,8 @@ mod tests {
         // the largest device id
         data.start_setup(u32::MAX);
         data.next_setup = NUM_CHANNELS; // all of them are set up
-        let json = std::format!(
-            r#"{{"user_id":4294967295,"display_name":"Device 4294967295","dev_id":4294967295,"joined_at":{START_MS},"status":"active"}}"#
-        );
-        let expected = publish(0, START_MS + 5000, 0, json.as_bytes());
+        let payload = roster_payload(u32::MAX, START_MS);
+        let expected = publish(0, START_MS + 5000, 0, &payload);
         assert!(data.publish_roster() == Some(expected));
     }
 
@@ -1237,7 +1242,9 @@ mod tests {
         else {
             panic!("not published");
         };
-        let sent = decode_chat(&payload.data[..payload.len()]).unwrap();
+        assert_eq!(payload.data[0], b'A');
+        let mut buffer = Vec::new(0);
+        let sent = decode_compressed_chat(&payload.data[..payload.len()], &mut buffer).unwrap();
         assert_eq!(sent.msg_id.len(), 32);
         assert_eq!(sent.msg_id[12], b'4'); // a version 4 UUID
         assert_eq!(sent.message_type, CHAT_TYPE_TEXT);

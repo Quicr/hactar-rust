@@ -632,10 +632,10 @@ pub const VERSION_A: u8 = b'A';
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Scheme {
     /// `VERSION_A`, then the JSON compressed with `compress_A`.
-    // only the tests use this until all devices can decode it
-    #[allow(dead_code)]
     A,
     /// The JSON as it is.
+    // only the tests send this now
+    #[allow(dead_code)]
     J,
 }
 

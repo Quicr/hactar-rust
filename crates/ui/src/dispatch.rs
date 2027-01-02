@@ -293,9 +293,11 @@ mod tests {
         let mut task_mgr = TaskMgr::new(&mut sender, &mut bsp, &mut data, &mut metrics);
 
         // Dispatches `msg`, runs ChatMocha once and dispatches what that sent. Returns the last
-        // byte sent to NET, as the simulated UART only has that one, or 0 if there was none.
+        // byte sent to NET, as the simulated UART only has that one, or `NOTHING` if there was none.
+        // A compressed payload can not end with that, as its last bit is always 0.
+        const NOTHING: u8 = 0xFF;
         let mut last_byte = |msg: Msg| {
-            hal::uart::write2(0);
+            hal::uart::write2(NOTHING);
             task_mgr.sender.send(msg);
             process(receiver, &mut task_mgr);
             ChatMochaTask {}.run(
@@ -309,21 +311,21 @@ mod tests {
             hal::read!(USART2.dr) as u8
         };
 
-        assert_eq!(last_byte(Msg::MgmtPing), 0);
+        assert_eq!(last_byte(Msg::MgmtPing), NOTHING);
         // MoqSetupChannel for each channel. Most end with a device id, and this device is 0.
         assert_eq!(last_byte(Msg::MoqRelayStatus(true)), b'0'); // roster pub
         assert_eq!(last_byte(Msg::MgmtPing), 0); // roster sub tracks, with an empty track name
         assert_eq!(last_byte(Msg::MgmtPing), b'0'); // chat pub
-        assert_eq!(last_byte(Msg::MgmtPing), 0);
+        assert_eq!(last_byte(Msg::MgmtPing), NOTHING);
 
-        // MoqPublishObject for the roster, once there is a time, which ends with the JSON
+        // MoqPublishObject for the roster, once there is a time
         let unix_ms = 1_715_788_800_000;
-        assert_eq!(last_byte(Msg::CurrentTime { unix_ms }), b'}');
-        // and for text, which is also JSON
+        assert_ne!(last_byte(Msg::CurrentTime { unix_ms }), NOTHING);
+        // and for text
         let mut input = Vec::new(0);
         input.push(b'H');
         input.push(b'i');
-        assert_eq!(last_byte(Msg::TextInput { input }), b'}');
+        assert_ne!(last_byte(Msg::TextInput { input }), NOTHING);
 
         // chat sub, once there is a roster from another device
         let roster =
@@ -339,7 +341,7 @@ mod tests {
             payload,
         };
         assert_eq!(last_byte(object), b'4');
-        assert_eq!(last_byte(Msg::MgmtPing), 0);
+        assert_eq!(last_byte(Msg::MgmtPing), NOTHING);
 
         // MoqGetObject, which ends with the object id
         let got = Msg::MoqGotObject {
