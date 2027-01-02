@@ -25,7 +25,8 @@ impl Task for MetricsTask {
     /// Method to execute the metrics task.
     /// Prints and resets the metrics of all tasks.
     ///
-    /// Prints the number of runs, maximum stack usage, and maximum duration of each task.
+    /// Prints the number of runs, maximum stack usage of `run` and `recv`, and maximum duration
+    /// of `run` for each task.
     /// Then resets the metrics for all tasks.
     fn run(
         &self,
@@ -42,16 +43,18 @@ impl Task for MetricsTask {
             }
 
             info!(
-                "Task {}: {:4} runs, {:5} bytes, {:7} uS",
+                "Task {}: {:4} runs, {:5} bytes run, {:5} bytes recv, {:7} uS",
                 metrics.task_name[i],
                 metrics.task_run_count[i],
                 metrics.task_max_stack[i],
+                metrics.task_max_recv_stack[i],
                 metrics.task_max_duration_us[i]
             );
 
             if true {
                 metrics.task_run_count[i] = 0;
                 metrics.task_max_stack[i] = 0;
+                metrics.task_max_recv_stack[i] = 0;
                 metrics.task_max_duration_us[i] = 0;
             }
         }

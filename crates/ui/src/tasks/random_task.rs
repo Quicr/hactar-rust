@@ -31,7 +31,7 @@ const RANDOM_TASK_INFO: TaskInfo = TaskInfo {
     name: b"Random__",
     run_every_us: 400_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 1_500,
+    mem_budget_bytes: 1_900, // the generator takes about 1_700
 };
 
 pub struct Data {

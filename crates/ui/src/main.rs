@@ -146,9 +146,6 @@ fn main() {
     let random_task = tasks::random_task::RandomTask {};
     task_mgr.add_task(&random_task);
 
-    // Keep this last. Stack usage is only reset at the start of each pass over
-    // the tasks, so the stack used to print the metrics would be counted
-    // against any task that ran after it.
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
@@ -161,7 +158,7 @@ fn main() {
         hardware_version, device_id
     );
 
-    let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
+    let (stack_usage, stack_current, stack_reserved) = stack::usage();
     if cfg!(not(feature = "std")) {
         _ = stack_current;
         debug!(
@@ -305,7 +302,7 @@ mod tests {
             }
         }
 
-        let stack_usage = stack::usage(false).0 as u32;
+        let stack_usage = stack::usage().0 as u32;
         if true {
             info!("test stack usage: {} bytes", stack_usage);
         }

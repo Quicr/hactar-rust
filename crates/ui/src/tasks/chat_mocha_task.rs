@@ -370,7 +370,7 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     name: b"ChatMoch",
     run_every_us: 100_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 2_048,
+    mem_budget_bytes: 2_800, // making a random message id in recv takes about 2_600
 };
 
 /// The namespace of a track. The client id is the last field.
