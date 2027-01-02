@@ -163,7 +163,16 @@ mod tests {
 
     #[test]
     fn test_walk() {
-        let words = [7, STACK + 16, 0x0800_0101, 7, STACK + 24, 0x0800_0201, 0, u32::MAX];
+        let words = [
+            7,
+            STACK + 16,
+            0x0800_0101,
+            7,
+            STACK + 24,
+            0x0800_0201,
+            0,
+            u32::MAX,
+        ];
         assert_eq!(addresses(&words, 1), [0x0800_00FF, 0x0800_01FF]);
     }
 

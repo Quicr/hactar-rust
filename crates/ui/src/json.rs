@@ -1,6 +1,6 @@
 //! # JSON Module
 //!
-//! Encodes the JSON payloads of MoQ objects.
+//! Encodes and decodes the JSON payloads of MoQ objects.
 
 use crate::moq::MAX_PAYLOAD_SIZE;
 use nstd::vec::Vec;
@@ -35,26 +35,18 @@ pub struct Roster {
 /// Decodes a roster object, such as the ones that `encode_roster` makes. The bytes come from
 /// another device, so this returns `None` for anything that is not valid, and does not panic.
 ///
-/// The fields can be in any order, and the ones that are not known are skipped. There are no
-/// spaces, as `encode_roster` does not write any.
+/// The fields can be in any order, and the ones that are not known are skipped.
 pub fn decode_roster(payload: &[u8]) -> Option<Roster> {
-    let mut scanner = Scanner {
-        data: payload,
-        pos: 0,
-    };
-    scanner.expect(b'{')?;
     let mut user_id = None;
     let mut display_name = None;
     let mut dev_id = None;
     let mut joined_at_ms = None;
     let mut status = None;
-    loop {
-        let key = scanner.string()?;
-        scanner.expect(b':')?;
+    decode_object(payload, |scanner, key| {
         match key {
-            b"user_id" => user_id = Some(u32::try_from(scanner.integer()?).ok()?),
+            b"user_id" => user_id = Some(scanner.id()?),
             b"display_name" => display_name = Some(scanner.string()?),
-            b"dev_id" => dev_id = Some(u32::try_from(scanner.integer()?).ok()?),
+            b"dev_id" => dev_id = Some(scanner.id()?),
             b"joined_at" => joined_at_ms = Some(scanner.integer()?),
             b"status" => {
                 status = Some(match scanner.string()? {
@@ -65,15 +57,8 @@ pub fn decode_roster(payload: &[u8]) -> Option<Roster> {
             }
             _ => scanner.skip_value()?,
         }
-        match scanner.take_byte()? {
-            b',' => {}
-            b'}' => break,
-            _ => return None,
-        }
-    }
-    if scanner.pos != payload.len() {
-        return None;
-    }
+        Some(())
+    })?;
 
     let name: &[u8] = display_name?;
     let mut kept: Vec<u8, MAX_ROSTER_NAME> = Vec::new(0);
@@ -89,7 +74,138 @@ pub fn decode_roster(payload: &[u8]) -> Option<Roster> {
     })
 }
 
-/// Reads the JSON of a roster one byte at a time. Every read is checked against the end.
+/// The values of the type of a chat message, from section 4.3.4 of the MOCHA chat draft. There can
+/// be others, as the draft allows new ones.
+pub const CHAT_TYPE_TEXT: u64 = 1;
+/// Replaces the text of a message from before.
+pub const CHAT_TYPE_EDIT: u64 = 2;
+
+/// The most bytes of the text kept from a chat message. The rest is cut off. This is as much as
+/// `Msg::PrintMsg` can have.
+pub const MAX_CHAT_TEXT: usize = 160;
+
+/// A chat message from a device, as decoded by `decode_chat`.
+pub struct Chat<'a> {
+    /// The id as it is in the JSON, which should be hex.
+    pub msg_id: &'a [u8],
+    pub message_type: u64,
+    /// When the message was made, in ms since 1970.
+    pub time_ms: u64,
+    pub user_id: u32,
+    /// The name as it is in the JSON, so escapes are not undone.
+    pub display_name: &'a [u8],
+    pub dev_id: u32,
+    /// The body with the escapes undone, or `None` if there is no body that is a string. Cut off at
+    /// `MAX_CHAT_TEXT`.
+    pub text: Option<Vec<u8, MAX_CHAT_TEXT>>,
+}
+
+/// Decodes a chat message, such as the ones that `encode_chat` makes. The bytes come from another
+/// device, so this returns `None` for anything that is not valid, and does not panic.
+///
+/// The fields can be in any order, and the ones that are not used are skipped. The type of the
+/// content is not used either, as the draft says to show a body of an unknown type as plain text.
+pub fn decode_chat(payload: &[u8]) -> Option<Chat<'_>> {
+    let mut msg_id = None;
+    let mut message_type = None;
+    let mut time_ms = None;
+    let mut user_id = None;
+    let mut display_name = None;
+    let mut dev_id = None;
+    let mut text = None;
+    decode_object(payload, |scanner, key| match key {
+        b"msgId" => {
+            msg_id = Some(scanner.string()?);
+            Some(())
+        }
+        b"type" => {
+            message_type = Some(scanner.integer()?);
+            Some(())
+        }
+        b"ts" => {
+            time_ms = Some(scanner.integer()?);
+            Some(())
+        }
+        b"sender" => scanner.object(|scanner, key| {
+            match key {
+                b"userId" => user_id = Some(scanner.id()?),
+                b"displayName" => display_name = Some(scanner.string()?),
+                b"devId" => dev_id = Some(scanner.id()?),
+                _ => scanner.skip_value()?,
+            }
+            Some(())
+        }),
+        b"content" => scanner.object(|scanner, key| {
+            if key == b"body" && scanner.peek()? == b'"' {
+                text = Some(unescape(scanner.string()?)?);
+                Some(())
+            } else {
+                scanner.skip_value()
+            }
+        }),
+        _ => scanner.skip_value(),
+    })?;
+
+    Some(Chat {
+        msg_id: msg_id?,
+        message_type: message_type?,
+        time_ms: time_ms?,
+        user_id: user_id?,
+        display_name: display_name?,
+        dev_id: dev_id?,
+        text,
+    })
+}
+
+/// Undoes the escapes in a JSON string, or returns `None` if one is not valid. An escaped UTF-16
+/// unit that is not ASCII becomes `?`. What does not fit is cut off.
+fn unescape<const N: usize>(string: &[u8]) -> Option<Vec<u8, N>> {
+    let mut out = Vec::new(0);
+    let mut bytes = string.iter().copied();
+    while let Some(byte) = bytes.next() {
+        let byte = if byte != b'\\' {
+            byte
+        } else {
+            match bytes.next()? {
+                escaped @ (b'"' | b'\\' | b'/') => escaped,
+                b'b' => 0x08,
+                b'f' => 0x0C,
+                b'n' => b'\n',
+                b'r' => b'\r',
+                b't' => b'\t',
+                b'u' => {
+                    let mut unit = 0;
+                    for _ in 0..4 {
+                        unit = unit * 16 + char::from(bytes.next()?).to_digit(16)?;
+                    }
+                    if unit < 0x80 { unit as u8 } else { b'?' }
+                }
+                _ => return None,
+            }
+        };
+        if out.len() < out.capacity() {
+            out.push(byte);
+        }
+    }
+    Some(out)
+}
+
+/// Decodes a payload that is one JSON object. See `Scanner::object`.
+fn decode_object<'a>(
+    payload: &'a [u8],
+    field: impl FnMut(&mut Scanner<'a>, &'a [u8]) -> Option<()>,
+) -> Option<()> {
+    let mut scanner = Scanner {
+        data: payload,
+        pos: 0,
+    };
+    scanner.object(field)?;
+    // there must be nothing after it
+    scanner.peek().is_none().then_some(())
+}
+
+/// Reads JSON one byte at a time. Every read is checked against the end. Spaces and new lines
+/// between the parts are skipped.
 struct Scanner<'a> {
     data: &'a [u8],
     pos: usize,
@@ -102,8 +218,41 @@ impl<'a> Scanner<'a> {
         Some(byte)
     }
 
+    /// The next byte that is not a space, which is not taken.
+    fn peek(&mut self) -> Option<u8> {
+        loop {
+            let byte = *self.data.get(self.pos)?;
+            if !matches!(byte, b' ' | b'\t' | b'\n' | b'\r') {
+                return Some(byte);
+            }
+            self.pos += 1;
+        }
+    }
+
+    /// Skips spaces and takes the byte after them, which has to be this one.
     fn expect(&mut self, byte: u8) -> Option<()> {
-        (self.take_byte()? == byte).then_some(())
+        if self.peek()? != byte {
+            return None;
+        }
+        self.pos += 1;
+        Some(())
+    }
+
+    /// An object. This calls `field` with each key, which has to take the value.
+    fn object(&mut self, mut field: impl FnMut(&mut Self, &'a [u8]) -> Option<()>) -> Option<()> {
+        self.expect(b'{')?;
+        if self.peek()? == b'}' {
+            return self.expect(b'}');
+        }
+        loop {
+            let key = self.string()?;
+            self.expect(b':')?;
+            field(self, key)?;
+            if self.peek()? == b'}' {
+                return self.expect(b'}');
+            }
+            self.expect(b',')?;
+        }
     }
 
     /// A string without its quotes. The bytes are not changed, so escapes are left in.
@@ -124,6 +273,7 @@ impl<'a> Scanner<'a> {
 
     /// An integer in decimal, which must fit in a `u64`.
     fn integer(&mut self) -> Option<u64> {
+        self.peek()?;
         let start = self.pos;
         let mut value: u64 = 0;
         while let Some(digit @ b'0'..=b'9') = self.data.get(self.pos).copied() {
@@ -135,12 +285,43 @@ impl<'a> Scanner<'a> {
         (self.pos > start).then_some(value)
     }
 
-    /// A value that is a string or an integer, which is then skipped.
+    /// The id of a user or device, which is an integer for now.
+    fn id(&mut self) -> Option<u32> {
+        u32::try_from(self.integer()?).ok()
+    }
+
+    /// Skips a value of any type. This finds the end of it, but does not check that everything in
+    /// an object or array is valid. It does not use recursion, as another device could then make
+    /// the stack overflow.
     fn skip_value(&mut self) -> Option<()> {
-        match *self.data.get(self.pos)? {
-            b'"' => self.string().map(|_| ()),
-            b'0'..=b'9' => self.integer().map(|_| ()),
-            _ => None,
+        let mut depth = 0;
+        loop {
+            match self.peek()? {
+                b'"' => {
+                    self.string()?;
+                }
+                b'{' | b'[' => {
+                    self.pos += 1;
+                    depth += 1;
+                }
+                b'}' | b']' if depth > 0 => {
+                    self.pos += 1;
+                    depth -= 1;
+                }
+                b',' | b':' if depth > 0 => self.pos += 1,
+                // a number, true, false or null
+                b'-' | b'0'..=b'9' | b'a'..=b'z' => {
+                    while let Some(b'-' | b'+' | b'.' | b'0'..=b'9' | b'a'..=b'z' | b'E') =
+                        self.data.get(self.pos)
+                    {
+                        self.pos += 1;
+                    }
+                }
+                _ => return None,
+            }
+            if depth == 0 {
+                return Some(());
+            }
         }
     }
 }
@@ -179,6 +360,55 @@ pub fn encode_roster(
     Some(out)
 }
 
+/// Encodes a text message for a chat track, from section 4.3 of
+/// [MOCHA chat](https://datatracker.ietf.org/doc/draft-jennings-moq-mocha-chat/).
+///
+/// The draft has strings for `userId` and `devId`, but for now they are integers. `time_ms` is in ms
+/// since 1970. Each byte of `display_name` and `text` that is not ASCII becomes `?`.
+///
+/// Returns `None` if the JSON is longer than `MAX_PAYLOAD_SIZE`. Everything except for the text
+/// takes about 180 bytes of that.
+///
+/// TODO `prev` should have the ids of the messages before this one, but not even one of them fits
+/// in `MAX_PAYLOAD_SIZE`. It is always empty, which means that they are not known.
+pub fn encode_chat(
+    msg_id: u128,
+    user_id: u32,
+    display_name: &[u8],
+    dev_id: u32,
+    time_ms: u64,
+    text: &[u8],
+) -> Option<Payload> {
+    let mut out = Vec::new(0);
+    push_bytes(&mut out, b"{\"msgId\":\"")?;
+    for byte in msg_id.to_be_bytes() {
+        push_bytes(&mut out, &hex_digits(byte))?;
+    }
+    push_bytes(&mut out, b"\",\"type\":")?;
+    push_integer(&mut out, CHAT_TYPE_TEXT)?;
+    push_bytes(&mut out, b",\"ts\":")?;
+    push_integer(&mut out, time_ms)?;
+    push_bytes(&mut out, b",\"sender\":{\"userId\":")?;
+    push_integer(&mut out, u64::from(user_id))?;
+    push_bytes(&mut out, b",\"displayName\":")?;
+    push_string(&mut out, display_name)?;
+    push_bytes(&mut out, b",\"devId\":")?;
+    push_integer(&mut out, u64::from(dev_id))?;
+    push_bytes(
+        &mut out,
+        b"},\"content\":{\"type\":\"text/plain\",\"body\":",
+    )?;
+    push_string(&mut out, text)?;
+    push_bytes(&mut out, b"},\"prev\":[]}")?;
+    Some(out)
+}
+
+/// The value as 2 lower case hex digits.
+fn hex_digits(byte: u8) -> [u8; 2] {
+    let hex = b"0123456789abcdef";
+    [hex[usize::from(byte >> 4)], hex[usize::from(byte & 0xF)]]
+}
+
 /// Adds the bytes, or returns `None` if they do not all fit.
 fn push_bytes<const N: usize>(out: &mut Vec<u8, N>, bytes: &[u8]) -> Option<()> {
     if bytes.len() > out.capacity() - out.len() {
@@ -213,9 +443,7 @@ fn push_string(out: &mut Payload, text: &[u8]) -> Option<()> {
         match byte {
             b'"' | b'\\' => push_bytes(out, &[b'\\', byte])?,
             0..=0x1F => {
-                let hex = b"0123456789abcdef";
-                let high = hex[usize::from(byte >> 4)];
-                let low = hex[usize::from(byte & 0xF)];
+                let [high, low] = hex_digits(byte);
                 push_bytes(out, &[b'\\', b'u', b'0', b'0', high, low])?;
             }
             0x80.. => push_bytes(out, b"?")?,
@@ -317,7 +545,8 @@ mod tests {
             r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":18446744073709551616,"status":"active"}"#,
             r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":3,"status":"active"}x"#,
             r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":3,"status":"active",}"#,
-            r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":3,"extra":[1],"status":"active"}"#,
+            r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":3,"extra":[1,"status":"active"}"#,
+            r#"{"user_id":1,"display_name":"a","dev_id":2,"joined_at":3,"extra":,"status":"active"}"#,
             r#"{"user_id":1,"display_name":"a" "dev_id":2}"#,
         ] {
             assert!(roster_of(json).is_none(), "{json}");
@@ -330,6 +559,119 @@ mod tests {
             assert!(roster_of(&json[..end]).is_none(), "{end}");
         }
         assert!(roster_of(json).is_some());
+    }
+
+    #[test]
+    fn test_encode_chat() {
+        let text_of = |payload: Payload| {
+            std::string::String::from_utf8(payload.data[..payload.len()].to_vec()).unwrap()
+        };
+        let json = encode_chat(0xA1, 3, b"Device 3", 4, 1_715_788_800_000, br#"Say "Hi""#);
+        assert_eq!(
+            text_of(json.unwrap()),
+            r#"{"msgId":"000000000000000000000000000000a1","type":1,"ts":1715788800000,"sender":{"userId":3,"displayName":"Device 3","devId":4},"content":{"type":"text/plain","body":"Say \"Hi\""},"prev":[]}"#
+        );
+
+        // the longest text that fits
+        let encode =
+            |text: &[u8]| encode_chat(u128::MAX, 3, b"Device 3", 3, 1_715_788_800_000, text);
+        assert_eq!(
+            text_of(encode(&[b'x'; 19]).unwrap()).len(),
+            MAX_PAYLOAD_SIZE
+        );
+        assert!(encode(&[b'x'; 20]).is_none());
+        assert!(encode(&[b'"'; 10]).is_none()); // an escaped quote takes 2 bytes
+    }
+
+    fn text_of(chat: &Chat) -> Option<std::vec::Vec<u8>> {
+        let text = chat.text.as_ref()?;
+        Some(text.data[..text.len()].to_vec())
+    }
+
+    #[test]
+    fn test_decode_chat() {
+        let text = b"a\"\\\n\x01/";
+        let payload = encode_chat(0xA1, 3, b"B", 4, 5, text).unwrap();
+        let chat = decode_chat(&payload.data[..payload.len()]).unwrap();
+        assert_eq!(chat.msg_id, b"000000000000000000000000000000a1");
+        assert_eq!(chat.message_type, CHAT_TYPE_TEXT);
+        assert_eq!(chat.time_ms, 5);
+        assert_eq!(chat.user_id, 3);
+        assert_eq!(chat.display_name, b"B");
+        assert_eq!(chat.dev_id, 4);
+        assert_eq!(text_of(&chat).unwrap(), text);
+
+        // in another order, with spaces, and with every field of the draft and some unknown ones
+        let chat = decode_chat(
+            br#" { "prev" : [ "aa" , "bb" ], "ext": {"a": [{}, [], {"b": "}"}], "c": null},
+                "content": {"body": "Hi", "type": "text/markdown", "x": {"body": "no"}},
+                "expires": 0, "threadId": "cc", "replaces": "dd", "ok": true, "n": -1.5E+3,
+                "sender": {"devId": 1, "x": false, "displayName": "", "userId": 2},
+                "ts": 7, "type": 2, "msgId": "ee" } "#,
+        )
+        .unwrap();
+        assert_eq!(chat.msg_id, b"ee");
+        assert_eq!(chat.message_type, CHAT_TYPE_EDIT);
+        assert_eq!(chat.time_ms, 7);
+        assert_eq!(chat.user_id, 2);
+        assert_eq!(chat.dev_id, 1);
+        assert_eq!(text_of(&chat).unwrap(), b"Hi");
+    }
+
+    /// Decodes a message with this after the sender
+    fn text_after_sender(rest: &str) -> Option<Option<std::vec::Vec<u8>>> {
+        let json = std::format!(
+            r#"{{"msgId":"a","type":1,"ts":1,"sender":{{"userId":1,"displayName":"b","devId":1}}{rest}}}"#
+        );
+        decode_chat(json.as_bytes()).map(|chat| text_of(&chat))
+    }
+
+    #[test]
+    fn test_decode_chat_text() {
+        // there does not have to be a body, such as in a delete message
+        for rest in ["", r#","content":{}"#, r#","content":{"body":[1,{"a":2}]}"#] {
+            assert_eq!(text_after_sender(rest), Some(None), "{rest}");
+        }
+        for (body, expected) in [
+            ("", Some("")),
+            (r#"\b\f\n\r\t\/\"\\"#, Some("\x08\x0C\n\r\t/\"\\")),
+            (r#"\u0041\u00e9\uD83D\ude00"#, Some("A???")),
+            ("Zoé", Some("Zoé")),
+            (r#"\x"#, None),
+            (r#"\u12"#, None),
+            (r#"\u12g4"#, None),
+        ] {
+            let text = text_after_sender(&std::format!(r#","content":{{"body":"{body}"}}"#));
+            let expected = expected.map(|text| Some(text.as_bytes().to_vec()));
+            assert_eq!(text, expected, "{body}");
+        }
+
+        // a text that is too long is cut off
+        let long = "x".repeat(MAX_CHAT_TEXT + 1);
+        let text = text_after_sender(&std::format!(r#","content":{{"body":"{long}"}}"#));
+        assert_eq!(text.unwrap().unwrap(), [b'x'; MAX_CHAT_TEXT]);
+    }
+
+    #[test]
+    fn test_decode_chat_invalid() {
+        for json in [
+            "Hello", // plain text from older firmware
+            "{}",
+            r#"{"msgId":"a","type":1,"ts":1}"#,
+            r#"{"msgId":"a","type":1,"ts":1,"sender":{"userId":1,"displayName":"b"}}"#,
+            r#"{"msgId":"a","type":1,"ts":1,"sender":{"userId":"1","displayName":"b","devId":1}}"#,
+            r#"{"msgId":1,"type":1,"ts":1,"sender":{"userId":1,"displayName":"b","devId":1}}"#,
+        ] {
+            assert!(decode_chat(json.as_bytes()).is_none(), "{json}");
+        }
+
+        // no prefix of a valid message is valid, and none of them panic
+        let payload = encode_chat(1, 1, b"b", 1, 1, b"\"\n").unwrap();
+        for end in 0..payload.len() {
+            assert!(decode_chat(&payload.data[..end]).is_none(), "{end}");
+        }
+        // nesting does not use the stack
+        assert!(decode_chat(&[b"{\"a\":".as_slice(), &[b'['; 100_000]].concat()).is_none());
     }
 
     #[test]

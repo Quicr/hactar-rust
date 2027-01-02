@@ -19,7 +19,10 @@
 
 use super::{Task, TaskData};
 use crate::clock::Clock;
-use crate::json::{Roster, RosterStatus, decode_roster, encode_roster, push_integer};
+use crate::json::{
+    CHAT_TYPE_EDIT, CHAT_TYPE_TEXT, Chat, Roster, RosterStatus, decode_chat, decode_roster,
+    encode_chat, encode_roster, push_integer,
+};
 use crate::metrics::Metrics;
 use crate::moq::{
     MAX_NAMESPACE_FIELD_SIZE, MAX_NAMESPACE_FIELDS, MAX_TRACK_NAME_SIZE, MoqChannelState,
@@ -294,8 +297,7 @@ impl Data {
 
         // TODO get the user id and the display name from the configuration
         let id = self.device_id;
-        let mut name = to_vec::<MAX_NAME_SIZE>(NAME_PREFIX);
-        push_integer(&mut name, u64::from(id)); // this always fits
+        let name = display_name(id);
         let name = &name.data[..name.len()];
         let Some(payload) = encode_roster(id, name, id, joined_at_ms, RosterStatus::Active) else {
             error!("ChatMocha roster is too long, not sent");
@@ -318,18 +320,33 @@ impl Data {
     /// As in sections 3.4 and 3.5 of the MOCHA chat draft, the group id is the NTP time in
     /// minutes, and the object ids in each group count up from 0.
     ///
+    /// `random` is a random number for the message id.
+    ///
     /// TODO If the UI restarts and publishes again in the same minute, it uses the same ids again.
-    fn publish_text(&mut self, text: &[u8], now: MicroSeconds) -> Option<Msg> {
+    fn publish_text(&mut self, text: &[u8], random: u128, now: MicroSeconds) -> Option<Msg> {
         if self.channels[usize::from(CHAT_PUB_CHANNEL)].state == MoqChannelState::Unused {
             warn!("ChatMocha chat channel is not set up, text not sent");
             return None;
         }
 
         self.clock.update(now);
-        let Some(minutes) = self.clock.ntp_minutes() else {
+        let (Some(minutes), Some(now_ms)) = (self.clock.ntp_minutes(), self.clock.unix_ms()) else {
             warn!("ChatMocha has no time from NET, text not sent");
             return None;
         };
+
+        // TODO get the user id and the display name from the configuration
+        let id = self.device_id;
+        let name = display_name(id);
+        let name = &name.data[..name.len()];
+        let Some(payload) = encode_chat(uuid_v4(random), id, name, id, now_ms, text) else {
+            warn!(
+                "ChatMocha text of length {} is too long for a message, not sent",
+                text.len()
+            );
+            return None;
+        };
+
         // NET can correct the time to just before the start of this group. Stay in the group
         // then, as going back to the one before it would use the same object ids again.
         if minutes != self.group_id && minutes + 1 != self.group_id {
@@ -343,7 +360,7 @@ impl Data {
             channel_id: CHAT_PUB_CHANNEL,
             group_id: self.group_id,
             object_id,
-            payload: to_vec(text),
+            payload,
         })
     }
 }
@@ -398,6 +415,18 @@ fn setup_track(
     }
 }
 
+/// The display name of the device with this id.
+fn display_name(dev_id: u32) -> Vec<u8, MAX_NAME_SIZE> {
+    let mut name = to_vec(NAME_PREFIX);
+    push_integer(&mut name, u64::from(dev_id)); // this always fits
+    name
+}
+
+/// Makes a version 4 UUID from a random number, by setting the bits for the version and variant.
+fn uuid_v4(random: u128) -> u128 {
+    random & !(0xF << 76) & !(0b11 << 62) | (4 << 76) | (0b10 << 62)
+}
+
 /// Copies the bytes. Panics if they do not fit.
 fn to_vec<const N: usize>(bytes: &[u8]) -> Vec<u8, N> {
     let mut out = Vec::new(0);
@@ -428,6 +457,53 @@ fn print_msg(prefix: &[u8], text: &[u8]) -> Msg {
         line.push(*byte);
     }
     Msg::PrintMsg { text: line }
+}
+
+/// Handles a message from the chat track of the device with id `dev_id`, and returns what to print
+/// for it, or `None` if there is nothing to print.
+///
+/// An edit is printed like a new message, as there is no way to change what was printed before.
+fn chat_to_print(payload: &[u8], dev_id: u32) -> Option<Msg> {
+    let Some(chat) = decode_chat(payload) else {
+        error!(
+            "ChatMocha got an invalid message from device {}, length {}",
+            dev_id,
+            payload.len()
+        );
+        return None;
+    };
+    log_chat(&chat);
+    // the draft says that the device has to be the one in the track name
+    if chat.dev_id != dev_id {
+        warn!(
+            "ChatMocha ignored a message from device {} on the track of device {}",
+            chat.dev_id, dev_id
+        );
+        return None;
+    }
+
+    match (chat.message_type, &chat.text) {
+        (CHAT_TYPE_TEXT | CHAT_TYPE_EDIT, Some(text)) => {
+            let mut prefix = Vec::<u8, { MAX_ID_DIGITS + INBOUND_PREFIX.len() }>::new(0);
+            push_integer(&mut prefix, u64::from(dev_id)); // this always fits
+            for byte in INBOUND_PREFIX {
+                prefix.push(*byte);
+            }
+            Some(print_msg(
+                &prefix.data[..prefix.len()],
+                &text.data[..text.len()],
+            ))
+        }
+        _ => None, // the log has the type
+    }
+}
+
+/// Logs a chat message, without the text.
+fn log_chat(chat: &Chat) {
+    info!(
+        "ChatMocha message: id {} type {} time {} user {} device {} name {}",
+        chat.msg_id, chat.message_type, chat.time_ms, chat.user_id, chat.dev_id, chat.display_name
+    );
 }
 
 /// Logs a roster. `own_dev_id` is the id of this device, so that its own roster can be marked.
@@ -507,9 +583,11 @@ pub fn recv(
             // show the user their own text, even if it can not be sent
             send(sender, print_msg(OUTBOUND_PREFIX, text));
 
-            if let Some(message) = task_data
-                .chat_mocha
-                .publish_text(text, timer::current_time())
+            let random = task_data.random.u128();
+            if let Some(message) =
+                task_data
+                    .chat_mocha
+                    .publish_text(text, random, timer::current_time())
             {
                 send(sender, message);
             }
@@ -549,12 +627,9 @@ pub fn recv(
                     None => error!("ChatMocha got an invalid roster, length {}", payload.len()),
                 }
             } else if let Some(device_id) = data.device_of_chat_sub(*channel_id) {
-                let mut prefix = Vec::<u8, { MAX_ID_DIGITS + INBOUND_PREFIX.len() }>::new(0);
-                push_integer(&mut prefix, u64::from(device_id)); // this always fits
-                for byte in INBOUND_PREFIX {
-                    prefix.push(*byte);
+                if let Some(message) = chat_to_print(payload, device_id) {
+                    send(sender, message);
                 }
-                send(sender, print_msg(&prefix.data[..prefix.len()], payload));
             } else {
                 warn!("ChatMocha object for unknown channel {}", *channel_id);
             }
@@ -648,6 +723,23 @@ mod tests {
             object_id,
             payload: to_vec(payload),
         }
+    }
+
+    /// The random number for the message ids
+    const RANDOM: u128 = 0x1234;
+
+    /// The payload of a message from this device
+    fn chat(dev_id: u32, time_ms: u64, text: &[u8]) -> std::vec::Vec<u8> {
+        let name = std::format!("Device {dev_id}");
+        let id = uuid_v4(RANDOM);
+        let payload = encode_chat(id, dev_id, name.as_bytes(), dev_id, time_ms, text).unwrap();
+        payload.data[..payload.len()].to_vec()
+    }
+
+    #[test]
+    fn test_uuid_v4() {
+        assert_eq!(uuid_v4(0), 0x00000000_0000_4000_8000_000000000000);
+        assert_eq!(uuid_v4(u128::MAX), 0xffffffff_ffff_4fff_bfff_ffffffffffff);
     }
 
     #[test]
@@ -916,7 +1008,7 @@ mod tests {
         for channel_id in (0..NUM_CHANNELS).filter(|id| *id != 2) {
             data.set_state(channel_id, MoqChannelState::Ready);
         }
-        assert!(data.publish_text(b"Hi", now).is_none());
+        assert!(data.publish_text(b"Hi", RANDOM, now).is_none());
 
         // The channel only has to be set up. Text that was not sent did not use up an object id.
         for (object_id, state) in [
@@ -928,17 +1020,28 @@ mod tests {
         .enumerate()
         {
             data.set_state(2, state);
-            let expected = publish(2, START_MINUTES, object_id as u64, b"Hi");
-            assert!(data.publish_text(b"Hi", now) == Some(expected));
+            let expected = publish(
+                2,
+                START_MINUTES,
+                object_id as u64,
+                &chat(0, START_MS, b"Hi"),
+            );
+            assert!(data.publish_text(b"Hi", RANDOM, now) == Some(expected));
         }
-        // the longest text that can be entered
-        assert!(data.publish_text(&[b'x'; 160], now).is_some());
+        // text that is too long is not sent, and does not use up an object id
+        assert!(data.publish_text(&[b'x'; 20], RANDOM, now).is_none());
+        let longest = [b'x'; 19];
+        let expected = publish(2, START_MINUTES, 3, &chat(0, START_MS, &longest));
+        assert!(data.publish_text(&longest, RANDOM, now) == Some(expected));
 
         // any device can publish, even if no other device has a channel for it
-        for device_id in [0, 5, 6, 10, u32::MAX] {
+        for device_id in [0, 5, 6, 10, 999_999] {
             data.device_id = device_id;
-            assert!(data.publish_text(b"Hi", now).is_some());
+            assert!(data.publish_text(b"Hi", RANDOM, now).is_some());
         }
+        // TODO with the longest ids, there is no space for any text
+        data.device_id = u32::MAX;
+        assert!(data.publish_text(b"", RANDOM, now).is_none());
     }
 
     #[test]
@@ -1030,9 +1133,10 @@ mod tests {
             }
             updated = seconds;
             let now = MicroSeconds((TIMER_START + seconds * SECOND) % HOUR);
-            let expected = publish(2, START_MINUTES + minutes, object_id, b"Hi");
+            let payload = chat(0, START_MS + seconds * 1000, b"Hi");
+            let expected = publish(2, START_MINUTES + minutes, object_id, &payload);
             assert!(
-                data.publish_text(b"Hi", now) == Some(expected),
+                data.publish_text(b"Hi", RANDOM, now) == Some(expected),
                 "at {seconds} seconds"
             );
         }
@@ -1045,9 +1149,9 @@ mod tests {
         data.set_state(2, MoqChannelState::Ready);
 
         // there is no time yet, and one that is too big does not count
-        assert!(data.publish_text(b"Hi", now).is_none());
+        assert!(data.publish_text(b"Hi", RANDOM, now).is_none());
         data.clock.set(u64::MAX, now);
-        assert!(data.publish_text(b"Hi", now).is_none());
+        assert!(data.publish_text(b"Hi", RANDOM, now).is_none());
 
         // (new time in ms after the start, minutes after the start, object id)
         for (ms, minutes, object_id) in [
@@ -1059,9 +1163,10 @@ mod tests {
             (600_000, 10, 0), // a large correction is followed, even if it is backwards
         ] {
             data.clock.set(START_MS + ms, now);
-            let expected = publish(2, START_MINUTES + minutes, object_id, b"Hi");
+            let payload = chat(0, START_MS + ms, b"Hi");
+            let expected = publish(2, START_MINUTES + minutes, object_id, &payload);
             assert!(
-                data.publish_text(b"Hi", now) == Some(expected),
+                data.publish_text(b"Hi", RANDOM, now) == Some(expected),
                 "at {ms} ms"
             );
         }
@@ -1073,6 +1178,7 @@ mod tests {
         let mut bsp = bsp::BSP::new();
         let mut task_data = TaskData::new();
         let mut metrics = Metrics::new();
+        crate::tasks::random_task::init(&mut bsp, &mut task_data);
         task_data.chat_mocha.device_id = 0;
         // one channel is free
         let devices = &mut task_data.chat_mocha.chat_devices;
@@ -1095,10 +1201,26 @@ mod tests {
         receive(Msg::CurrentTime { unix_ms: START_MS });
         receive(Msg::TextInput { input });
         assert!(receiver.recv() == print_msg(b"", b"> Hi"));
-        assert!(receiver.recv() == publish(2, START_MINUTES, 0, b"Hi"));
+        let Msg::MoqPublishObject {
+            channel_id: 2,
+            group_id: START_MINUTES,
+            object_id: 0,
+            payload,
+        } = receiver.recv()
+        else {
+            panic!("not published");
+        };
+        let sent = decode_chat(&payload.data[..payload.len()]).unwrap();
+        assert_eq!(sent.msg_id.len(), 32);
+        assert_eq!(sent.msg_id[12], b'4'); // a version 4 UUID
+        assert_eq!(sent.message_type, CHAT_TYPE_TEXT);
+        assert_eq!((sent.user_id, sent.dev_id), (0, 0));
+        let text = sent.text.unwrap();
+        assert_eq!(text.data[..text.len()], *b"Hi");
         assert!(receiver.recv() == Msg::None);
 
-        // the longest text that can be entered is all sent, but the end is not printed
+        // the longest text that can be entered is printed, except for the end, but is too long to
+        // be sent
         let mut longest = Vec::new(0);
         while longest.len() < longest.capacity() {
             longest.push(b'x');
@@ -1111,7 +1233,6 @@ mod tests {
         assert_eq!(text.len(), 160);
         assert_eq!(text.data[..2], *b"> ");
         assert_eq!(text.data[2..], [b'x'; 158]);
-        assert!(receiver.recv() == publish(2, START_MINUTES, 1, &longest.data));
         assert!(receiver.recv() == Msg::None);
 
         receive(Msg::MoqGotObject {
@@ -1127,35 +1248,64 @@ mod tests {
         assert!(receiver.recv() == get);
         assert!(receiver.recv() == Msg::None);
 
-        // the payload is printed after the device id, and the longest one is cut off instead of
-        // a panic
-        for (channel_id, prefix, size, printed) in [
-            (6, "2< ", 0, 0),
-            (6, "2< ", 5, 5),
-            (6, "2< ", 157, 157),
-            (6, "2< ", 160, 157),
-            (6, "2< ", 200, 157),
-            (5, "1< ", 5, 5),
-            (8, "12< ", 5, 5),
-            (31, "4294967295< ", 200, 148),
+        // the text is printed after the device id
+        let object = |channel_id: u16, payload: &[u8]| Msg::MoqObject {
+            channel_id,
+            group_id: 1,
+            object_id: 1,
+            payload: to_vec(payload),
+        };
+        for (channel_id, dev_id, text, printed) in [
+            (6, 2, "", "2< "),
+            (6, 2, "Hello", "2< Hello"),
+            (5, 1, "a\"b", "1< a\"b"),
+            (8, 12, "Hello", "12< Hello"),
         ] {
-            let mut payload = Vec::new(0);
-            for i in 0..size {
-                payload.push(i as u8);
-            }
-            receive(Msg::MoqObject {
-                channel_id,
-                group_id: 1,
-                object_id: 1,
-                payload,
-            });
-            let Msg::PrintMsg { text } = receiver.recv() else {
-                panic!("nothing printed");
-            };
-            let (start, rest) = text.data[..text.len()].split_at(prefix.len());
-            assert_eq!(start, prefix.as_bytes());
-            assert_eq!(rest, &payload.data[..printed]);
+            receive(object(channel_id, &chat(dev_id, START_MS, text.as_bytes())));
+            assert!(receiver.recv() == print_msg(b"", printed.as_bytes()));
             assert!(receiver.recv() == Msg::None);
+        }
+
+        // an edit and the longest device id, and then ones that are not printed: a delete, a type
+        // that is not known, a text message without text, another device, and plain text
+        for (channel_id, json, printed) in [
+            (
+                6,
+                r#"{"msgId":"a","type":2,"ts":1,"sender":{"userId":2,"displayName":"","devId":2},"content":{"body":"Hi"}}"#,
+                Some("2< Hi"),
+            ),
+            (
+                31,
+                r#"{"msgId":"a","type":1,"ts":1,"sender":{"userId":2,"displayName":"","devId":4294967295},"content":{"body":"Hi"}}"#,
+                Some("4294967295< Hi"),
+            ),
+            (
+                6,
+                r#"{"msgId":"a","type":3,"ts":1,"sender":{"userId":2,"displayName":"","devId":2},"content":{"body":"Hi"}}"#,
+                None,
+            ),
+            (
+                6,
+                r#"{"msgId":"a","type":9,"ts":1,"sender":{"userId":2,"displayName":"","devId":2},"content":{"body":"Hi"}}"#,
+                None,
+            ),
+            (
+                6,
+                r#"{"msgId":"a","type":1,"ts":1,"sender":{"userId":2,"displayName":"","devId":2}}"#,
+                None,
+            ),
+            (
+                6,
+                r#"{"msgId":"a","type":1,"ts":1,"sender":{"userId":2,"displayName":"","devId":1},"content":{"body":"Hi"}}"#,
+                None,
+            ),
+            (6, "Hello", None),
+        ] {
+            receive(object(channel_id, json.as_bytes()));
+            if let Some(printed) = printed {
+                assert!(receiver.recv() == print_msg(b"", printed.as_bytes()));
+            }
+            assert!(receiver.recv() == Msg::None, "{json}");
         }
 
         // objects for the tracks of this device, and for channels that are free, not used or do not

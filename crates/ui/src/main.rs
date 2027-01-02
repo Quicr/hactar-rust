@@ -181,7 +181,7 @@ fn main() {
     );
 
     //panic!("test");
-    
+
     if false {
         // Run quick performance test - historic results are in fib.rs file
         fib::fib_test();

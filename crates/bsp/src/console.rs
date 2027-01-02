@@ -67,7 +67,10 @@ pub fn panic_print(text: &[u8]) {
     let header = log_header(text.len());
     let printable = |b: &u8| if matches!(b, b' '..=b'~') { *b } else { b'?' };
     if uart::panic_begin1()
-        && PADDING.iter().chain(&header).all(|b| uart::panic_write1(*b))
+        && PADDING
+            .iter()
+            .chain(&header)
+            .all(|b| uart::panic_write1(*b))
         && text.iter().all(|b| uart::panic_write1(printable(b)))
     {
         uart::panic_flush1();
