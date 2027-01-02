@@ -383,7 +383,7 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     name: b"ChatMoch",
     run_every_us: 100_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 2_800, // making a random message id in recv takes about 2_600
+    mem_budget_bytes: 4_096, // making a random message id in recv takes about 2_600
 };
 
 /// The namespace of a track. The client id is the last field.
@@ -1056,8 +1056,8 @@ mod tests {
             assert!(data.publish_text(b"Hi", RANDOM, now) == Some(expected));
         }
         // text that is too long is not sent, and does not use up an object id
-        assert!(data.publish_text(&[b'x'; 20], RANDOM, now).is_none());
-        let longest = [b'x'; 19];
+        assert!(data.publish_text(&[b'x'; 204], RANDOM, now).is_none());
+        let longest = [b'x'; 203];
         let expected = publish(2, START_MINUTES, 3, &chat(0, START_MS, &longest));
         assert!(data.publish_text(&longest, RANDOM, now) == Some(expected));
 
@@ -1066,9 +1066,9 @@ mod tests {
             data.device_id = device_id;
             assert!(data.publish_text(b"Hi", RANDOM, now).is_some());
         }
-        // TODO with the longest ids, there is no space for any text
+        // also with the longest ids and text that can be entered
         data.device_id = u32::MAX;
-        assert!(data.publish_text(b"", RANDOM, now).is_none());
+        assert!(data.publish_text(&[b'x'; 160], RANDOM, now).is_some());
     }
 
     /// The payload of the roster of this device
@@ -1253,8 +1253,7 @@ mod tests {
         assert_eq!(text.data[..text.len()], *b"Hi");
         assert!(receiver.recv() == Msg::None);
 
-        // the longest text that can be entered is printed, except for the end, but is too long to
-        // be sent
+        // the longest text that can be entered is printed, except for the end, and all of it is sent
         let mut longest = Vec::new(0);
         while longest.len() < longest.capacity() {
             longest.push(b'x');
@@ -1267,6 +1266,12 @@ mod tests {
         assert_eq!(text.len(), 160);
         assert_eq!(text.data[..2], *b"> ");
         assert_eq!(text.data[2..], [b'x'; 158]);
+        let Msg::MoqPublishObject { payload, .. } = receiver.recv() else {
+            panic!("not published");
+        };
+        let mut buffer = Vec::new(0);
+        let sent = decode_compressed_chat(&payload.data[..payload.len()], &mut buffer).unwrap();
+        assert!(sent.text == Some(longest));
         assert!(receiver.recv() == Msg::None);
 
         receive(Msg::MoqGotObject {

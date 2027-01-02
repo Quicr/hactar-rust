@@ -11,6 +11,13 @@ use nstd::{error, info};
 
 type Payload = Vec<u8, MAX_PAYLOAD_SIZE>;
 
+/// The most bytes of JSON, before it is compressed or after it is decompressed. This is enough for a
+/// chat message with `MAX_CHAT_TEXT` bytes of text and the longest ids, if only a few of the bytes
+/// have to be escaped.
+pub const MAX_JSON_SIZE: usize = 384;
+
+type Json = Vec<u8, MAX_JSON_SIZE>;
+
 /// The most digits in a `u64`
 const MAX_DIGITS: usize = 20;
 
@@ -336,14 +343,14 @@ impl<'a> Scanner<'a> {
 /// The draft has strings for `user_id` and `dev_id`, but for now they are integers.
 /// `joined_at_ms` is in ms since 1970. Each byte of `display_name` that is not ASCII becomes `?`.
 ///
-/// Returns `None` if the JSON is longer than `MAX_PAYLOAD_SIZE`.
+/// Returns `None` if the JSON is longer than `MAX_JSON_SIZE`.
 pub fn encode_roster(
     user_id: u32,
     display_name: &[u8],
     dev_id: u32,
     joined_at_ms: u64,
     status: RosterStatus,
-) -> Option<Payload> {
+) -> Option<Json> {
     let status = match status {
         RosterStatus::Active => "active",
         RosterStatus::Departed => "departed",
@@ -370,11 +377,11 @@ pub fn encode_roster(
 /// The draft has strings for `userId` and `devId`, but for now they are integers. `time_ms` is in ms
 /// since 1970. Each byte of `display_name` and `text` that is not ASCII becomes `?`.
 ///
-/// Returns `None` if the JSON is longer than `MAX_PAYLOAD_SIZE`. Everything except for the text
+/// Returns `None` if the JSON is longer than `MAX_JSON_SIZE`. Everything except for the text
 /// takes about 180 bytes of that.
 ///
-/// TODO `prev` should have the ids of the messages before this one, but not even one of them fits
-/// in `MAX_PAYLOAD_SIZE`. It is always empty, which means that they are not known.
+/// TODO `prev` should have the ids of the messages before this one, but there is no space for them
+/// after a long text. It is always empty, which means that they are not known.
 pub fn encode_chat(
     msg_id: u128,
     user_id: u32,
@@ -382,7 +389,7 @@ pub fn encode_chat(
     dev_id: u32,
     time_ms: u64,
     text: &[u8],
-) -> Option<Payload> {
+) -> Option<Json> {
     let mut out = Vec::new(0);
     push_bytes(&mut out, b"{\"msgId\":\"")?;
     for byte in msg_id.to_be_bytes() {
@@ -441,7 +448,7 @@ pub fn push_integer<const N: usize>(out: &mut Vec<u8, N>, mut value: u64) -> Opt
 
 /// Adds the text in quotes, and escapes the characters that JSON does not allow in a string.
 /// Each byte that is not ASCII becomes `?`, so the JSON is always valid UTF-8.
-fn push_string(out: &mut Payload, text: &[u8]) -> Option<()> {
+fn push_string(out: &mut Json, text: &[u8]) -> Option<()> {
     push_bytes(out, b"\"")?;
     for &byte in text {
         match byte {
@@ -573,7 +580,7 @@ pub fn decompress_A<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
 ///    Decompress chat: 70 to 186 bytes, 83 us, 304 bytes of stack
 ///
 /// The stack does not include the result, which is in the stack of the caller and takes a bit more
-/// than `MAX_PAYLOAD_SIZE`. It is 0 in the simulator. An interrupt can add to the time and stack.
+/// than `MAX_PAYLOAD_SIZE` or `MAX_JSON_SIZE`. It is 0 in the simulator. An interrupt can add to the time and stack.
 ///
 /// This repaints the stack, so what was used before can not be measured any more after it.
 #[inline(never)]
@@ -607,7 +614,7 @@ pub fn perf_test() {
 
     let top = stack::repaint();
     let start_time = timer::current_time();
-    let out: Option<Payload> = black_box(decompress_A(black_box(compressed)));
+    let out: Option<Json> = black_box(decompress_A(black_box(compressed)));
     let duration = timer::current_time().sub(start_time);
     let stack_usage = stack::used_below(top);
 
@@ -640,17 +647,18 @@ pub enum Scheme {
 }
 
 /// Returns `json` encoded with this scheme, or `None` if that is longer than `MAX_PAYLOAD_SIZE`.
-fn encode_payload(scheme: Scheme, json: Payload) -> Option<Payload> {
+fn encode_payload(scheme: Scheme, json: &Json) -> Option<Payload> {
+    let json = &json.data[..json.len()];
+    let mut out = Vec::new(0);
     match scheme {
-        Scheme::J => Some(json),
+        Scheme::J => push_bytes(&mut out, json)?,
         Scheme::A => {
-            let compressed = compress_A(&json.data[..json.len()])?;
-            let mut out = Vec::new(0);
+            let compressed = compress_A(json)?;
             push_bytes(&mut out, &[VERSION_A])?;
             push_bytes(&mut out, &compressed.data[..compressed.len()])?;
-            Some(out)
         }
     }
+    Some(out)
 }
 
 /// `encode_roster`, and then encodes the JSON with this scheme.
@@ -663,11 +671,11 @@ pub fn encode_compressed_roster(
     status: RosterStatus,
 ) -> Option<Payload> {
     let json = encode_roster(user_id, display_name, dev_id, joined_at_ms, status)?;
-    encode_payload(scheme, json)
+    encode_payload(scheme, &json)
 }
 
 /// `encode_chat`, and then encodes the JSON with this scheme. The JSON has to fit in
-/// `MAX_PAYLOAD_SIZE` before it is compressed, so compression does not make room for more text.
+/// `MAX_JSON_SIZE`, and the result in `MAX_PAYLOAD_SIZE`.
 pub fn encode_compressed_chat(
     scheme: Scheme,
     msg_id: u128,
@@ -678,7 +686,7 @@ pub fn encode_compressed_chat(
     text: &[u8],
 ) -> Option<Payload> {
     let json = encode_chat(msg_id, user_id, display_name, dev_id, time_ms, text)?;
-    encode_payload(scheme, json)
+    encode_payload(scheme, &json)
 }
 
 /// `decode_roster` for a payload that starts with `VERSION_A` or with the `{` of JSON. Returns
@@ -687,7 +695,7 @@ pub fn decode_compressed_roster(payload: &[u8]) -> Option<Roster> {
     match payload {
         [b'{', ..] => decode_roster(payload),
         [VERSION_A, compressed @ ..] => {
-            let json: Payload = decompress_A(compressed)?;
+            let json: Json = decompress_A(compressed)?;
             decode_roster(&json.data[..json.len()])
         }
         _ => None,
@@ -697,7 +705,7 @@ pub fn decode_compressed_roster(payload: &[u8]) -> Option<Roster> {
 /// `decode_chat` for a payload that starts with `VERSION_A` or with the `{` of JSON. Returns `None`
 /// for any other first byte. Compressed JSON is decompressed to `buffer`, which the result then
 /// points into.
-pub fn decode_compressed_chat<'a>(payload: &'a [u8], buffer: &'a mut Payload) -> Option<Chat<'a>> {
+pub fn decode_compressed_chat<'a>(payload: &'a [u8], buffer: &'a mut Json) -> Option<Chat<'a>> {
     match payload {
         [b'{', ..] => decode_chat(payload),
         [VERSION_A, compressed @ ..] => {
@@ -1067,7 +1075,7 @@ mod tests {
 
     #[test]
     fn test_encode_chat() {
-        let text_of = |payload: Payload| {
+        let text_of = |payload: Json| {
             std::string::String::from_utf8(payload.data[..payload.len()].to_vec()).unwrap()
         };
         let json = encode_chat(0xA1, 3, b"Device 3", 4, 1_715_788_800_000, br#"Say "Hi""#);
@@ -1079,12 +1087,9 @@ mod tests {
         // the longest text that fits
         let encode =
             |text: &[u8]| encode_chat(u128::MAX, 3, b"Device 3", 3, 1_715_788_800_000, text);
-        assert_eq!(
-            text_of(encode(&[b'x'; 19]).unwrap()).len(),
-            MAX_PAYLOAD_SIZE
-        );
-        assert!(encode(&[b'x'; 20]).is_none());
-        assert!(encode(&[b'"'; 10]).is_none()); // an escaped quote takes 2 bytes
+        assert_eq!(text_of(encode(&[b'x'; 203]).unwrap()).len(), MAX_JSON_SIZE);
+        assert!(encode(&[b'x'; 204]).is_none());
+        assert!(encode(&[b'"'; 102]).is_none()); // an escaped quote takes 2 bytes
     }
 
     fn text_of(chat: &Chat) -> Option<std::vec::Vec<u8>> {
@@ -1207,9 +1212,9 @@ mod tests {
     #[test]
     fn test_too_long() {
         let empty = encode("", RosterStatus::Active).unwrap().len();
-        let longest = "x".repeat(MAX_PAYLOAD_SIZE - empty);
+        let longest = "x".repeat(MAX_JSON_SIZE - empty);
         let json = encode(&longest, RosterStatus::Active).unwrap();
-        assert_eq!(json.len(), MAX_PAYLOAD_SIZE);
+        assert_eq!(json.len(), MAX_JSON_SIZE);
 
         let too_long = "x".repeat(longest.len() + 1);
         assert_eq!(encode(&too_long, RosterStatus::Active), None);
@@ -1246,7 +1251,7 @@ mod tests {
     #[test]
     fn test_dictionary() {
         // the dictionary has to change when the JSON does
-        let without_values = |payload: Payload| {
+        let without_values = |payload: Json| {
             std::string::String::from_utf8(payload.data[..payload.len()].to_vec())
                 .unwrap()
                 .replace(&std::format!("{MSG_ID:032x}"), "")
@@ -1510,23 +1515,44 @@ mod tests {
             }
         }
 
-        // decompresses to more than a payload can have
-        let compressed = compress_A(&[b'x'; MAX_PAYLOAD_SIZE + 1]).unwrap();
+        // decompresses to more than the JSON can have
+        let compressed = compress_A(&[b'x'; MAX_JSON_SIZE + 1]).unwrap();
         let payload = [&[VERSION_A], &compressed.data[..compressed.len()]].concat();
         assert!(is_refused(&payload));
     }
 
     #[test]
     fn test_compressed_too_long() {
-        // the text that fits does not depend on the scheme, as the JSON has to fit first
-        for scheme in [Scheme::J, Scheme::A] {
-            let encode = |len| {
-                let text = std::vec![b'x'; len];
-                let time = 1_715_788_800_000;
-                encode_compressed_chat(scheme, u128::MAX, 3, b"Device 3", 3, time, &text)
-            };
-            assert!(encode(19).is_some());
-            assert!(encode(20).is_none());
-        }
+        let encode = |scheme, id: u32, text: &[u8]| {
+            let name = std::format!("Device {id}");
+            let time = 1_715_788_800_000;
+            let payload =
+                encode_compressed_chat(scheme, MSG_ID, id, name.as_bytes(), id, time, text)?;
+            // what can be sent can also be received
+            let mut buffer = Vec::new(0);
+            let payload = &payload.data[..payload.len()];
+            let chat = decode_compressed_chat(payload, &mut buffer).unwrap();
+            let received = &text[..text.len().min(MAX_CHAT_TEXT)];
+            assert_eq!(text_of(&chat).unwrap(), received);
+            Some(payload.len())
+        };
+        // without compression, the JSON has to fit in the payload
+        assert_eq!(encode(Scheme::J, 3, &[b'x'; 46]), Some(MAX_PAYLOAD_SIZE));
+        assert_eq!(encode(Scheme::J, 3, &[b'x'; 47]), None);
+        // with it, the JSON has its own limit
+        assert!(encode(Scheme::A, 3, &[b'x'; 203]).is_some());
+        assert_eq!(encode(Scheme::A, 3, &[b'x'; 204]), None);
+
+        // the longest text that can be entered fits, also with the longest ids
+        let text = b"Running about ten minutes late, can you start without me and I will catch up \
+            when I get there? Thanks. Also bring the spare battery and the blue cable from my desk";
+        let text = &text[..MAX_CHAT_TEXT];
+        assert!(encode(Scheme::A, 3, text).is_some());
+        assert!(encode(Scheme::A, u32::MAX, text).is_some());
+        // but not if nothing in it can be compressed
+        let mut state = 1;
+        let random: [u8; MAX_CHAT_TEXT] =
+            std::array::from_fn(|_| b'A' + (next_random(&mut state) % 26) as u8);
+        assert_eq!(encode(Scheme::A, u32::MAX, &random), None);
     }
 }
