@@ -156,14 +156,14 @@ impl<'a> TaskMgr<'a> {
                 continue;
             }
 
-            // the times are taken in here so that they do not include measuring the stack
-            let mut start_time = now;
-            let mut end_time = now;
-            let stack_usage = stack::measure(&mut || {
-                start_time = hal::timer::current_time();
-                t.run(self.sender, self.bsp, self.data, self.metrics);
-                end_time = hal::timer::current_time();
-            });
+            // the time includes measuring the stack
+            let start_time = now;
+
+            let top = stack::repaint();
+            t.run(self.sender, self.bsp, self.data, self.metrics);
+            let stack_usage = stack::used_below(top);
+
+            let end_time = hal::timer::current_time();
 
             self.last_run[i] = start_time;
 
@@ -200,10 +200,14 @@ impl<'a> TaskMgr<'a> {
 
     /// Passes a message to the `recv` function of a task, and checks the stack that it uses against
     /// the memory budget of the task. This also updates the task metrics, if the task was added.
+    ///
+    /// This is not inlined, so that `recv` can not be inlined in the caller, which would hide its
+    /// stack from the measurement.
+    #[inline(never)]
     pub fn recv(&mut self, task: &dyn Task, recv: RecvFn, msg: &Msg) {
-        let stack_usage = stack::measure(&mut || {
-            recv(msg, self.sender, self.bsp, self.data, self.metrics);
-        });
+        let top = stack::repaint();
+        recv(msg, self.sender, self.bsp, self.data, self.metrics);
+        let stack_usage = stack::used_below(top);
 
         let info = task.info();
         if stack_usage > info.mem_budget_bytes as usize {
