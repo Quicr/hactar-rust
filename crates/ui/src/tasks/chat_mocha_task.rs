@@ -20,8 +20,8 @@
 use super::{Task, TaskData};
 use crate::clock::Clock;
 use crate::json::{
-    CHAT_TYPE_EDIT, CHAT_TYPE_TEXT, Chat, Roster, RosterStatus, decode_chat, decode_roster,
-    encode_chat, encode_roster, push_integer,
+    CHAT_TYPE_EDIT, CHAT_TYPE_TEXT, Chat, Roster, RosterStatus, Scheme, decode_compressed_chat,
+    decode_compressed_roster, encode_compressed_chat, encode_compressed_roster, push_integer,
 };
 use crate::metrics::Metrics;
 use crate::moq::{
@@ -36,6 +36,10 @@ use nstd::{debug, error, info, warn};
 
 /// Structure representing the MOCHA task.
 pub struct ChatMochaTask {}
+
+/// How the roster and chat messages of this device are sent. Both schemes can be received.
+/// Devices with firmware that can not decode `Scheme::A` can not read what is sent with it.
+const SEND_SCHEME: Scheme = Scheme::A;
 
 /// The channel that publishes the roster track of this device.
 const ROSTER_PUB_CHANNEL: u16 = 0;
@@ -299,7 +303,14 @@ impl Data {
         let id = self.device_id;
         let name = display_name(id);
         let name = &name.data[..name.len()];
-        let Some(payload) = encode_roster(id, name, id, joined_at_ms, RosterStatus::Active) else {
+        let Some(payload) = encode_compressed_roster(
+            SEND_SCHEME,
+            id,
+            name,
+            id,
+            joined_at_ms,
+            RosterStatus::Active,
+        ) else {
             error!("ChatMocha roster is too long, not sent");
             return None;
         };
@@ -339,7 +350,9 @@ impl Data {
         let id = self.device_id;
         let name = display_name(id);
         let name = &name.data[..name.len()];
-        let Some(payload) = encode_chat(uuid_v4(random), id, name, id, now_ms, text) else {
+        let Some(payload) =
+            encode_compressed_chat(SEND_SCHEME, uuid_v4(random), id, name, id, now_ms, text)
+        else {
             warn!(
                 "ChatMocha text of length {} is too long for a message, not sent",
                 text.len()
@@ -370,7 +383,7 @@ const CHAT_MOCHA_TASK_INFO: TaskInfo = TaskInfo {
     name: b"ChatMoch",
     run_every_us: 100_000,
     time_budget_us: 10_000,
-    mem_budget_bytes: 2_800, // making a random message id in recv takes about 2_600
+    mem_budget_bytes: 4_096, // making a random message id in recv takes about 2_600
 };
 
 /// The namespace of a track. The client id is the last field.
@@ -464,7 +477,8 @@ fn print_msg(prefix: &[u8], text: &[u8]) -> Msg {
 ///
 /// An edit is printed like a new message, as there is no way to change what was printed before.
 fn chat_to_print(payload: &[u8], dev_id: u32) -> Option<Msg> {
-    let Some(chat) = decode_chat(payload) else {
+    let mut buffer = Vec::new(0);
+    let Some(chat) = decode_compressed_chat(payload, &mut buffer) else {
         error!(
             "ChatMocha got an invalid message from device {}, length {}",
             dev_id,
@@ -619,7 +633,7 @@ pub fn recv(
             let data = &mut task_data.chat_mocha;
             let payload = &payload.data[..payload.len()];
             if *channel_id == ROSTER_SUB_TRACKS_CHANNEL {
-                match decode_roster(payload) {
+                match decode_compressed_roster(payload) {
                     Some(roster) => {
                         log_roster(&roster, data.device_id);
                         data.use_roster(&roster);
@@ -732,7 +746,9 @@ mod tests {
     fn chat(dev_id: u32, time_ms: u64, text: &[u8]) -> std::vec::Vec<u8> {
         let name = std::format!("Device {dev_id}");
         let id = uuid_v4(RANDOM);
-        let payload = encode_chat(id, dev_id, name.as_bytes(), dev_id, time_ms, text).unwrap();
+        let name = name.as_bytes();
+        let payload =
+            encode_compressed_chat(Scheme::A, id, dev_id, name, dev_id, time_ms, text).unwrap();
         payload.data[..payload.len()].to_vec()
     }
 
@@ -952,10 +968,21 @@ mod tests {
         });
         assert!(receiver.recv() == Msg::None);
 
-        // only the device with the valid one got a channel
+        // one that is compressed
+        let payload =
+            encode_compressed_roster(Scheme::A, 2, b"Device 2", 2, 5, RosterStatus::Active);
+        receive(Msg::MoqObject {
+            channel_id: ROSTER_SUB_TRACKS_CHANNEL,
+            group_id: 1,
+            object_id: 2,
+            payload: payload.unwrap(),
+        });
+        assert!(receiver.recv() == Msg::None);
+
+        // only the devices with a valid one got a channel
         let devices = task_data.chat_mocha.chat_devices;
-        assert_eq!(devices[0], Some(1));
-        assert!(devices[1..].iter().all(|device| device.is_none()));
+        assert_eq!(devices[..2], [Some(1), Some(2)]);
+        assert!(devices[2..].iter().all(|device| device.is_none()));
 
         mpsc::init(); // clean up after test
     }
@@ -1029,8 +1056,8 @@ mod tests {
             assert!(data.publish_text(b"Hi", RANDOM, now) == Some(expected));
         }
         // text that is too long is not sent, and does not use up an object id
-        assert!(data.publish_text(&[b'x'; 20], RANDOM, now).is_none());
-        let longest = [b'x'; 19];
+        assert!(data.publish_text(&[b'x'; 204], RANDOM, now).is_none());
+        let longest = [b'x'; 203];
         let expected = publish(2, START_MINUTES, 3, &chat(0, START_MS, &longest));
         assert!(data.publish_text(&longest, RANDOM, now) == Some(expected));
 
@@ -1039,9 +1066,19 @@ mod tests {
             data.device_id = device_id;
             assert!(data.publish_text(b"Hi", RANDOM, now).is_some());
         }
-        // TODO with the longest ids, there is no space for any text
+        // also with the longest ids and text that can be entered
         data.device_id = u32::MAX;
-        assert!(data.publish_text(b"", RANDOM, now).is_none());
+        assert!(data.publish_text(&[b'x'; 160], RANDOM, now).is_some());
+    }
+
+    /// The payload of the roster of this device
+    fn roster_payload(dev_id: u32, joined_at_ms: u64) -> std::vec::Vec<u8> {
+        let name = std::format!("Device {dev_id}");
+        let (name, status) = (name.as_bytes(), RosterStatus::Active);
+        let payload =
+            encode_compressed_roster(Scheme::A, dev_id, name, dev_id, joined_at_ms, status)
+                .unwrap();
+        payload.data[..payload.len()].to_vec()
     }
 
     #[test]
@@ -1050,10 +1087,7 @@ mod tests {
         /// that it is not published
         fn check(data: &mut Data, expected: Option<(u64, u64)>) {
             let expected = expected.map(|(group_id, joined_at)| {
-                let json = std::format!(
-                    r#"{{"user_id":3,"display_name":"Device 3","dev_id":3,"joined_at":{joined_at},"status":"active"}}"#
-                );
-                publish(0, group_id, 0, json.as_bytes())
+                publish(0, group_id, 0, &roster_payload(3, joined_at))
             });
             assert!(data.publish_roster() == expected);
         }
@@ -1093,10 +1127,8 @@ mod tests {
         // the largest device id
         data.start_setup(u32::MAX);
         data.next_setup = NUM_CHANNELS; // all of them are set up
-        let json = std::format!(
-            r#"{{"user_id":4294967295,"display_name":"Device 4294967295","dev_id":4294967295,"joined_at":{START_MS},"status":"active"}}"#
-        );
-        let expected = publish(0, START_MS + 5000, 0, json.as_bytes());
+        let payload = roster_payload(u32::MAX, START_MS);
+        let expected = publish(0, START_MS + 5000, 0, &payload);
         assert!(data.publish_roster() == Some(expected));
     }
 
@@ -1210,7 +1242,9 @@ mod tests {
         else {
             panic!("not published");
         };
-        let sent = decode_chat(&payload.data[..payload.len()]).unwrap();
+        assert_eq!(payload.data[0], b'A');
+        let mut buffer = Vec::new(0);
+        let sent = decode_compressed_chat(&payload.data[..payload.len()], &mut buffer).unwrap();
         assert_eq!(sent.msg_id.len(), 32);
         assert_eq!(sent.msg_id[12], b'4'); // a version 4 UUID
         assert_eq!(sent.message_type, CHAT_TYPE_TEXT);
@@ -1219,8 +1253,7 @@ mod tests {
         assert_eq!(text.data[..text.len()], *b"Hi");
         assert!(receiver.recv() == Msg::None);
 
-        // the longest text that can be entered is printed, except for the end, but is too long to
-        // be sent
+        // the longest text that can be entered is printed, except for the end, and all of it is sent
         let mut longest = Vec::new(0);
         while longest.len() < longest.capacity() {
             longest.push(b'x');
@@ -1233,6 +1266,12 @@ mod tests {
         assert_eq!(text.len(), 160);
         assert_eq!(text.data[..2], *b"> ");
         assert_eq!(text.data[2..], [b'x'; 158]);
+        let Msg::MoqPublishObject { payload, .. } = receiver.recv() else {
+            panic!("not published");
+        };
+        let mut buffer = Vec::new(0);
+        let sent = decode_compressed_chat(&payload.data[..payload.len()], &mut buffer).unwrap();
+        assert!(sent.text == Some(longest));
         assert!(receiver.recv() == Msg::None);
 
         receive(Msg::MoqGotObject {
@@ -1265,6 +1304,21 @@ mod tests {
             assert!(receiver.recv() == print_msg(b"", printed.as_bytes()));
             assert!(receiver.recv() == Msg::None);
         }
+
+        // a compressed one is printed the same way
+        let payload = encode_compressed_chat(
+            Scheme::A,
+            uuid_v4(RANDOM),
+            2,
+            b"Device 2",
+            2,
+            START_MS,
+            b"Hello",
+        )
+        .unwrap();
+        receive(object(6, &payload.data[..payload.len()]));
+        assert!(receiver.recv() == print_msg(b"", b"2< Hello"));
+        assert!(receiver.recv() == Msg::None);
 
         // an edit and the longest device id, and then ones that are not printed: a delete, a type
         // that is not known, a text message without text, another device, and plain text

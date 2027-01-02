@@ -60,8 +60,11 @@ pub const MAX_NAMESPACE_FIELD_SIZE: usize = 16;
 /// The most bytes in a track name.
 pub const MAX_TRACK_NAME_SIZE: usize = 32;
 
-/// The most bytes in the payload of an object.
-pub const MAX_PAYLOAD_SIZE: usize = 200;
+/// The most bytes in the payload of an object. This is all that fits in a message after the object
+/// address.
+///
+/// TODO NET drops objects with more than 200 bytes, until its limit is changed too
+pub const MAX_PAYLOAD_SIZE: usize = 227;
 
 /// Size of a channel id, group id and object id
 pub const OBJECT_ID_SIZE: usize = 2 + 8 + 8;
@@ -201,7 +204,7 @@ mod tests {
     #[test]
     fn test_decode_object() {
         // no payload, some payload and the longest payload
-        for size in [0, 2, 200] {
+        for size in [0, 2, MAX_PAYLOAD_SIZE] {
             let bytes = std::vec![b'p'; size];
             let Some(Msg::MoqObject {
                 channel_id,
@@ -215,7 +218,7 @@ mod tests {
             assert_eq!((channel_id, group_id, object_id), (0x0102, GROUP, OBJECT));
             assert_eq!(payload.data[..payload.len()], bytes);
         }
-        assert!(decode(0x76, &[0; 18 + 201]).is_none());
+        assert!(decode(0x76, &[0; 18 + MAX_PAYLOAD_SIZE + 1]).is_none());
         for size in 0..ID.len() {
             assert!(decode(0x76, &ID[..size]).is_none());
         }

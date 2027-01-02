@@ -143,10 +143,11 @@ section 4.3 of the MOCHA chat draft:
 
 - `msgId` is a random version 4 UUID, as 32 hex digits. `ts` is in ms since 1970.
 - The user ID and device ID are integers, as in the roster. The draft has strings.
-- `prev` is always empty, as not even one message ID fits in the payload limit of 200 bytes.
-- The JSON without the text takes about 180 bytes of that limit, so the text can only have up
-  to 19 characters, and fewer if the device ID has more than one digit or if characters have to
-  be escaped. Longer text is shown on this device and logged, but not sent.
+- `prev` is always empty, as there is no space for message IDs after a long text.
+- The JSON can have up to 384 bytes, and the payload up to 227 after it is compressed. That is
+  usually enough for the 160 characters that can be entered. Text that does not compress well, or
+  that has many characters to escape, may not fit. It is then shown on this device and logged, but
+  not sent.
 
 When a message arrives, the text of types 1 (text) and 2 (edit) is printed. An edit is
 printed like a new message. Other types are only logged. A message that is not valid, or that
@@ -383,7 +384,7 @@ UI to NET:
 | `0x60` | 96      | `CircularPing`     | any bytes                              | no              |
 | `0x61` | 97      | `AudioFrame`       | channel ID (1), audio chunk            | no              |
 | `0x64` | 100     | `MoqSetupChannel`  | channel ID (2), type (1), track name   | yes             |
-| `0x65` | 101     | `MoqPublishObject` | object address (18), payload (0 to 200) | yes            |
+| `0x65` | 101     | `MoqPublishObject` | object address (18), payload (0 to 227) | yes            |
 | `0x66` | 102     | `MoqGetObject`     | object address (18)                    | yes             |
 
 NET to UI:
@@ -396,7 +397,7 @@ NET to UI:
 | `0x73` | 115     | `MoqRelayStatus`   | ready (1)                              | yes             |
 | `0x74` | 116     | `MoqChannelStatus` | channel ID (2), state (1)              | yes             |
 | `0x75` | 117     | `MoqGotObject`     | object address (18)                    | yes             |
-| `0x76` | 118     | `MoqObject`        | object address (18), payload (0 to 200) | yes            |
+| `0x76` | 118     | `MoqObject`        | object address (18), payload (0 to 227) | yes            |
 | `0x77` | 119     | `CurrentTime`      | ms since 1970 (8)                      | yes             |
 
 The numbers in brackets are sizes in bytes. Tags `0x62` and `0x63` are not used here,
@@ -470,7 +471,21 @@ address and then the payload, which is the rest of the value. NET does not answe
 the channel was not set up, NET logs an error and drops the object.
 
 
-The payload is JSON, for both the chat and the roster channel.
+The payload is JSON, for both the chat and the roster channel. The first byte says how it is
+encoded:
+
+| First byte | Payload                                                          |
+|------------|------------------------------------------------------------------|
+| `{`        | JSON that is not compressed, where this is the first byte of it  |
+| `A`        | version A: the rest is the JSON, compressed                      |
+
+Version A is raw deflate from RFC 1951 with `DICTIONARY_A` in `json.rs` as the preset dictionary.
+It can only have stored blocks and ones with the fixed Huffman codes, and the JSON can have up to
+384 bytes. Any change to the dictionary needs a new version. An object with another first byte is
+logged and ignored.
+
+The UI can receive both. It sends what `SEND_SCHEME` in `chat_mocha_task.rs` says, which is version
+A. Devices with older firmware can not read that.
 
 ### MoqGetObject (0x66)
 
@@ -499,7 +514,8 @@ The state of the subscription of a channel. NET sends this as the answer to
 
 An object arrived from the relay, and is in the cache of NET. The value is the object
 address. The UI asks for the payload with `MoqGetObject`. NET drops objects that have
-a payload of more than 200 bytes, and does not tell the UI about those.
+a payload of more than 200 bytes, and does not tell the UI about those. The UI can send and
+receive up to 227 bytes, so NET needs the same limit for the longest messages to arrive.
 
 ### MoqObject (0x76)
 

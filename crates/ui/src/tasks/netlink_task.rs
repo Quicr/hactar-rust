@@ -492,9 +492,9 @@ mod tests {
         assert_eq!(publish(b""), [b"LINK\0\x65\0\0\0\x12", &ID[..]].concat());
 
         // the longest payload
-        let longest = publish(&[b'p'; 200]);
-        assert_eq!(longest[..10], *b"LINK\0\x65\0\0\0\xDA");
-        assert_eq!(longest.len(), 10 + 0xDA);
+        let longest = publish(&[b'p'; 227]);
+        assert_eq!(longest[..10], *b"LINK\0\x65\0\0\0\xF5");
+        assert_eq!(longest.len(), 10 + 0xF5);
         assert!(longest.len() <= MAX_MESSAGE_SIZE);
     }
 
@@ -575,8 +575,8 @@ mod tests {
                     object_id: 0x2122232425262728,
                 }
         );
-        let mut object = [b'p'; 228]; // the longest payload
-        object[..10].copy_from_slice(b"LINK\0\x76\0\0\0\xDA");
+        let mut object = [b'p'; 255]; // the longest payload
+        object[..10].copy_from_slice(b"LINK\0\x76\0\0\0\xF5");
         object[10..28].copy_from_slice(id);
         let Msg::MoqObject {
             channel_id,
@@ -590,7 +590,7 @@ mod tests {
         assert_eq!(channel_id, 0x0102);
         assert_eq!(group_id, 0x1112131415161718);
         assert_eq!(object_id, 0x2122232425262728);
-        assert_eq!(payload.data[..payload.len()], [b'p'; 200]);
+        assert_eq!(payload.data[..payload.len()], [b'p'; 227]);
         // bad state, and an object id that is cut short
         assert!(receive(b"LINK\0\x74\0\0\0\x03\x01\x02\x04") == Msg::None);
         assert!(receive(b"LINK\0\x75\0\0\0\x02\x01\x02") == Msg::None);
