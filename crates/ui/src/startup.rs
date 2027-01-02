@@ -91,7 +91,7 @@ pub extern "C" fn Reset_Handler() -> ! {
     }
     unsafe {
         // Paint the heap and stack area with STACK_PAINT_BYTE (0xC5) so that
-        // stack::usage() can later find the deepest point the stack reached.
+        // stack::used_below() can later find the deepest point the stack reached.
         // The top 100 bytes are skipped because this function's own stack
         // frame lives there.
         let count = &_estack as *const u8 as usize - &_heap_start as *const u8 as usize - 100;

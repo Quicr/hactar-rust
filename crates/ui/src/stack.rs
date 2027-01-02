@@ -87,11 +87,29 @@ fn stack_limit() -> *mut u32 {
     (addr_of!(_heap_start) as usize).next_multiple_of(4) as *mut u32
 }
 
-/// The size of the stack that the linker script reserves.
+/// The size of the stack that the linker script reserves. This is 0 in the simulator.
 #[cfg(target_arch = "arm")]
 #[inline(always)]
-fn reserved() -> usize {
+pub fn reserved() -> usize {
     addr_of!(_stack_reserve_end) as usize - addr_of!(_stack_reserve_start) as usize
+}
+
+#[cfg(not(target_arch = "arm"))]
+pub fn reserved() -> usize {
+    0
+}
+
+/// The address that the stack starts at and grows down from. Pass this to `used_below` to get all of
+/// the stack used since startup, or since the last `repaint`. This is 0 in the simulator.
+#[cfg(target_arch = "arm")]
+#[inline(always)]
+pub fn base() -> usize {
+    addr_of!(_estack) as usize
+}
+
+#[cfg(not(target_arch = "arm"))]
+pub fn base() -> usize {
+    0
 }
 
 /// Paints the stack below the function that calls this, and returns its stack pointer to pass to
@@ -109,13 +127,13 @@ pub fn repaint() -> usize {
     top as usize
 }
 
-/// Returns the most bytes of stack used below `top` since `repaint` returned it.
+/// Returns the most bytes of stack used below `top`, which is from `repaint` or `base`.
 ///
 /// A function that is called in between is only counted if it is not inlined.
 #[cfg(target_arch = "arm")]
 #[inline(always)]
 pub fn used_below(top: usize) -> usize {
-    // SAFETY: as in `repaint`
+    // SAFETY: this is the part of RAM from the static variables to `top`, which is in the stack
     let lowest = unsafe { lowest_used(top as *mut u32, stack_limit()) };
     if addr_of!(_estack) as usize - lowest as usize > reserved() {
         panic!("Stack overflow");
@@ -132,33 +150,6 @@ pub fn repaint() -> usize {
 #[cfg(not(target_arch = "arm"))]
 pub fn used_below(_top: usize) -> usize {
     0
-}
-
-/// Returns the most bytes of stack used since startup, and the bytes reserved for the stack. These
-/// are 0 in the simulator.
-///
-/// This looks at all of the painted memory, so it is slow. `repaint` paints again, so after that
-/// this only includes what was used since then.
-#[cfg(target_arch = "arm")]
-#[inline(never)]
-pub fn usage() -> (usize, usize) {
-    let end = addr_of!(_estack) as usize;
-    let mut lowest = stack_limit();
-    // SAFETY: this is the part of RAM from the static variables to the end of the stack
-    while (lowest as usize) < end && unsafe { lowest.read_volatile() } == STACK_PAINT {
-        lowest = lowest.wrapping_add(1);
-    }
-
-    let usage = end - lowest as usize;
-    if usage > reserved() {
-        panic!("Stack overflow");
-    }
-    (usage, reserved())
-}
-
-#[cfg(not(target_arch = "arm"))]
-pub fn usage() -> (usize, usize) {
-    (0, 0)
 }
 
 #[cfg(test)]

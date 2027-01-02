@@ -158,13 +158,6 @@ fn main() {
         hardware_version, device_id
     );
 
-    let (stack_usage, stack_reserved) = stack::usage();
-    if cfg!(not(feature = "std")) {
-        debug!(
-            "Starting stack usage {} bytes of {}",
-            stack_usage, stack_reserved
-        );
-    }
 
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
@@ -185,6 +178,14 @@ fn main() {
 
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
+
+    if cfg!(not(feature = "std")) {
+        debug!(
+            "Starting stack usage is {} bytes out of {} reserved",
+            stack::used_below(stack::base()),
+            stack::reserved()
+        );
+    }
 
     loop {
         task_mgr.run();
