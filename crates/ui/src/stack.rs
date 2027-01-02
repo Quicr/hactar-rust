@@ -15,12 +15,12 @@ unsafe extern "C" {
     static _stack_reserve_end: u8;
 }
 
-#[cfg(any(target_arch = "arm", test))]
-const STACK_PAINT: u32 = 0xc5c5c5c5;
-#[allow(dead_code)]
+#[cfg_attr(not(target_arch = "arm"), allow(dead_code))]
 pub const STACK_PAINT_BYTE: u8 = 0xc5; // this is used by startup
+#[cfg(any(target_arch = "arm", test))]
+const STACK_PAINT: u32 = u32::from_ne_bytes([STACK_PAINT_BYTE; 4]);
 
-/// `measure` stops looking for used stack after this many words that are all still painted.
+/// `lowest_used` stops looking for used stack after this many words that are all still painted.
 ///
 /// A function does not have to write to all of its stack, so there can be painted words above ones
 /// that were used. This has to be more than the largest variable on the stack that can stay
@@ -31,7 +31,7 @@ const MAX_GAP_WORDS: usize = 1024 / 4;
 /// Returns the lowest address below `top` that is not painted any more, or `top` if there is none.
 /// This looks down from `top`, until `limit` or until there are `MAX_GAP_WORDS` painted words.
 ///
-/// This is always inlined, as `measure` can not have calls that use the stack it looks at.
+/// This is always inlined, as its callers can not have calls that use the stack it looks at.
 ///
 /// # Safety
 /// All the words from `limit` to `top` have to be readable.
@@ -94,63 +94,71 @@ fn reserved() -> usize {
     addr_of!(_stack_reserve_end) as usize - addr_of!(_stack_reserve_start) as usize
 }
 
-/// Calls `f`, and returns the most bytes of stack that it used. This is 0 in the simulator.
+/// Paints the stack below the function that calls this, and returns its stack pointer to pass to
+/// `used_below`.
 ///
-/// The stack of the functions that called this is not included.
-///
-/// `f` is `dyn` and this is not inlined, so that the compiler can not move variables of `f` to the
-/// stack of this function, where they would not be counted.
+/// This and `used_below` are always inlined, so that the stack of the function that calls them is not
+/// counted.
 #[cfg(target_arch = "arm")]
-#[inline(never)]
-pub fn measure(f: &mut dyn FnMut()) -> usize {
+#[inline(always)]
+pub fn repaint() -> usize {
     let top = stack_pointer();
-    let limit = stack_limit();
     // SAFETY: this is the part of RAM between the static variables and the stack in use. An
     // interrupt handler can use it in the middle of this, but is done with it when it returns.
-    unsafe { paint(lowest_used(top, limit), top) };
+    unsafe { paint(lowest_used(top, stack_limit()), top) };
+    top as usize
+}
 
-    f();
-
-    // SAFETY: as above
-    let lowest = unsafe { lowest_used(top, limit) };
+/// Returns the most bytes of stack used below `top` since `repaint` returned it.
+///
+/// A function that is called in between is only counted if it is not inlined.
+#[cfg(target_arch = "arm")]
+#[inline(always)]
+pub fn used_below(top: usize) -> usize {
+    // SAFETY: as in `repaint`
+    let lowest = unsafe { lowest_used(top as *mut u32, stack_limit()) };
     if addr_of!(_estack) as usize - lowest as usize > reserved() {
         panic!("Stack overflow");
     }
-    top as usize - lowest as usize
+    top - lowest as usize
 }
 
 #[cfg(not(target_arch = "arm"))]
-pub fn measure(f: &mut dyn FnMut()) -> usize {
-    f();
+pub fn repaint() -> usize {
     0
 }
 
-/// Returns the most bytes of stack used since startup, the bytes in use now, and the bytes reserved
-/// for the stack. These are 0 in the simulator.
+/// This is 0 in the simulator.
+#[cfg(not(target_arch = "arm"))]
+pub fn used_below(_top: usize) -> usize {
+    0
+}
+
+/// Returns the most bytes of stack used since startup, and the bytes reserved for the stack. These
+/// are 0 in the simulator.
 ///
-/// This looks at all of the painted memory, so it is slow. `measure` paints again, so after that
+/// This looks at all of the painted memory, so it is slow. `repaint` paints again, so after that
 /// this only includes what was used since then.
 #[cfg(target_arch = "arm")]
 #[inline(never)]
-pub fn usage() -> (usize, usize, usize) {
-    let top = stack_pointer();
+pub fn usage() -> (usize, usize) {
+    let end = addr_of!(_estack) as usize;
     let mut lowest = stack_limit();
-    // SAFETY: this is the part of RAM between the static variables and the stack in use
-    while lowest < top && unsafe { lowest.read_volatile() } == STACK_PAINT {
+    // SAFETY: this is the part of RAM from the static variables to the end of the stack
+    while (lowest as usize) < end && unsafe { lowest.read_volatile() } == STACK_PAINT {
         lowest = lowest.wrapping_add(1);
     }
 
-    let end = addr_of!(_estack) as usize;
     let usage = end - lowest as usize;
     if usage > reserved() {
         panic!("Stack overflow");
     }
-    (usage, end - top as usize, reserved())
+    (usage, reserved())
 }
 
 #[cfg(not(target_arch = "arm"))]
-pub fn usage() -> (usize, usize, usize) {
-    (0, 0, 0)
+pub fn usage() -> (usize, usize) {
+    (0, 0)
 }
 
 #[cfg(test)]
@@ -196,12 +204,5 @@ mod tests {
         assert_eq!(stack[..2], [0; 2]);
         assert_eq!(stack[2..8], [STACK_PAINT; 6]);
         assert_eq!(stack[8..], [0; 2]);
-    }
-
-    #[test]
-    fn test_measure_calls_once() {
-        let mut calls = 0;
-        measure(&mut || calls += 1);
-        assert_eq!(calls, 1);
     }
 }

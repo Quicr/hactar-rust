@@ -158,9 +158,8 @@ fn main() {
         hardware_version, device_id
     );
 
-    let (stack_usage, stack_current, stack_reserved) = stack::usage();
+    let (stack_usage, stack_reserved) = stack::usage();
     if cfg!(not(feature = "std")) {
-        _ = stack_current;
         debug!(
             "Starting stack usage {} bytes of {}",
             stack_usage, stack_reserved
@@ -300,11 +299,6 @@ mod tests {
                     state: moq::MoqChannelState::Ready,
                 });
             }
-        }
-
-        let stack_usage = stack::usage().0 as u32;
-        if true {
-            info!("test stack usage: {} bytes", stack_usage);
         }
     }
 }
