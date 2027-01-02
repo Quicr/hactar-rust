@@ -146,9 +146,6 @@ fn main() {
     let random_task = tasks::random_task::RandomTask {};
     task_mgr.add_task(&random_task);
 
-    // Keep this last. Stack usage is only reset at the start of each pass over
-    // the tasks, so the stack used to print the metrics would be counted
-    // against any task that ran after it.
     let metrics_task = tasks::metrics_task::MetricsTask {};
     task_mgr.add_task(&metrics_task);
 
@@ -161,14 +158,6 @@ fn main() {
         hardware_version, device_id
     );
 
-    let (stack_usage, stack_current, stack_reserved) = stack::usage(false);
-    if cfg!(not(feature = "std")) {
-        _ = stack_current;
-        debug!(
-            "Starting stack usage {} bytes of {}",
-            stack_usage, stack_reserved
-        );
-    }
 
     //let fib_task = tasks::fib_task::FibTask {};
     //task_mgr.add_task(&fib_task);
@@ -189,6 +178,14 @@ fn main() {
 
     #[cfg(feature = "exit")]
     task_mgr.sender.send(Msg::Keyboard { key: '\r' });
+
+    if cfg!(not(feature = "std")) {
+        debug!(
+            "Starting stack usage is {} bytes out of {} reserved",
+            stack::used_below(stack::base()),
+            stack::reserved()
+        );
+    }
 
     loop {
         task_mgr.run();
@@ -303,11 +300,6 @@ mod tests {
                     state: moq::MoqChannelState::Ready,
                 });
             }
-        }
-
-        let stack_usage = stack::usage(false).0 as u32;
-        if true {
-            info!("test stack usage: {} bytes", stack_usage);
         }
     }
 }

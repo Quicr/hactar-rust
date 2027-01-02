@@ -9,6 +9,10 @@ extern crate bsp;
 extern crate std;
 
 use crate::channel::mpsc;
+use crate::tasks::{
+    chat_mocha_task, crypto_task, mgmtlink_task, netlink_task, random_task, render_task,
+    status_task, text_edit_task,
+};
 use crate::{msg, tasks};
 use nstd::log::debug;
 
@@ -30,310 +34,148 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                 let _ = pressed;
                 debug!("PTT button {} dispatched", pressed as u8);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
 
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::AiButton(pressed) => {
                 let _ = pressed;
                 debug!("AI button {} dispatched", pressed as u8);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
 
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::VolUpButton(pressed) => {
                 let _ = pressed;
                 debug!("Volume up button {} dispatched", pressed as u8);
 
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::VolDownButton(pressed) => {
                 let _ = pressed;
                 debug!("Volume down button {} dispatched", pressed as u8);
 
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::Keyboard { key } => {
                 debug!("Keyboard key press: {} dispatched", key as u8);
 
-                tasks::text_edit_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&text_edit_task::TextEditTask {}, text_edit_task::recv, &msg);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
 
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::TextInput { .. } => {
                 debug!("TextInput dispatched");
 
-                tasks::chat_mocha_task::recv(
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
             }
             msg::Msg::TxtMsgOut { .. } => {
                 debug!("TxtMsgOut dispatched");
 
-                tasks::crypto_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&crypto_task::CryptoTask {}, crypto_task::recv, &msg);
             }
             msg::Msg::EncTxtMsgOut { .. } => {
                 debug!("EncTxtMsgOut dispatched");
 
-                tasks::netlink_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&netlink_task::NetLinkTask {}, netlink_task::recv, &msg);
             }
             msg::Msg::PrintMsg { .. } => {
                 debug!("PrintMsg dispatched");
 
-                tasks::render_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&render_task::RenderTask {}, render_task::recv, &msg);
             }
             msg::Msg::PrintClearInputMsg { .. } => {
                 debug!("PrintClearInputMsg dispatched");
 
-                tasks::render_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&render_task::RenderTask {}, render_task::recv, &msg);
             }
             msg::Msg::PrintInputMsg { .. } => {
                 debug!("PrintInputMsg dispatched");
 
-                tasks::render_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&render_task::RenderTask {}, render_task::recv, &msg);
             }
             msg::Msg::PrintStatusMsg { .. } => {
                 // not debug, as this is sent every second
                 nstd::trace!("PrintStatusMsg dispatched");
 
-                tasks::render_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&render_task::RenderTask {}, render_task::recv, &msg);
             }
             msg::Msg::PrintClearMsg => {
                 debug!("PrintClearMsg dispatched");
 
-                tasks::render_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&render_task::RenderTask {}, render_task::recv, &msg);
             }
             msg::Msg::EncTxtMsgIn { .. } => {
                 debug!("EncTxtMsgIn dispatched");
 
-                tasks::crypto_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&crypto_task::CryptoTask {}, crypto_task::recv, &msg);
             }
             msg::Msg::TxtMsgIn { .. } => {
                 debug!("TxtMsgIn dispatched");
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
             }
             msg::Msg::MgmtPing => {
                 debug!("MgmtPing dispatched");
 
-                tasks::mgmtlink_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&mgmtlink_task::MgmtLinkTask {}, mgmtlink_task::recv, &msg);
             }
             msg::Msg::BatteryLevel { percent } => {
                 let _ = percent;
                 debug!("Battery level {} dispatched", percent);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
             }
             msg::Msg::UsbConnected(connected) => {
                 let _ = connected;
                 debug!("USB connected {} dispatched", connected as u8);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
             }
             msg::Msg::WifiStatus(connected) => {
                 let _ = connected;
                 debug!("WifiStatus {} dispatched", connected as u8);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
             }
             msg::Msg::CurrentTime { unix_ms } => {
                 let _ = unix_ms;
                 debug!("CurrentTime {} dispatched", unix_ms);
 
-                tasks::status_task::recv(
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
+
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
 
-                tasks::chat_mocha_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
-
-                tasks::random_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&random_task::RandomTask {}, random_task::recv, &msg);
             }
             msg::Msg::MoqRelayStatus(ready) => {
                 let _ = ready;
                 debug!("MoqRelayStatus {} dispatched", ready as u8);
 
-                tasks::status_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&status_task::StatusTask {}, status_task::recv, &msg);
 
-                tasks::chat_mocha_task::recv(
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
             }
             msg::Msg::MoqSetupChannel { channel_id, .. } => {
                 let _ = channel_id;
                 debug!("MoqSetupChannel channel {} dispatched", channel_id);
 
-                tasks::netlink_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&netlink_task::NetLinkTask {}, netlink_task::recv, &msg);
             }
             msg::Msg::MoqPublishObject {
                 channel_id,
@@ -350,13 +192,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     payload.len()
                 );
 
-                tasks::netlink_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&netlink_task::NetLinkTask {}, netlink_task::recv, &msg);
             }
             msg::Msg::MoqGetObject {
                 channel_id,
@@ -369,13 +205,7 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     channel_id, group_id, object_id
                 );
 
-                tasks::netlink_task::recv(
-                    &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
-                );
+                task_mgr.recv(&netlink_task::NetLinkTask {}, netlink_task::recv, &msg);
             }
             msg::Msg::MoqChannelStatus { channel_id, state } => {
                 let _ = (channel_id, state);
@@ -384,12 +214,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     channel_id, state as u8
                 );
 
-                tasks::chat_mocha_task::recv(
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
             }
             msg::Msg::MoqGotObject {
@@ -403,12 +231,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     channel_id, group_id, object_id
                 );
 
-                tasks::chat_mocha_task::recv(
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
             }
             msg::Msg::MoqObject {
@@ -426,12 +252,10 @@ pub fn process(receiver: mpsc::Receiver<msg::Msg>, task_mgr: &mut tasks::TaskMgr
                     payload.len()
                 );
 
-                tasks::chat_mocha_task::recv(
+                task_mgr.recv(
+                    &chat_mocha_task::ChatMochaTask {},
+                    chat_mocha_task::recv,
                     &msg,
-                    &mut task_mgr.sender,
-                    &mut task_mgr.bsp,
-                    &mut task_mgr.data,
-                    &mut task_mgr.metrics,
                 );
             }
 

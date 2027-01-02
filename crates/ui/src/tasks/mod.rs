@@ -36,7 +36,7 @@ pub struct TaskInfo {
     pub run_every_us: u32,
     /// The maximum allowed execution time for the task, in microseconds.
     pub time_budget_us: u64,
-    /// The maximum allowed memory usage for the task, in bytes.
+    /// The most stack that the task may use, in bytes. This is for `run` and `recv` separately.
     pub mem_budget_bytes: u32,
 }
 
@@ -85,6 +85,10 @@ pub trait Task {
     /// Returns the task information.
     fn info(&self) -> &'static TaskInfo;
 }
+
+/// The `recv` function of a task, which handles a message from the dispatcher.
+pub type RecvFn =
+    fn(&Msg, &mut crate::mpsc::Sender<Msg>, &mut bsp::BSP, &mut TaskData, &mut Metrics);
 
 /// The maximum number of tasks that can be managed by the `TaskMgr`.
 pub const MAX_TASKS: usize = 12;
@@ -142,9 +146,6 @@ impl<'a> TaskMgr<'a> {
     /// they adhere to their time and memory budgets.
     /// The method also updates the task metrics.
     pub fn run(&mut self) {
-        //stack::usage(true); // reset stack usage
-        //let (base_stack_usage, ..) = stack::usage(false);
-
         for i in 0..self.num_tasks {
             let t = self.tasks[i];
             let info = t.info();
@@ -155,15 +156,12 @@ impl<'a> TaskMgr<'a> {
                 continue;
             }
 
-            let start_time = hal::timer::current_time();
+            // the time includes measuring the stack
+            let start_time = now;
 
-            // Repaint the stack
-            let (start_stack_usage, ..) = stack::usage(true);
-
-            // run the task
+            let top = stack::repaint();
             t.run(self.sender, self.bsp, self.data, self.metrics);
-
-            let (end_stack_usage, _, _) = stack::usage(true);
+            let stack_usage = stack::used_below(top);
 
             let end_time = hal::timer::current_time();
 
@@ -182,7 +180,6 @@ impl<'a> TaskMgr<'a> {
                 //TODO panic!("Task {} overran time budget", i);
             }
 
-            let stack_usage = end_stack_usage.saturating_sub(start_stack_usage);
             if stack_usage > info.mem_budget_bytes as usize {
                 warn!(
                     "Task {} exceeded memory budget: {} bytes, limit {} bytes",
@@ -192,18 +189,38 @@ impl<'a> TaskMgr<'a> {
             }
 
             // Update metrics
-            if self.metrics.task_name[i][0] == 0 {
-                for j in 0..info.name.len() {
-                    self.metrics.task_name[i][j] = info.name[j];
-                }
-            }
+            self.metrics.task_name[i] = *info.name;
             self.metrics.task_run_count[i] += 1;
-            if stack_usage > self.metrics.task_max_stack[i] as usize {
-                self.metrics.task_max_stack[i] = stack_usage as u32;
-            }
-            if duration as u32 > self.metrics.task_max_duration_us[i] {
-                self.metrics.task_max_duration_us[i] = duration as u32;
-            }
+            let max_stack = &mut self.metrics.task_max_stack[i];
+            *max_stack = (*max_stack).max(stack_usage as u32);
+            let max_duration = &mut self.metrics.task_max_duration_us[i];
+            *max_duration = (*max_duration).max(duration as u32);
+        }
+    }
+
+    /// Passes a message to the `recv` function of a task, and checks the stack that it uses against
+    /// the memory budget of the task. This also updates the task metrics, if the task was added.
+    ///
+    /// This is not inlined, so that `recv` can not be inlined in the caller, which would hide its
+    /// stack from the measurement.
+    #[inline(never)]
+    pub fn recv(&mut self, task: &dyn Task, recv: RecvFn, msg: &Msg) {
+        let top = stack::repaint();
+        recv(msg, self.sender, self.bsp, self.data, self.metrics);
+        let stack_usage = stack::used_below(top);
+
+        let info = task.info();
+        if stack_usage > info.mem_budget_bytes as usize {
+            warn!(
+                "Task {} exceeded memory budget in recv: {} bytes, limit {} bytes",
+                *info.name, stack_usage, info.mem_budget_bytes
+            );
+        }
+
+        let tasks = &self.tasks[..self.num_tasks];
+        if let Some(i) = tasks.iter().position(|t| t.info().name == info.name) {
+            let max_stack = &mut self.metrics.task_max_recv_stack[i];
+            *max_stack = (*max_stack).max(stack_usage as u32);
         }
     }
 }
