@@ -470,7 +470,21 @@ address and then the payload, which is the rest of the value. NET does not answe
 the channel was not set up, NET logs an error and drops the object.
 
 
-The payload is JSON, for both the chat and the roster channel.
+The payload is JSON, for both the chat and the roster channel. The first byte says how it is
+encoded:
+
+| First byte | Payload                                                          |
+|------------|------------------------------------------------------------------|
+| `{`        | JSON that is not compressed, where this is the first byte of it  |
+| `A`        | version A: the rest is the JSON, compressed                      |
+
+Version A is raw deflate from RFC 1951 with `DICTIONARY_A` in `json.rs` as the preset dictionary.
+It can only have stored blocks and ones with the fixed Huffman codes, and the JSON can have up to
+200 bytes. Any change to the dictionary needs a new version. An object with another first byte is
+logged and ignored.
+
+The UI can receive both. It sends what `SEND_SCHEME` in `chat_mocha_task.rs` says, which is JSON
+that is not compressed until all devices can receive version A.
 
 ### MoqGetObject (0x66)
 

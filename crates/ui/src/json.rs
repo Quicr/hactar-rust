@@ -457,13 +457,13 @@ fn push_string(out: &mut Payload, text: &[u8]) -> Option<()> {
     push_bytes(out, b"\"")
 }
 
-/// The text that `compress` and `decompress` have in common, which a compressed message can copy
+/// The text that `compress_A` and `decompress_A` have in common, which a compressed message can copy
 /// from. It is what `encode_roster` and `encode_chat` make, without the values that change. What is
 /// used the most is at the end, as that takes fewer bits to copy.
 ///
 /// Both sides must have exactly the same dictionary. With another one, what was compressed is not
 /// decoded, or is decoded to the wrong text without an error.
-const DICTIONARY: &[u8] = concat!(
+const DICTIONARY_A: &[u8] = concat!(
     r#"departed"}"#,
     r#"{"user_id":,"display_name":"Device ","dev_id":,"joined_at":17,"status":"active"}"#,
     r#"{"msgId":"","type":1,"ts":17,"sender":{"userId":,"displayName":"Device ","devId":},"#,
@@ -491,7 +491,7 @@ const MAX_MATCH: usize = 258;
 const MAX_DISTANCE: usize = 32_768;
 
 /// Compresses the JSON of a roster or chat message as raw deflate, from
-/// [RFC 1951](https://datatracker.ietf.org/doc/html/rfc1951), with `DICTIONARY` as the preset
+/// [RFC 1951](https://datatracker.ietf.org/doc/html/rfc1951), with `DICTIONARY_A` as the preset
 /// dictionary. It is one block with the fixed Huffman codes.
 ///
 /// Any bytes can be compressed, but what is not like the dictionary can become longer. There is no
@@ -502,10 +502,12 @@ const MAX_DISTANCE: usize = 32_768;
 ///
 /// This is not inlined, so that `perf_test` can measure its stack.
 ///
-/// TODO only `perf_test` uses this yet. Compressed payloads have to be marked when something sends
-/// them, as the `{` of JSON that is not compressed can also be the first byte of a block.
+/// This is version A of the compression, with version A of the dictionary. A change to either one
+/// needs a new version. `encode_compressed_chat` and `encode_compressed_roster` mark the result
+/// with `VERSION_A`.
 #[inline(never)]
-pub fn compress(json: &[u8]) -> Option<Payload> {
+#[allow(non_snake_case)]
+pub fn compress_A(json: &[u8]) -> Option<Payload> {
     let mut writer = BitWriter {
         out: Vec::new(0),
         bits: 0,
@@ -534,7 +536,7 @@ pub fn compress(json: &[u8]) -> Option<Payload> {
     writer.finish()
 }
 
-/// Undoes `compress`. The bytes come from another device, so this returns `None` for anything that
+/// Undoes `compress_A`. The bytes come from another device, so this returns `None` for anything that
 /// is not valid, and does not panic. It also returns `None` if the result is longer than `N`.
 ///
 /// This can decode raw deflate from other software that uses the same dictionary, but only stored
@@ -544,7 +546,8 @@ pub fn compress(json: &[u8]) -> Option<Payload> {
 ///
 /// This is not inlined, so that `perf_test` can measure its stack.
 #[inline(never)]
-pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
+#[allow(non_snake_case)]
+pub fn decompress_A<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
     let mut reader = BitReader { data, pos: 0 };
     let mut out = Vec::new(0);
     loop {
@@ -568,7 +571,7 @@ pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
 /// On Jan 1, 2026 on EV19
 ///    Compress chat: 186 to 70 bytes, 1184 us, 536 bytes of stack
 ///    Decompress chat: 70 to 186 bytes, 83 us, 304 bytes of stack
-/// 
+///
 /// The stack does not include the result, which is in the stack of the caller and takes a bit more
 /// than `MAX_PAYLOAD_SIZE`. It is 0 in the simulator. An interrupt can add to the time and stack.
 ///
@@ -585,7 +588,7 @@ pub fn perf_test() {
     // `black_box` keeps the compiler from moving the work out of the part that is measured
     let top = stack::repaint();
     let start_time = timer::current_time();
-    let compressed = black_box(compress(black_box(json)));
+    let compressed = black_box(compress_A(black_box(json)));
     let duration = timer::current_time().sub(start_time);
     let stack_usage = stack::used_below(top);
 
@@ -604,7 +607,7 @@ pub fn perf_test() {
 
     let top = stack::repaint();
     let start_time = timer::current_time();
-    let out: Option<Payload> = black_box(decompress(black_box(compressed)));
+    let out: Option<Payload> = black_box(decompress_A(black_box(compressed)));
     let duration = timer::current_time().sub(start_time);
     let stack_usage = stack::used_below(top);
 
@@ -619,6 +622,90 @@ pub fn perf_test() {
         duration.as_u64(),
         stack_usage
     );
+}
+
+/// The first byte of a payload that is compressed with `compress_A`, which is the rest of it. JSON
+/// that is not compressed starts with `{`, so no version can be that.
+pub const VERSION_A: u8 = b'A';
+
+/// How a payload that is sent is encoded.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Scheme {
+    /// `VERSION_A`, then the JSON compressed with `compress_A`.
+    // only the tests use this until all devices can decode it
+    #[allow(dead_code)]
+    A,
+    /// The JSON as it is.
+    J,
+}
+
+/// Returns `json` encoded with this scheme, or `None` if that is longer than `MAX_PAYLOAD_SIZE`.
+fn encode_payload(scheme: Scheme, json: Payload) -> Option<Payload> {
+    match scheme {
+        Scheme::J => Some(json),
+        Scheme::A => {
+            let compressed = compress_A(&json.data[..json.len()])?;
+            let mut out = Vec::new(0);
+            push_bytes(&mut out, &[VERSION_A])?;
+            push_bytes(&mut out, &compressed.data[..compressed.len()])?;
+            Some(out)
+        }
+    }
+}
+
+/// `encode_roster`, and then encodes the JSON with this scheme.
+pub fn encode_compressed_roster(
+    scheme: Scheme,
+    user_id: u32,
+    display_name: &[u8],
+    dev_id: u32,
+    joined_at_ms: u64,
+    status: RosterStatus,
+) -> Option<Payload> {
+    let json = encode_roster(user_id, display_name, dev_id, joined_at_ms, status)?;
+    encode_payload(scheme, json)
+}
+
+/// `encode_chat`, and then encodes the JSON with this scheme. The JSON has to fit in
+/// `MAX_PAYLOAD_SIZE` before it is compressed, so compression does not make room for more text.
+pub fn encode_compressed_chat(
+    scheme: Scheme,
+    msg_id: u128,
+    user_id: u32,
+    display_name: &[u8],
+    dev_id: u32,
+    time_ms: u64,
+    text: &[u8],
+) -> Option<Payload> {
+    let json = encode_chat(msg_id, user_id, display_name, dev_id, time_ms, text)?;
+    encode_payload(scheme, json)
+}
+
+/// `decode_roster` for a payload that starts with `VERSION_A` or with the `{` of JSON. Returns
+/// `None` for any other first byte.
+pub fn decode_compressed_roster(payload: &[u8]) -> Option<Roster> {
+    match payload {
+        [b'{', ..] => decode_roster(payload),
+        [VERSION_A, compressed @ ..] => {
+            let json: Payload = decompress_A(compressed)?;
+            decode_roster(&json.data[..json.len()])
+        }
+        _ => None,
+    }
+}
+
+/// `decode_chat` for a payload that starts with `VERSION_A` or with the `{` of JSON. Returns `None`
+/// for any other first byte. Compressed JSON is decompressed to `buffer`, which the result then
+/// points into.
+pub fn decode_compressed_chat<'a>(payload: &'a [u8], buffer: &'a mut Payload) -> Option<Chat<'a>> {
+    match payload {
+        [b'{', ..] => decode_chat(payload),
+        [VERSION_A, compressed @ ..] => {
+            *buffer = decompress_A(compressed)?;
+            decode_chat(&buffer.data[..buffer.len()])
+        }
+        _ => None,
+    }
 }
 
 /// Decodes the rest of a block that has the fixed Huffman codes.
@@ -648,7 +735,7 @@ fn decompress_fixed<const N: usize>(reader: &mut BitReader, out: &mut Vec<u8, N>
         let distance = base + reader.bits(extra_bits)? as usize;
 
         // one byte at a time, as a match can copy bytes that it added itself
-        let start = (DICTIONARY.len() + out.len()).checked_sub(distance)?;
+        let start = (DICTIONARY_A.len() + out.len()).checked_sub(distance)?;
         for pos in start..start + length {
             let byte = byte_after_dictionary(&out.data, pos);
             push_bytes(out, &[byte])?;
@@ -658,9 +745,9 @@ fn decompress_fixed<const N: usize>(reader: &mut BitReader, out: &mut Vec<u8, N>
 
 /// The byte at this position in the dictionary with `data` after it.
 fn byte_after_dictionary(data: &[u8], pos: usize) -> u8 {
-    match pos.checked_sub(DICTIONARY.len()) {
+    match pos.checked_sub(DICTIONARY_A.len()) {
         Some(pos) => data[pos],
-        None => DICTIONARY[pos],
+        None => DICTIONARY_A[pos],
     }
 }
 
@@ -675,7 +762,7 @@ fn longest_match(json: &[u8], start: usize) -> Option<(usize, usize)> {
     };
     // these are separate, as it is faster to search one slice than to look up where each byte is
     search.search(json, start, &[], 0);
-    search.search(DICTIONARY, DICTIONARY.len(), json, start);
+    search.search(DICTIONARY_A, DICTIONARY_A.len(), json, start);
     Some((search.best_length, search.best_distance?))
 }
 
@@ -1130,16 +1217,16 @@ mod tests {
 
     /// Compresses this, checks that it decompresses to the same bytes, and returns its length
     fn compressed_len(json: &[u8]) -> usize {
-        let compressed = compress(json).expect("fits");
+        let compressed = compress_A(json).expect("fits");
         let compressed = &compressed.data[..compressed.len()];
-        let out = decompress::<1000>(compressed).expect("valid");
+        let out = decompress_A::<1000>(compressed).expect("valid");
         assert_eq!(&out.data[..out.len()], json);
         compressed.len()
     }
 
     /// Decompresses this to at most 20 bytes
     fn decompressed(data: &[u8]) -> Option<std::vec::Vec<u8>> {
-        let out = decompress::<20>(data)?;
+        let out = decompress_A::<20>(data)?;
         Some(out.data[..out.len()].to_vec())
     }
 
@@ -1174,7 +1261,7 @@ mod tests {
             without_values(active),
             without_values(chat)
         );
-        assert_eq!(std::str::from_utf8(DICTIONARY).unwrap(), expected);
+        assert_eq!(std::str::from_utf8(DICTIONARY_A).unwrap(), expected);
     }
 
     #[test]
@@ -1207,12 +1294,12 @@ mod tests {
             compressed_len(&std::vec![b'a'; len]);
         }
         // longer than `MAX_PAYLOAD_SIZE`, which is fine if the result is not
-        compressed_len(&DICTIONARY.repeat(4));
+        compressed_len(&DICTIONARY_A.repeat(4));
 
         let mut state = 1;
         let random =
             std::array::from_fn::<u8, MAX_PAYLOAD_SIZE, _>(|_| next_random(&mut state) as u8);
-        assert!(compress(&random).is_none());
+        assert!(compress_A(&random).is_none());
     }
 
     #[test]
@@ -1246,12 +1333,12 @@ mod tests {
         let json = br#"{"user_id":3,"display_name":"Device 3","dev_id":3,"joined_at":1715788000000,"status":"active"}"#;
         // made by zlib with the same dictionary and `Z_FIXED`
         let from_zlib = b"\x43\xf2\x96\x31\x2e\x7f\x19\x23\x79\xcc\x18\xcd\x67\x86\xa6\xe6\x16\x16\x06\x60\x80\xc5\x93\x00";
-        let out = decompress::<200>(from_zlib).unwrap();
+        let out = decompress_A::<200>(from_zlib).unwrap();
         assert_eq!(&out.data[..out.len()], json);
 
-        // what `compress` makes, which was decoded with zlib to check it
+        // what `compress_A` makes, which was decoded with zlib to check it
         let to_zlib = b"\x43\xf2\x96\x31\x2e\x7f\x19\x23\x79\x0c\xa8\x08\xc5\x67\x86\xa6\xe6\x16\x16\x06\x60\x80\xc5\x93\x00";
-        let compressed = compress(json).unwrap();
+        let compressed = compress_A(json).unwrap();
         assert_eq!(&compressed.data[..compressed.len()], to_zlib);
 
         // a stored block, and several blocks with an empty stored one between them
@@ -1299,8 +1386,8 @@ mod tests {
                 writer.bits(extra, extra_bits)
             })
         };
-        assert_eq!(decompressed(&copy(DICTIONARY.len())).unwrap(), b"dep");
-        assert!(decompressed(&copy(DICTIONARY.len() + 1)).is_none());
+        assert_eq!(decompressed(&copy(DICTIONARY_A.len())).unwrap(), b"dep");
+        assert!(decompressed(&copy(DICTIONARY_A.len() + 1)).is_none());
         assert!(decompressed(&copy(MAX_DISTANCE)).is_none());
 
         // the symbols that are not valid
@@ -1319,7 +1406,7 @@ mod tests {
     #[test]
     fn test_decompress_too_long() {
         for (len, fits) in [(20, true), (21, false), (1000, false)] {
-            let compressed = compress(&std::vec![b'a'; len]).unwrap();
+            let compressed = compress_A(&std::vec![b'a'; len]).unwrap();
             let out = decompressed(&compressed.data[..compressed.len()]);
             assert_eq!(out.is_some(), fits, "{len}");
         }
@@ -1329,23 +1416,117 @@ mod tests {
     #[test]
     fn test_decompress_does_not_panic() {
         let json = encode_chat(MSG_ID, 3, b"Device 3", 3, 1_798_761_600_123, b"Hello").unwrap();
-        let compressed = compress(&json.data[..json.len()]).unwrap();
+        let compressed = compress_A(&json.data[..json.len()]).unwrap();
         let compressed = &compressed.data[..compressed.len()];
         for end in 0..compressed.len() {
-            assert!(decompress::<200>(&compressed[..end]).is_none(), "{end}");
+            assert!(decompress_A::<200>(&compressed[..end]).is_none(), "{end}");
         }
 
         // these can be valid, as there is no checksum
         for bit in 0..compressed.len() * 8 {
             let mut changed = compressed.to_vec();
             changed[bit / 8] ^= 1 << (bit % 8);
-            let _ = decompress::<200>(&changed);
+            let _ = decompress_A::<200>(&changed);
         }
         let mut state = 1;
         for _ in 0..50_000 {
             let mut data: [u8; 40] = std::array::from_fn(|_| next_random(&mut state) as u8);
             data[0] = data[0] & !0b110 | 0b010; // a fixed block
-            let _ = decompress::<200>(&data);
+            let _ = decompress_A::<200>(&data);
+        }
+    }
+
+    /// A chat message with this text, encoded with this scheme
+    fn chat_payload(scheme: Scheme, text: &[u8]) -> std::vec::Vec<u8> {
+        let payload = encode_compressed_chat(scheme, MSG_ID, 3, b"Device 3", 4, 5, text).unwrap();
+        payload.data[..payload.len()].to_vec()
+    }
+
+    /// A roster encoded with this scheme
+    fn roster_payload(scheme: Scheme) -> std::vec::Vec<u8> {
+        let status = RosterStatus::Active;
+        let payload = encode_compressed_roster(scheme, 3, b"Device 3", 4, 5, status).unwrap();
+        payload.data[..payload.len()].to_vec()
+    }
+
+    #[test]
+    fn test_compressed_roster() {
+        let plain = roster_payload(Scheme::J);
+        let json = encode_roster(3, b"Device 3", 4, 5, RosterStatus::Active).unwrap();
+        assert_eq!(plain, json.data[..json.len()]);
+
+        let compressed = roster_payload(Scheme::A);
+        assert_eq!(compressed[0], b'A');
+        assert!(compressed.len() < plain.len() / 2);
+
+        let expected = decode_roster(&plain);
+        assert!(expected.is_some());
+        for payload in [&plain, &compressed] {
+            assert!(decode_compressed_roster(payload) == expected);
+            for end in 0..payload.len() {
+                assert!(decode_compressed_roster(&payload[..end]).is_none(), "{end}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_compressed_chat() {
+        let plain = chat_payload(Scheme::J, b"Hello");
+        let compressed = chat_payload(Scheme::A, b"Hello");
+        assert_eq!(plain[0], b'{');
+        assert_eq!(compressed[0], b'A');
+        assert!(compressed.len() < plain.len() / 2);
+
+        for payload in [&plain, &compressed] {
+            let mut buffer = Vec::new(0);
+            let chat = decode_compressed_chat(payload, &mut buffer).unwrap();
+            assert_eq!((chat.user_id, chat.dev_id, chat.time_ms), (3, 4, 5));
+            assert_eq!(chat.display_name, b"Device 3");
+            assert_eq!(text_of(&chat).unwrap(), b"Hello");
+            for end in 0..payload.len() {
+                let mut buffer = Vec::new(0);
+                assert!(
+                    decode_compressed_chat(&payload[..end], &mut buffer).is_none(),
+                    "{end}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_compressed_invalid() {
+        let is_refused = |payload: &[u8]| {
+            let mut buffer = Vec::new(0);
+            decode_compressed_chat(payload, &mut buffer).is_none()
+                && decode_compressed_roster(payload).is_none()
+        };
+        for payload in [roster_payload(Scheme::A), chat_payload(Scheme::A, b"Hi")] {
+            // without the version, and with every other one
+            assert!(is_refused(&payload[1..]));
+            for first in (0..=u8::MAX).filter(|first| ![b'A', b'{'].contains(first)) {
+                let mut changed = payload.clone();
+                changed[0] = first;
+                assert!(is_refused(&changed), "{first}");
+            }
+        }
+
+        // decompresses to more than a payload can have
+        let compressed = compress_A(&[b'x'; MAX_PAYLOAD_SIZE + 1]).unwrap();
+        let payload = [&[VERSION_A], &compressed.data[..compressed.len()]].concat();
+        assert!(is_refused(&payload));
+    }
+
+    #[test]
+    fn test_compressed_too_long() {
+        // the text that fits does not depend on the scheme, as the JSON has to fit first
+        for scheme in [Scheme::J, Scheme::A] {
+            let encode = |len| {
+                let text = std::vec![b'x'; len];
+                let time = 1_715_788_800_000;
+                encode_compressed_chat(scheme, u128::MAX, 3, b"Device 3", 3, time, &text)
+            };
+            assert!(encode(19).is_some());
+            assert!(encode(20).is_none());
         }
     }
 }
