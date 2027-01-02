@@ -1,6 +1,6 @@
 //! # JSON Module
 //!
-//! Encodes and decodes the JSON payloads of MoQ objects.
+//! Encodes and decodes the JSON payloads of MoQ objects, and compresses and decompresses them.
 
 use crate::moq::MAX_PAYLOAD_SIZE;
 use nstd::vec::Vec;
@@ -453,6 +453,326 @@ fn push_string(out: &mut Payload, text: &[u8]) -> Option<()> {
     push_bytes(out, b"\"")
 }
 
+/// The text that `compress` and `decompress` have in common, which a compressed message can copy
+/// from. It is what `encode_roster` and `encode_chat` make, without the values that change. What is
+/// used the most is at the end, as that takes fewer bits to copy.
+///
+/// Both sides must have exactly the same dictionary. With another one, what was compressed is not
+/// decoded, or is decoded to the wrong text without an error.
+const DICTIONARY: &[u8] = concat!(
+    r#"departed"}"#,
+    r#"{"user_id":,"display_name":"Device ","dev_id":,"joined_at":17,"status":"active"}"#,
+    r#"{"msgId":"","type":1,"ts":17,"sender":{"userId":,"displayName":"Device ","devId":},"#,
+    r#""content":{"type":"text/plain","body":""},"prev":[]}"#,
+)
+.as_bytes();
+
+/// The values of the type of a deflate block. Type 2, with dynamic Huffman codes, is not supported.
+const BLOCK_STORED: u32 = 0;
+const BLOCK_FIXED: u32 = 1;
+
+/// The symbol for the end of a block. The ones below it are bytes, and the ones above it lengths.
+const END_OF_BLOCK: u32 = 256;
+const FIRST_LENGTH_SYMBOL: u32 = 257;
+
+/// The number of symbols for lengths and distances. There are codes for 2 more of each, which are
+/// not valid.
+const NUM_LENGTH_SYMBOLS: u32 = 29;
+const NUM_DISTANCE_SYMBOLS: u32 = 30;
+const DISTANCE_SYMBOL_BITS: u32 = 5;
+
+/// The limits of deflate for a match, which is a copy of bytes from before.
+const MIN_MATCH: usize = 3;
+const MAX_MATCH: usize = 258;
+const MAX_DISTANCE: usize = 32_768;
+
+/// Compresses the JSON of a roster or chat message as raw deflate, from
+/// [RFC 1951](https://datatracker.ietf.org/doc/html/rfc1951), with `DICTIONARY` as the preset
+/// dictionary. It is one block with the fixed Huffman codes.
+///
+/// Any bytes can be compressed, but what is not like the dictionary can become longer. There is no
+/// header or checksum. Returns `None` if the result is longer than `MAX_PAYLOAD_SIZE`.
+///
+/// This compares each position with everything before it, so it needs no table in RAM, but the time
+/// it takes grows with the square of the length.
+///
+/// TODO nothing uses this yet. Compressed payloads have to be marked when something does, as the
+/// `{` of JSON that is not compressed can also be the first byte of a block.
+#[allow(dead_code)]
+pub fn compress(json: &[u8]) -> Option<Payload> {
+    let mut writer = BitWriter {
+        out: Vec::new(0),
+        bits: 0,
+        num_bits: 0,
+    };
+    writer.bits(1, 1)?; // this is the last block
+    writer.bits(BLOCK_FIXED, 2)?;
+
+    let mut pos = 0;
+    while pos < json.len() {
+        if let Some((length, distance)) = longest_match(json, pos) {
+            let (symbol, extra_bits, extra) = symbol_for(length, NUM_LENGTH_SYMBOLS, length_symbol);
+            writer.symbol(FIRST_LENGTH_SYMBOL + symbol)?;
+            writer.bits(extra, extra_bits)?;
+            let (symbol, extra_bits, extra) =
+                symbol_for(distance, NUM_DISTANCE_SYMBOLS, distance_symbol);
+            writer.code(symbol, DISTANCE_SYMBOL_BITS)?;
+            writer.bits(extra, extra_bits)?;
+            pos += length;
+        } else {
+            writer.symbol(u32::from(json[pos]))?;
+            pos += 1;
+        }
+    }
+    writer.symbol(END_OF_BLOCK)?;
+    writer.finish()
+}
+
+/// Undoes `compress`. The bytes come from another device, so this returns `None` for anything that
+/// is not valid, and does not panic. It also returns `None` if the result is longer than `N`.
+///
+/// This can decode raw deflate from other software that uses the same dictionary, but only stored
+/// blocks and ones with the fixed Huffman codes. For zlib, that needs the strategy `Z_FIXED`.
+///
+/// There is no checksum, so bytes that were changed on the way can also decode to the wrong text.
+#[allow(dead_code)]
+pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
+    let mut reader = BitReader { data, pos: 0 };
+    let mut out = Vec::new(0);
+    loop {
+        let is_last = reader.bits(1)? == 1;
+        match reader.bits(2)? {
+            BLOCK_STORED => push_bytes(&mut out, reader.stored()?)?,
+            BLOCK_FIXED => decompress_fixed(&mut reader, &mut out)?,
+            _ => return None,
+        }
+        if is_last {
+            break;
+        }
+    }
+    // there must be nothing after it
+    (reader.pos.div_ceil(8) == data.len()).then_some(out)
+}
+
+/// Decodes the rest of a block that has the fixed Huffman codes.
+fn decompress_fixed<const N: usize>(reader: &mut BitReader, out: &mut Vec<u8, N>) -> Option<()> {
+    loop {
+        let symbol = reader.symbol()?;
+        if symbol == END_OF_BLOCK {
+            return Some(());
+        }
+        if symbol < END_OF_BLOCK {
+            push_bytes(out, &[symbol as u8])?;
+            continue;
+        }
+
+        let symbol = symbol - FIRST_LENGTH_SYMBOL;
+        if symbol >= NUM_LENGTH_SYMBOLS {
+            return None;
+        }
+        let (base, extra_bits) = length_symbol(symbol);
+        let length = base + reader.bits(extra_bits)? as usize;
+
+        let symbol = reader.code(DISTANCE_SYMBOL_BITS)?;
+        if symbol >= NUM_DISTANCE_SYMBOLS {
+            return None;
+        }
+        let (base, extra_bits) = distance_symbol(symbol);
+        let distance = base + reader.bits(extra_bits)? as usize;
+
+        // one byte at a time, as a match can copy bytes that it added itself
+        let start = (DICTIONARY.len() + out.len()).checked_sub(distance)?;
+        for pos in start..start + length {
+            let byte = byte_after_dictionary(&out.data, pos);
+            push_bytes(out, &[byte])?;
+        }
+    }
+}
+
+/// The byte at this position in the dictionary with `data` after it.
+fn byte_after_dictionary(data: &[u8], pos: usize) -> u8 {
+    match pos.checked_sub(DICTIONARY.len()) {
+        Some(pos) => data[pos],
+        None => DICTIONARY[pos],
+    }
+}
+
+/// Finds the longest match for the bytes at `start`, in the dictionary and in the bytes before
+/// them. Returns the length and the distance, which is the smallest one for that length.
+fn longest_match(json: &[u8], start: usize) -> Option<(usize, usize)> {
+    let max_length = (json.len() - start).min(MAX_MATCH);
+    let end = DICTIONARY.len() + start;
+    let mut best_length = MIN_MATCH - 1;
+    let mut best_distance = None;
+    for distance in 1..=end.min(MAX_DISTANCE) {
+        if best_length >= max_length {
+            break;
+        }
+        let is_same = |offset: usize| {
+            byte_after_dictionary(json, end - distance + offset) == json[start + offset]
+        };
+        // most of the ones that are not longer already differ here
+        if !is_same(best_length) {
+            continue;
+        }
+        let length = (0..max_length)
+            .position(|offset| !is_same(offset))
+            .unwrap_or(max_length);
+        if length > best_length {
+            best_length = length;
+            best_distance = Some(distance);
+        }
+    }
+    Some((best_length, best_distance?))
+}
+
+/// The smallest length for a length symbol, counted from `FIRST_LENGTH_SYMBOL`, and the number of
+/// extra bits after it. This is the table in section 3.2.5 of RFC 1951.
+fn length_symbol(symbol: u32) -> (usize, u32) {
+    match symbol {
+        0..8 => (MIN_MATCH + symbol as usize, 0),
+        28 => (MAX_MATCH, 0),
+        _ => {
+            let extra_bits = symbol / 4 - 1;
+            let base = (4 + symbol % 4) << extra_bits;
+            (MIN_MATCH + base as usize, extra_bits)
+        }
+    }
+}
+
+/// The smallest distance for a distance symbol, and the number of extra bits after it. This is the
+/// other table in that section.
+fn distance_symbol(symbol: u32) -> (usize, u32) {
+    if symbol < 2 {
+        return (1 + symbol as usize, 0);
+    }
+    let extra_bits = symbol / 2 - 1;
+    let base = (2 + symbol % 2) << extra_bits;
+    (1 + base as usize, extra_bits)
+}
+
+/// Finds the symbol for a length or distance, with the function that describes the symbols. Returns
+/// the symbol, the number of extra bits and the value of those.
+fn symbol_for(
+    value: usize,
+    num_symbols: u32,
+    describe: impl Fn(u32) -> (usize, u32),
+) -> (u32, u32, u32) {
+    let mut symbol = num_symbols - 1;
+    while symbol > 0 && describe(symbol).0 > value {
+        symbol -= 1;
+    }
+    let (base, extra_bits) = describe(symbol);
+    (symbol, extra_bits, (value - base) as u32)
+}
+
+/// Writes deflate data. Each byte is filled from the lowest bit.
+struct BitWriter {
+    out: Payload,
+    /// The bits that are not in `out` yet, which are always less than 8.
+    bits: u8,
+    num_bits: u32,
+}
+
+impl BitWriter {
+    /// This is not inlined, as the loops that call it would be unrolled to about 2 kB more code.
+    #[inline(never)]
+    fn bit(&mut self, bit: u32) -> Option<()> {
+        self.bits |= ((bit & 1) as u8) << self.num_bits;
+        self.num_bits += 1;
+        if self.num_bits == 8 {
+            push_bytes(&mut self.out, &[self.bits])?;
+            self.bits = 0;
+            self.num_bits = 0;
+        }
+        Some(())
+    }
+
+    /// Adds a number, from its lowest bit.
+    fn bits(&mut self, value: u32, count: u32) -> Option<()> {
+        (0..count).try_for_each(|shift| self.bit(value >> shift))
+    }
+
+    /// Adds a Huffman code, from its highest bit.
+    fn code(&mut self, code: u32, count: u32) -> Option<()> {
+        (0..count)
+            .rev()
+            .try_for_each(|shift| self.bit(code >> shift))
+    }
+
+    /// Adds the fixed Huffman code for a byte, a length or the end of the block. These are in
+    /// section 3.2.6 of RFC 1951.
+    fn symbol(&mut self, symbol: u32) -> Option<()> {
+        match symbol {
+            0..144 => self.code(0x30 + symbol, 8),
+            144..256 => self.code(0x190 + symbol - 144, 9),
+            256..280 => self.code(symbol - 256, 7),
+            _ => self.code(0xC0 + symbol - 280, 8),
+        }
+    }
+
+    /// Fills the last byte with zeros, and returns all of them.
+    fn finish(mut self) -> Option<Payload> {
+        if self.num_bits > 0 {
+            push_bytes(&mut self.out, &[self.bits])?;
+        }
+        Some(self.out)
+    }
+}
+
+/// Reads what `BitWriter` writes. Every read is checked against the end.
+struct BitReader<'a> {
+    data: &'a [u8],
+    /// The position of the next bit.
+    pos: usize,
+}
+
+impl<'a> BitReader<'a> {
+    fn bit(&mut self) -> Option<u32> {
+        let byte = *self.data.get(self.pos / 8)?;
+        let bit = (byte >> (self.pos % 8)) & 1;
+        self.pos += 1;
+        Some(u32::from(bit))
+    }
+
+    fn bits(&mut self, count: u32) -> Option<u32> {
+        (0..count).try_fold(0, |value, shift| Some(value | self.bit()? << shift))
+    }
+
+    fn code(&mut self, count: u32) -> Option<u32> {
+        (0..count).try_fold(0, |code, _| Some(code << 1 | self.bit()?))
+    }
+
+    /// The symbol of a fixed Huffman code. It can be one of the 2 lengths that are not valid.
+    fn symbol(&mut self) -> Option<u32> {
+        let code = self.code(7)?;
+        if code < 0x18 {
+            return Some(256 + code);
+        }
+        let code = code << 1 | self.bit()?;
+        match code {
+            0x30..0xC0 => Some(code - 0x30),
+            0xC0..0xC8 => Some(280 + code - 0xC0),
+            _ => Some(144 + (code << 1 | self.bit()?) - 0x190),
+        }
+    }
+
+    /// The bytes of a stored block, which start at the next whole byte with the length, and then
+    /// the length with each bit inverted.
+    fn stored(&mut self) -> Option<&'a [u8]> {
+        self.pos = self.pos.next_multiple_of(8);
+        let length = self.bits(16)?;
+        if self.bits(16)? != length ^ 0xFFFF {
+            return None;
+        }
+        let start = self.pos / 8;
+        let end = start + length as usize;
+        let bytes = self.data.get(start..end)?;
+        self.pos = end * 8;
+        Some(bytes)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -709,5 +1029,226 @@ mod tests {
 
         let too_long = "x".repeat(longest.len() + 1);
         assert_eq!(encode(&too_long, RosterStatus::Active), None);
+    }
+
+    /// Compresses this, checks that it decompresses to the same bytes, and returns its length
+    fn compressed_len(json: &[u8]) -> usize {
+        let compressed = compress(json).expect("fits");
+        let compressed = &compressed.data[..compressed.len()];
+        let out = decompress::<1000>(compressed).expect("valid");
+        assert_eq!(&out.data[..out.len()], json);
+        compressed.len()
+    }
+
+    /// Decompresses this to at most 20 bytes
+    fn decompressed(data: &[u8]) -> Option<std::vec::Vec<u8>> {
+        let out = decompress::<20>(data)?;
+        Some(out.data[..out.len()].to_vec())
+    }
+
+    /// Random numbers that are the same in each run
+    fn next_random(state: &mut u32) -> u32 {
+        *state ^= *state << 13;
+        *state ^= *state >> 17;
+        *state ^= *state << 5;
+        *state
+    }
+
+    const MSG_ID: u128 = 0x0f8b_3c1d_92e7_4a56_b0d4_7e19_c8a2_f635;
+
+    /// The start of a display name, which is in the dictionary
+    const NAME: &[u8] = b"Device ";
+
+    #[test]
+    fn test_dictionary() {
+        // the dictionary has to change when the JSON does
+        let without_values = |payload: Payload| {
+            std::string::String::from_utf8(payload.data[..payload.len()].to_vec())
+                .unwrap()
+                .replace(&std::format!("{MSG_ID:032x}"), "")
+                .replace("1715788800000", "17")
+                .replace(":3", ":")
+        };
+        let time = 1_715_788_800_000;
+        let active = encode_roster(3, NAME, 3, time, RosterStatus::Active).unwrap();
+        let chat = encode_chat(MSG_ID, 3, NAME, 3, time, b"").unwrap();
+        let expected = std::format!(
+            "departed\"}}{}{}",
+            without_values(active),
+            without_values(chat)
+        );
+        assert_eq!(std::str::from_utf8(DICTIONARY).unwrap(), expected);
+    }
+
+    #[test]
+    fn test_compress_messages() {
+        // the lengths are from a separate implementation in Python
+        for (id, status, expected) in [
+            (3, RosterStatus::Active, 30),
+            (3, RosterStatus::Departed, 32),
+            (u32::MAX, RosterStatus::Active, 39),
+        ] {
+            let name = std::format!("Device {id}");
+            let json = encode_roster(id, name.as_bytes(), id, 1_798_761_600_123, status).unwrap();
+            assert_eq!(compressed_len(&json.data[..json.len()]), expected);
+        }
+
+        for (text, expected) in [("", 63), ("Hello", 70), ("see you at the gate", 86)] {
+            let text = text.as_bytes();
+            let json = encode_chat(MSG_ID, 3, b"Device 3", 3, 1_798_761_600_123, text).unwrap();
+            assert_eq!(compressed_len(&json.data[..json.len()]), expected);
+        }
+    }
+
+    #[test]
+    fn test_compress_other_bytes() {
+        assert_eq!(compressed_len(b""), 2);
+        compressed_len(&std::array::from_fn::<u8, 150, _>(|i| i as u8));
+        compressed_len(&std::array::from_fn::<u8, 150, _>(|i| 255 - i as u8));
+        // all the lengths of a match, and a match that copies itself
+        for len in 0..=1000 {
+            compressed_len(&std::vec![b'a'; len]);
+        }
+        // longer than `MAX_PAYLOAD_SIZE`, which is fine if the result is not
+        compressed_len(&DICTIONARY.repeat(4));
+
+        let mut state = 1;
+        let random =
+            std::array::from_fn::<u8, MAX_PAYLOAD_SIZE, _>(|_| next_random(&mut state) as u8);
+        assert!(compress(&random).is_none());
+    }
+
+    #[test]
+    fn test_symbols() {
+        // the ends of the tables in RFC 1951, and some from the middle
+        for (symbol, expected) in [(0, 3), (7, 10), (8, 11), (12, 19), (27, 227), (28, 258)] {
+            assert_eq!(length_symbol(symbol).0, expected);
+        }
+        for (symbol, expected) in [(0, 1), (3, 4), (4, 5), (15, 193), (29, 24_577)] {
+            assert_eq!(distance_symbol(symbol).0, expected);
+        }
+        // the symbol and extra bits always give the value again, and the bits are enough for it
+        for (num, max, describe) in [
+            (
+                NUM_LENGTH_SYMBOLS,
+                MAX_MATCH,
+                length_symbol as fn(u32) -> (usize, u32),
+            ),
+            (NUM_DISTANCE_SYMBOLS, MAX_DISTANCE, distance_symbol),
+        ] {
+            for value in describe(0).0..=max {
+                let (symbol, extra_bits, extra) = symbol_for(value, num, describe);
+                assert_eq!(describe(symbol), (value - extra as usize, extra_bits));
+                assert!(extra < 1 << extra_bits);
+            }
+        }
+    }
+
+    #[test]
+    fn test_zlib() {
+        let json = br#"{"user_id":3,"display_name":"Device 3","dev_id":3,"joined_at":1715788000000,"status":"active"}"#;
+        // made by zlib with the same dictionary and `Z_FIXED`
+        let from_zlib = b"\x43\xf2\x96\x31\x2e\x7f\x19\x23\x79\xcc\x18\xcd\x67\x86\xa6\xe6\x16\x16\x06\x60\x80\xc5\x93\x00";
+        let out = decompress::<200>(from_zlib).unwrap();
+        assert_eq!(&out.data[..out.len()], json);
+
+        // what `compress` makes, which was decoded with zlib to check it
+        let to_zlib = b"\x43\xf2\x96\x31\x2e\x7f\x19\x23\x79\x0c\xa8\x08\xc5\x67\x86\xa6\xe6\x16\x16\x06\x60\x80\xc5\x93\x00";
+        let compressed = compress(json).unwrap();
+        assert_eq!(&compressed.data[..compressed.len()], to_zlib);
+
+        // a stored block, and several blocks with an empty stored one between them
+        let stored = b"\x01\x05\x00\xfa\xffHello";
+        assert_eq!(decompressed(stored).unwrap(), b"Hello");
+        let blocks = b"\xf2\x48\xcd\xc9\xc9\x57\xf0\x00\x91\x00\x00\x00\x00\xff\xff\x83\x90\x00";
+        assert_eq!(decompressed(blocks).unwrap(), b"Hello Hello Hello");
+    }
+
+    /// Deflate data with one fixed block that starts with what `add` writes
+    fn fixed_block(add: impl Fn(&mut BitWriter) -> Option<()>) -> std::vec::Vec<u8> {
+        let mut writer = BitWriter {
+            out: Vec::new(0),
+            bits: 0,
+            num_bits: 0,
+        };
+        writer.bits(0b011, 3).unwrap();
+        add(&mut writer).unwrap();
+        writer.symbol(END_OF_BLOCK).unwrap();
+        let out = writer.finish().unwrap();
+        out.data[..out.len()].to_vec()
+    }
+
+    #[test]
+    fn test_decompress_invalid() {
+        for data in [
+            b"".as_slice(),
+            b"\x05\x00\x00\x00",           // dynamic Huffman codes
+            b"\x07\x00\x00\x00",           // a block type that does not exist
+            b"\x01\x05\x00\xfa\xfeHello",  // the lengths do not match
+            b"\x01\x05\x00\xfa\xffHell",   // too short
+            b"\x01\x05\x00\xfa\xffHello!", // something after it
+            b"\x00\x05\x00\xfa\xffHello",  // no last block
+        ] {
+            assert!(decompressed(data).is_none(), "{data:x?}");
+        }
+
+        // a match that starts at the first byte of the dictionary, and one from before that
+        let copy = |distance: usize| {
+            fixed_block(|writer| {
+                let (symbol, extra_bits, extra) =
+                    symbol_for(distance, NUM_DISTANCE_SYMBOLS, distance_symbol);
+                writer.symbol(FIRST_LENGTH_SYMBOL)?;
+                writer.code(symbol, DISTANCE_SYMBOL_BITS)?;
+                writer.bits(extra, extra_bits)
+            })
+        };
+        assert_eq!(decompressed(&copy(DICTIONARY.len())).unwrap(), b"dep");
+        assert!(decompressed(&copy(DICTIONARY.len() + 1)).is_none());
+        assert!(decompressed(&copy(MAX_DISTANCE)).is_none());
+
+        // the symbols that are not valid
+        for symbol in [286, 287] {
+            assert!(decompressed(&fixed_block(|writer| writer.symbol(symbol))).is_none());
+        }
+        for symbol in [30, 31] {
+            let data = fixed_block(|writer| {
+                writer.symbol(FIRST_LENGTH_SYMBOL)?;
+                writer.code(symbol, DISTANCE_SYMBOL_BITS)
+            });
+            assert!(decompressed(&data).is_none());
+        }
+    }
+
+    #[test]
+    fn test_decompress_too_long() {
+        for (len, fits) in [(20, true), (21, false), (1000, false)] {
+            let compressed = compress(&std::vec![b'a'; len]).unwrap();
+            let out = decompressed(&compressed.data[..compressed.len()]);
+            assert_eq!(out.is_some(), fits, "{len}");
+        }
+        assert!(decompressed(b"\x01\x15\x00\xea\xffaaaaaaaaaaaaaaaaaaaaa").is_none());
+    }
+
+    #[test]
+    fn test_decompress_does_not_panic() {
+        let json = encode_chat(MSG_ID, 3, b"Device 3", 3, 1_798_761_600_123, b"Hello").unwrap();
+        let compressed = compress(&json.data[..json.len()]).unwrap();
+        let compressed = &compressed.data[..compressed.len()];
+        for end in 0..compressed.len() {
+            assert!(decompress::<200>(&compressed[..end]).is_none(), "{end}");
+        }
+
+        // these can be valid, as there is no checksum
+        for bit in 0..compressed.len() * 8 {
+            let mut changed = compressed.to_vec();
+            changed[bit / 8] ^= 1 << (bit % 8);
+            let _ = decompress::<200>(&changed);
+        }
+        let mut state = 1;
+        for _ in 0..50_000 {
+            let mut data: [u8; 40] = std::array::from_fn(|_| next_random(&mut state) as u8);
+            data[0] = data[0] & !0b110 | 0b010; // a fixed block
+            let _ = decompress::<200>(&data);
+        }
     }
 }
