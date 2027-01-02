@@ -565,6 +565,10 @@ pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
 /// Compresses and decompresses a chat message with the text "hello", and logs the time and stack
 /// that each of them takes.
 ///
+/// On Jan 1, 2026 on EV19
+///    Compress chat: 186 to 70 bytes, 1184 us, 536 bytes of stack
+///    Decompress chat: 70 to 186 bytes, 83 us, 304 bytes of stack
+/// 
 /// The stack does not include the result, which is in the stack of the caller and takes a bit more
 /// than `MAX_PAYLOAD_SIZE`. It is 0 in the simulator. An interrupt can add to the time and stack.
 ///
@@ -663,30 +667,60 @@ fn byte_after_dictionary(data: &[u8], pos: usize) -> u8 {
 /// Finds the longest match for the bytes at `start`, in the dictionary and in the bytes before
 /// them. Returns the length and the distance, which is the smallest one for that length.
 fn longest_match(json: &[u8], start: usize) -> Option<(usize, usize)> {
-    let max_length = (json.len() - start).min(MAX_MATCH);
-    let end = DICTIONARY.len() + start;
-    let mut best_length = MIN_MATCH - 1;
-    let mut best_distance = None;
-    for distance in 1..=end.min(MAX_DISTANCE) {
-        if best_length >= max_length {
-            break;
-        }
-        let is_same = |offset: usize| {
-            byte_after_dictionary(json, end - distance + offset) == json[start + offset]
-        };
-        // most of the ones that are not longer already differ here
-        if !is_same(best_length) {
-            continue;
-        }
-        let length = (0..max_length)
-            .position(|offset| !is_same(offset))
-            .unwrap_or(max_length);
-        if length > best_length {
-            best_length = length;
-            best_distance = Some(distance);
+    let rest = &json[start..];
+    let mut search = MatchSearch {
+        wanted: &rest[..rest.len().min(MAX_MATCH)],
+        best_length: MIN_MATCH - 1,
+        best_distance: None,
+    };
+    // these are separate, as it is faster to search one slice than to look up where each byte is
+    search.search(json, start, &[], 0);
+    search.search(DICTIONARY, DICTIONARY.len(), json, start);
+    Some((search.best_length, search.best_distance?))
+}
+
+/// The state of `longest_match`.
+struct MatchSearch<'a> {
+    /// The bytes to find, which are not more than `MAX_MATCH`.
+    wanted: &'a [u8],
+    best_length: usize,
+    best_distance: Option<usize>,
+}
+
+impl MatchSearch<'_> {
+    /// Looks for longer matches that start in `data[..end]`, from the last one to the first. A match
+    /// can go on after `end`, and then into `after`. `end_distance` is the distance to `end`.
+    fn search(&mut self, data: &[u8], end: usize, after: &[u8], end_distance: usize) {
+        let mut pos = end;
+        // There is nothing longer to find once all the bytes match
+        while let Some(&next) = self.wanted.get(self.best_length) {
+            // Most places do not have the byte that a longer match needs, so skip those quickly.
+            // For the last places in the dictionary, that byte is in `after`, so try all of them.
+            let found = match data.get(self.best_length..self.best_length + pos) {
+                Some(bytes) => bytes.iter().rposition(|&byte| byte == next),
+                None => pos.checked_sub(1),
+            };
+            let Some(found) = found else {
+                return;
+            };
+            pos = found;
+            let distance = end - pos + end_distance;
+            if distance > MAX_DISTANCE {
+                return;
+            }
+
+            let length = data[pos..]
+                .iter()
+                .chain(after)
+                .zip(self.wanted)
+                .take_while(|(byte, wanted)| byte == wanted)
+                .count();
+            if length > self.best_length {
+                self.best_length = length;
+                self.best_distance = Some(distance);
+            }
         }
     }
-    Some((best_length, best_distance?))
 }
 
 /// The smallest length for a length symbol, counted from `FIRST_LENGTH_SYMBOL`, and the number of
