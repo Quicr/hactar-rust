@@ -3,7 +3,11 @@
 //! Encodes and decodes the JSON payloads of MoQ objects, and compresses and decompresses them.
 
 use crate::moq::MAX_PAYLOAD_SIZE;
+use crate::stack;
+use core::hint::black_box;
+use hal::timer;
 use nstd::vec::Vec;
+use nstd::{error, info};
 
 type Payload = Vec<u8, MAX_PAYLOAD_SIZE>;
 
@@ -496,9 +500,11 @@ const MAX_DISTANCE: usize = 32_768;
 /// This compares each position with everything before it, so it needs no table in RAM, but the time
 /// it takes grows with the square of the length.
 ///
-/// TODO nothing uses this yet. Compressed payloads have to be marked when something does, as the
-/// `{` of JSON that is not compressed can also be the first byte of a block.
-#[allow(dead_code)]
+/// This is not inlined, so that `perf_test` can measure its stack.
+///
+/// TODO only `perf_test` uses this yet. Compressed payloads have to be marked when something sends
+/// them, as the `{` of JSON that is not compressed can also be the first byte of a block.
+#[inline(never)]
 pub fn compress(json: &[u8]) -> Option<Payload> {
     let mut writer = BitWriter {
         out: Vec::new(0),
@@ -535,7 +541,9 @@ pub fn compress(json: &[u8]) -> Option<Payload> {
 /// blocks and ones with the fixed Huffman codes. For zlib, that needs the strategy `Z_FIXED`.
 ///
 /// There is no checksum, so bytes that were changed on the way can also decode to the wrong text.
-#[allow(dead_code)]
+///
+/// This is not inlined, so that `perf_test` can measure its stack.
+#[inline(never)]
 pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
     let mut reader = BitReader { data, pos: 0 };
     let mut out = Vec::new(0);
@@ -552,6 +560,61 @@ pub fn decompress<const N: usize>(data: &[u8]) -> Option<Vec<u8, N>> {
     }
     // there must be nothing after it
     (reader.pos.div_ceil(8) == data.len()).then_some(out)
+}
+
+/// Compresses and decompresses a chat message with the text "hello", and logs the time and stack
+/// that each of them takes.
+///
+/// The stack does not include the result, which is in the stack of the caller and takes a bit more
+/// than `MAX_PAYLOAD_SIZE`. It is 0 in the simulator. An interrupt can add to the time and stack.
+///
+/// This repaints the stack, so what was used before can not be measured any more after it.
+#[inline(never)]
+pub fn perf_test() {
+    let msg_id = 0x0f8b_3c1d_92e7_4a56_b0d4_7e19_c8a2_f635;
+    let Some(json) = encode_chat(msg_id, 3, b"Device 3", 3, 1_798_761_600_123, b"hello") else {
+        error!("Compression test message is too long");
+        return;
+    };
+    let json = &json.data[..json.len()];
+
+    // `black_box` keeps the compiler from moving the work out of the part that is measured
+    let top = stack::repaint();
+    let start_time = timer::current_time();
+    let compressed = black_box(compress(black_box(json)));
+    let duration = timer::current_time().sub(start_time);
+    let stack_usage = stack::used_below(top);
+
+    let Some(compressed) = compressed else {
+        error!("Compression test failed to compress");
+        return;
+    };
+    let compressed = &compressed.data[..compressed.len()];
+    info!(
+        "Compress chat: {} to {} bytes, {} us, {} bytes of stack",
+        json.len(),
+        compressed.len(),
+        duration.as_u64(),
+        stack_usage
+    );
+
+    let top = stack::repaint();
+    let start_time = timer::current_time();
+    let out: Option<Payload> = black_box(decompress(black_box(compressed)));
+    let duration = timer::current_time().sub(start_time);
+    let stack_usage = stack::used_below(top);
+
+    let Some(out) = out.filter(|out| out.data[..out.len()] == *json) else {
+        error!("Compression test failed to decompress");
+        return;
+    };
+    info!(
+        "Decompress chat: {} to {} bytes, {} us, {} bytes of stack",
+        compressed.len(),
+        out.len(),
+        duration.as_u64(),
+        stack_usage
+    );
 }
 
 /// Decodes the rest of a block that has the fixed Huffman codes.

@@ -187,6 +187,10 @@ fn main() {
         );
     }
 
+    // Quick performance test of the compression. This is after the log of the starting stack usage,
+    // as it repaints the stack.
+    json::perf_test();
+
     loop {
         task_mgr.run();
         dispatch::process(receiver, &mut task_mgr);
@@ -275,6 +279,8 @@ mod tests {
         info!("Start Fib");
         crate::fib::fib_test();
         info!("Done Fib");
+
+        crate::json::perf_test();
 
         tasks::random_task::init(task_mgr.bsp, task_mgr.data);
         let id = task_mgr.data.random.u128();
